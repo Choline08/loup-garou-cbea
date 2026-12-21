@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Moteur de règles en C# pur : aucune référence à Unity ni au réseau.
+       netstandard2.1 et C# 9 sont compatibles avec Unity 6. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>LoupGarou.Moteur</RootNamespace>
+  </PropertyGroup>
+
+</Project>

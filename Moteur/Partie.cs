@@ -1,0 +1,380 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace LoupGarou.Moteur
+{
+    public enum ModeVote { Physique, DansApplication }
+
+    public enum ModeEgalite { PersonneElimine, MaireTranche }
+
+    public sealed class OptionsPartie
+    {
+        public ModeVote ModeVote { get; set; } = ModeVote.Physique;
+        public ModeEgalite ModeEgalite { get; set; } = ModeEgalite.PersonneElimine;
+    }
+
+    /// <summary>Cartes données à un joueur avant le début de la partie.</summary>
+    public sealed class AttributionJoueur
+    {
+        public string Pseudo { get; }
+        public IReadOnlyList<DefinitionCarte> Cartes { get; }
+
+        public AttributionJoueur(string pseudo, params DefinitionCarte[] cartes)
+        {
+            Pseudo = pseudo;
+            Cartes = cartes;
+        }
+    }
+
+    public enum TypeDecision { ChasseurDoitTirer, MaireDoitTransmettre }
+
+    /// <summary>Une décision que le MJ doit saisir avant de continuer la partie.</summary>
+    public sealed class DecisionEnAttente
+    {
+        public TypeDecision Type { get; }
+        public Joueur Joueur { get; }
+        public DecisionEnAttente(TypeDecision type, Joueur joueur) { Type = type; Joueur = joueur; }
+        public override string ToString() => Type + " : " + Joueur;
+    }
+
+    public sealed class EntreeJournal
+    {
+        public string Moment { get; }
+        public string Texte { get; }
+        public EntreeJournal(string moment, string texte) { Moment = moment; Texte = texte; }
+        public override string ToString() => Moment + " – " + Texte;
+    }
+
+    public sealed class RegleException : Exception
+    {
+        public RegleException(string message) : base(message) { }
+    }
+
+    /// <summary>
+    /// État complet d'une partie, détenu par l'hôte (le MJ). Toutes les règles passent par ici.
+    /// </summary>
+    public sealed class Partie
+    {
+        public const int JoueursMin = 5;
+        public const int JoueursMax = 18;
+
+        public Variante Variante { get; }
+        public OptionsPartie Options { get; }
+        public IReadOnlyList<Joueur> Joueurs { get; }
+
+        /// <summary>Cartes non distribuées (le Voleur peut en prendre une).</summary>
+        public IReadOnlyList<DefinitionCarte> CartesHorsJeu => horsJeu;
+        readonly List<DefinitionCarte> horsJeu;
+
+        public int NumeroNuit { get; private set; }
+        public int NombreVotesEffectues { get; private set; }
+
+        public Joueur Maire { get; private set; }
+        public bool MaireDejaElu { get; private set; }
+
+        public Joueur Amoureux1 { get; internal set; }
+        public Joueur Amoureux2 { get; internal set; }
+        public Joueur EnfantSauvage { get; internal set; }
+        public Joueur Mentor { get; internal set; }
+
+        public bool PotionVieUtilisee { get; internal set; }
+        public bool PotionMortUtilisee { get; internal set; }
+        public bool JugeBegueAUtiliseSonPouvoir { get; private set; }
+        public Joueur DernierProtege { get; internal set; }
+        public Joueur DerniereCibleGourgandine { get; internal set; }
+
+        /// <summary>Joueur désigné par le Corbeau la nuit dernière (+2 voix au vote du jour).</summary>
+        public Joueur MarqueCorbeau { get; internal set; }
+
+        public bool AngeAGagne { get; private set; }
+
+        public IReadOnlyList<DecisionEnAttente> DecisionsEnAttente => decisions;
+        readonly List<DecisionEnAttente> decisions = new List<DecisionEnAttente>();
+
+        public IReadOnlyList<EntreeJournal> Journal => journal;
+        readonly List<EntreeJournal> journal = new List<EntreeJournal>();
+
+        /// <summary>Nuit en cours, null le jour.</summary>
+        public Nuit NuitEnCours { get; private set; }
+
+        public Partie(Variante variante, OptionsPartie options,
+            IEnumerable<AttributionJoueur> attributions, IEnumerable<DefinitionCarte> cartesHorsJeu = null)
+        {
+            Variante = variante;
+            Options = options ?? new OptionsPartie();
+            horsJeu = cartesHorsJeu?.ToList() ?? new List<DefinitionCarte>();
+
+            var liste = attributions.ToList();
+            if (liste.Count < JoueursMin || liste.Count > JoueursMax)
+                throw new RegleException($"Il faut entre {JoueursMin} et {JoueursMax} joueurs (ici {liste.Count}).");
+
+            var joueurs = new List<Joueur>();
+            for (int i = 0; i < liste.Count; i++)
+                joueurs.Add(new Joueur(i, liste[i].Pseudo, i, PreparerCartes(variante, liste[i])));
+            Joueurs = joueurs;
+        }
+
+        static List<Carte> PreparerCartes(Variante variante, AttributionJoueur a)
+        {
+            if (variante == Variante.CBEA)
+            {
+                var race = a.Cartes.Where(c => c.Type == TypeCarte.Race).ToList();
+                var pouvoir = a.Cartes.Where(c => c.Type == TypeCarte.Pouvoir).ToList();
+                if (a.Cartes.Count != 2 || race.Count != 1 || pouvoir.Count != 1)
+                    throw new RegleException($"{a.Pseudo} doit recevoir une carte Race et une carte Pouvoir.");
+                // Ordre de perte : le Pouvoir tombe toujours en premier.
+                return new List<Carte> { new Carte(pouvoir[0]), new Carte(race[0]) };
+            }
+            if (a.Cartes.Count != 1)
+                throw new RegleException($"{a.Pseudo} doit recevoir une seule carte en variante classique.");
+            return new List<Carte> { new Carte(a.Cartes[0]) };
+        }
+
+        public IEnumerable<Joueur> JoueursEnJeu => Joueurs.Where(j => j.EstEnJeu);
+
+        public Joueur JoueurAvecCarte(string idCarte) => Joueurs.FirstOrDefault(j => j.AEncore(idCarte));
+
+        public Joueur AmoureuxDe(Joueur j)
+        {
+            if (j == Amoureux1) return Amoureux2;
+            if (j == Amoureux2) return Amoureux1;
+            return null;
+        }
+
+        /// <summary>Camp qui compte pour la victoire, à cet instant.</summary>
+        public Camp CampActuel(Joueur j)
+        {
+            if (j.EstDevenuLoup) return Camp.Loups;
+            // En attente de Q1 : en classique, une carte Pouvoir seule = camp du village.
+            if (j.Race == null) return Camp.Village;
+            if (j.Race.Definition.Id == IdsCartes.Ange && NombreVotesEffectues > 0 && !AngeAGagne)
+                return Camp.Village;
+            return j.Race.Definition.Camp;
+        }
+
+        // ------------------------------------------------------------------
+        // Journal
+
+        string MomentActuel => NuitEnCours != null ? "Nuit " + NumeroNuit : "Jour " + Math.Max(NumeroNuit, 1);
+
+        internal void Noter(string texte) => journal.Add(new EntreeJournal(MomentActuel, texte));
+
+        // ------------------------------------------------------------------
+        // Déroulé
+
+        public Nuit CommencerNuit()
+        {
+            ExigerAucuneDecisionEnAttente();
+            if (NuitEnCours != null) throw new RegleException("Une nuit est déjà en cours.");
+            NumeroNuit++;
+            MarqueCorbeau = null;
+            NuitEnCours = new Nuit(this, NumeroNuit);
+            Noter("Le village s'endort.");
+            return NuitEnCours;
+        }
+
+        internal void TerminerNuit()
+        {
+            NuitEnCours = null;
+        }
+
+        void ExigerAucuneDecisionEnAttente()
+        {
+            if (decisions.Count > 0)
+                throw new RegleException("Le MJ doit d'abord saisir : " + string.Join(", ", decisions));
+        }
+
+        void ExigerJour()
+        {
+            if (NuitEnCours != null) throw new RegleException("Impossible pendant la nuit.");
+        }
+
+        // ------------------------------------------------------------------
+        // Perte de cartes
+
+        /// <summary>
+        /// Le joueur perd sa prochaine carte (Pouvoir d'abord, puis Race), avec toutes
+        /// les conséquences : amoureux, Chasseur, Enfant sauvage, carte Maire.
+        /// </summary>
+        internal void PerdreUneCarte(Joueur j, string cause, bool propagerAuxAmoureux = true)
+        {
+            if (!j.EstEnJeu) return;
+            var carte = j.ProchaineCarteAPerdre;
+            carte.Perdue = true;
+            Noter($"{j} perd sa carte {carte.Definition.Nom} ({cause}).");
+            if (!j.EstEnJeu) Noter($"{j} est éliminé définitivement.");
+
+            ApresPerte(j, carte);
+
+            if (!propagerAuxAmoureux) return;
+            var aime = AmoureuxDe(j);
+            if (aime == null || !aime.EstEnJeu) return;
+
+            if (!j.EstEnJeu)
+            {
+                PerdreToutesSesCartes(aime, "amoureux éliminé");
+                return;
+            }
+            PerdreUneCarte(aime, "amoureux touché", propagerAuxAmoureux: false);
+            if (!aime.EstEnJeu && j.EstEnJeu)
+                PerdreToutesSesCartes(j, "amoureux éliminé");
+        }
+
+        void PerdreToutesSesCartes(Joueur j, string cause)
+        {
+            while (j.EstEnJeu) PerdreUneCarte(j, cause, propagerAuxAmoureux: false);
+        }
+
+        void ApresPerte(Joueur j, Carte carte)
+        {
+            if (carte.Definition.Id == IdsCartes.Chasseur)
+            {
+                // Un pouvoir bloqué ne se déclenche pas (Q10, proposition en attente).
+                bool bloque = NuitEnCours != null && NuitEnCours.CibleGourgandine == j;
+                if (bloque) Noter($"{j} était bloqué : le Chasseur ne tire pas.");
+                else decisions.Add(new DecisionEnAttente(TypeDecision.ChasseurDoitTirer, j));
+            }
+
+            if (j.EstEnJeu) return;
+
+            if (Mentor == j && EnfantSauvage != null && EnfantSauvage.EstEnJeu && !EnfantSauvage.EstDevenuLoup)
+            {
+                EnfantSauvage.EstDevenuLoup = true;
+                Noter($"{EnfantSauvage} (Enfant sauvage) devient Loup-Garou.");
+            }
+
+            if (Maire == j)
+                decisions.Add(new DecisionEnAttente(TypeDecision.MaireDoitTransmettre, j));
+        }
+
+        /// <summary>Le Chasseur désigne le joueur qui perd une carte avec lui.</summary>
+        public void ChasseurTire(Joueur cible)
+        {
+            var d = decisions.FirstOrDefault(x => x.Type == TypeDecision.ChasseurDoitTirer);
+            if (d == null) throw new RegleException("Aucun Chasseur ne doit tirer.");
+            if (cible == d.Joueur) throw new RegleException("Le Chasseur doit désigner un autre joueur.");
+            if (!cible.EstEnJeu) throw new RegleException($"{cible} n'est plus en jeu.");
+            decisions.Remove(d);
+            Noter($"{d.Joueur} (Chasseur) tire sur {cible}.");
+            PerdreUneCarte(cible, "tir du Chasseur");
+        }
+
+        // ------------------------------------------------------------------
+        // Maire
+
+        public void ElireMaire(Joueur j)
+        {
+            ExigerJour();
+            if (MaireDejaElu) throw new RegleException("Le maire a déjà été élu.");
+            if (NumeroNuit < 1) throw new RegleException("Le maire est élu après la première nuit.");
+            if (!j.EstEnJeu || !j.PeutEtreMaire) throw new RegleException($"{j} ne peut pas être maire.");
+            Maire = j;
+            MaireDejaElu = true;
+            Noter($"{j} est élu maire.");
+        }
+
+        /// <summary>Le maire (éliminé ou destitué) donne la carte Maire au joueur de son choix.</summary>
+        public void TransmettreMaire(Joueur successeur)
+        {
+            var d = decisions.FirstOrDefault(x => x.Type == TypeDecision.MaireDoitTransmettre);
+            if (d == null) throw new RegleException("Le maire n'a pas à transmettre sa carte.");
+            if (successeur == d.Joueur || !successeur.EstEnJeu || !successeur.PeutEtreMaire)
+                throw new RegleException($"{successeur} ne peut pas recevoir la carte Maire.");
+            decisions.Remove(d);
+            Maire = successeur;
+            Noter($"{d.Joueur} donne la carte Maire à {successeur}.");
+        }
+
+        // ------------------------------------------------------------------
+        // Vote
+
+        public Vote CommencerVote()
+        {
+            ExigerJour();
+            ExigerAucuneDecisionEnAttente();
+            if (NumeroNuit < 1) throw new RegleException("Le premier vote a lieu après la première nuit.");
+            if (!MaireDejaElu) throw new RegleException("Il faut d'abord élire le maire.");
+            return new Vote(this);
+        }
+
+        /// <summary>
+        /// Applique le résultat d'un vote : le joueur désigné perd une carte
+        /// (sauf l'Idiot du village). En vote physique, le MJ appelle directement cette méthode.
+        /// </summary>
+        public void EliminerParVote(Joueur j)
+        {
+            ExigerJour();
+            ExigerAucuneDecisionEnAttente();
+            if (!MaireDejaElu) throw new RegleException("Il faut d'abord élire le maire.");
+            if (!j.EstEnJeu) throw new RegleException($"{j} n'est plus en jeu.");
+            bool premierVote = NombreVotesEffectues == 0;
+            NombreVotesEffectues++;
+            Noter($"Le village vote contre {j}.");
+
+            // Q7 en attente : l'immunité ne joue qu'une fois et seulement avec la carte Idiot.
+            if (j.AEncore(IdsCartes.IdiotDuVillage) && j.PeutVoter)
+            {
+                j.PeutVoter = false;
+                j.PeutEtreMaire = false;
+                Noter($"{j} est l'Idiot du village : il ne perd aucune carte mais ne vote plus.");
+                if (Maire == j) decisions.Add(new DecisionEnAttente(TypeDecision.MaireDoitTransmettre, j));
+                return;
+            }
+
+            bool estAnge = j.Race != null && j.Race.Definition.Id == IdsCartes.Ange && !j.Race.Perdue;
+            PerdreUneCarte(j, "vote du village");
+            if (premierVote && estAnge)
+            {
+                AngeAGagne = true;
+                Noter($"{j} était l'Ange et gagne la partie.");
+            }
+        }
+
+        public void VoteSansElimination()
+        {
+            ExigerJour();
+            NombreVotesEffectues++;
+            Noter("Égalité : personne n'est éliminé.");
+        }
+
+        public void JugeBegueDemandeUnSecondVote()
+        {
+            ExigerJour();
+            if (JoueurAvecCarte(IdsCartes.JugeBegue) == null)
+                throw new RegleException("Aucun joueur n'a encore la carte Juge bègue.");
+            if (JugeBegueAUtiliseSonPouvoir) throw new RegleException("Le Juge bègue a déjà utilisé son pouvoir.");
+            JugeBegueAUtiliseSonPouvoir = true;
+            Noter("Le Juge bègue demande un second vote aujourd'hui.");
+        }
+
+        // ------------------------------------------------------------------
+        // Corrections manuelles du MJ (sans effet en chaîne)
+
+        public void RetirerCarteManuellement(Joueur j)
+        {
+            if (!j.EstEnJeu) throw new RegleException($"{j} n'a plus de carte.");
+            var c = j.ProchaineCarteAPerdre;
+            c.Perdue = true;
+            Noter($"Correction du MJ : {j} perd {c.Definition.Nom}.");
+        }
+
+        public void RendreCarteManuellement(Joueur j)
+        {
+            var c = j.Cartes.LastOrDefault(x => x.Perdue);
+            if (c == null) throw new RegleException($"{j} n'a perdu aucune carte.");
+            c.Perdue = false;
+            Noter($"Correction du MJ : {j} récupère {c.Definition.Nom}.");
+        }
+
+        internal void EchangerAvecHorsJeu(Joueur voleur, DefinitionCarte prise)
+        {
+            if (!horsJeu.Contains(prise)) throw new RegleException($"{prise} n'est pas une carte hors jeu.");
+            if (prise.Type != TypeCarte.Pouvoir) throw new RegleException("Le Voleur ne peut prendre qu'une carte Pouvoir.");
+            var rendue = voleur.Pouvoir.Definition;
+            horsJeu.Remove(prise);
+            horsJeu.Add(rendue);
+            voleur.RemplacerPouvoir(prise);
+        }
+    }
+}
