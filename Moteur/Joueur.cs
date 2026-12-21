@@ -50,11 +50,6 @@ namespace LoupGarou.Moteur
         public bool EstLoup =>
             EstEnJeu && (EstDevenuLoup || (Race != null && Race.Definition.Id == IdsCartes.LoupGarou));
 
-        internal void RemplacerPouvoir(DefinitionCarte nouveau)
-        {
-            Pouvoir.Definition = nouveau;
-        }
-
         public override string ToString() => Pseudo;
     }
 }

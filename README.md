@@ -14,10 +14,12 @@ Le dossier `Tests/` vérifie chaque règle et chaque cas de la FAQ du PDF.
 | `Moteur/Partie.cs` | L'état de la partie : pertes de cartes, amoureux, Chasseur, maire, vote, journal, corrections du MJ |
 | `Moteur/Nuit.cs` | Une nuit : ordre de réveil, choix de chaque rôle, résolution de l'aube |
 | `Moteur/Vote.cs` | Le vote dans l'application (Corbeau, égalité) |
+| `Moteur/ElectionMaire.cs` | L'élection du maire (revote, tirage au sort) |
+| `Moteur/Victoire.cs` | Les conditions de victoire |
 | `Moteur/Distribution.cs` | La distribution aléatoire des cartes |
 
-Les règles encore en attente d'une réponse sont marquées `Q<numéro> en attente` dans le code,
-avec le numéro de la question dans la « Fiche des règles du moteur ».
+Les arbitrages de Coline (questions Q1 à Q16 de la « Fiche des règles du moteur ») sont
+testés dans `Tests/ReponsesColineTests.cs`.
 
 ## Lancer les tests
 

@@ -149,6 +149,7 @@ namespace LoupGarou.Moteur
         {
             var g = DetenteurActif(IdsCartes.Gourgandine, "Gourgandine");
             ExigerEnJeu(cible);
+            if (cible == g) throw new RegleException("La Gourgandine ne peut pas se choisir elle-même.");
             if (cible == partie.DerniereCibleGourgandine)
                 throw new RegleException("La Gourgandine ne peut pas choisir la même personne deux nuits de suite.");
             CibleGourgandine = cible;
@@ -156,20 +157,15 @@ namespace LoupGarou.Moteur
         }
 
         /// <summary>
-        /// La Voyante regarde une carte encore cachée. Les deux premières nuits,
-        /// seulement une carte Pouvoir ; ensuite Race ou Pouvoir au choix.
+        /// La Voyante regarde une carte du joueur choisi. CBEA (rectification de Coline) :
+        /// la carte Pouvoir tant qu'elle est cachée, la Race seulement si le Pouvoir est
+        /// déjà perdu, quel que soit le numéro de la nuit. Classique : l'unique carte.
         /// </summary>
-        public DefinitionCarte VoyanteRegarde(Joueur cible, TypeCarte type)
+        public DefinitionCarte VoyanteRegarde(Joueur cible)
         {
             var v = DetenteurActif(IdsCartes.Voyante, "Voyante");
             ExigerEnJeu(cible);
-            if (Numero <= 2 && type != TypeCarte.Pouvoir)
-                throw new RegleException("Les deux premières nuits, la Voyante ne peut regarder qu'une carte Pouvoir.");
-            var carte = partie.Variante == Variante.Classique
-                ? cible.Cartes[0]
-                : (type == TypeCarte.Race ? cible.Race : cible.Pouvoir);
-            if (carte == null || carte.Perdue)
-                throw new RegleException("La Voyante choisit parmi les cartes encore cachées.");
+            var carte = cible.ProchaineCarteAPerdre;
             partie.Noter($"{v} (Voyante) regarde {cible} : {carte.Definition.Nom}.");
             return carte.Definition;
         }
@@ -224,7 +220,8 @@ namespace LoupGarou.Moteur
 
         /// <summary>
         /// Calcule les pertes de la nuit sans les appliquer, pour que le MJ les vérifie.
-        /// Une seule carte perdue par joueur, et la protection annule toutes les attaques.
+        /// Une seule carte perdue par joueur. La protection annule l'attaque des loups et la
+        /// potion de mort (pas le tir du Chasseur, qui a lieu le jour, ni la chaîne des amoureux).
         /// </summary>
         public ResultatAube CalculerAube()
         {
@@ -257,7 +254,7 @@ namespace LoupGarou.Moteur
             partie.DernierProtege = Protege;
             partie.DerniereCibleGourgandine = CibleGourgandine;
 
-            // Q2 en attente : les pertes en chaîne (amoureux) ne comptent pas dans la limite.
+            // La limite d'une carte par nuit vaut pour les attaques, pas pour les chaînes (amoureux).
             foreach (var j in resultat.PerdentUneCarte)
                 partie.PerdreUneCarte(j, "attaque de la nuit");
 
@@ -273,7 +270,7 @@ namespace LoupGarou.Moteur
 
         /// <summary>
         /// L'ours grogne si un des deux voisins encore en jeu du Montreur est un loup.
-        /// Q13/Q16 en attente : calculé après les pertes de la nuit, Montreur non bloqué.
+        /// Calculé après les pertes de la nuit ; le Montreur doit avoir encore sa carte et ne pas être bloqué.
         /// </summary>
         bool CalculerOurs()
         {

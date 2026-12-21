@@ -54,7 +54,7 @@ namespace LoupGarou.Moteur
     /// <summary>
     /// État complet d'une partie, détenu par l'hôte (le MJ). Toutes les règles passent par ici.
     /// </summary>
-    public sealed class Partie
+    public sealed partial class Partie
     {
         public const int JoueursMin = 5;
         public const int JoueursMax = 18;
@@ -146,8 +146,10 @@ namespace LoupGarou.Moteur
         public Camp CampActuel(Joueur j)
         {
             if (j.EstDevenuLoup) return Camp.Loups;
-            // En attente de Q1 : en classique, une carte Pouvoir seule = camp du village.
+            // En classique, un joueur qui n'a qu'une carte Pouvoir est du camp du village.
             if (j.Race == null) return Camp.Village;
+            // L'Enfant sauvage est villageois tant qu'il n'est pas devenu loup.
+            if (j.Race.Definition.Id == IdsCartes.EnfantSauvage) return Camp.Village;
             if (j.Race.Definition.Id == IdsCartes.Ange && NombreVotesEffectues > 0 && !AngeAGagne)
                 return Camp.Village;
             return j.Race.Definition.Camp;
@@ -228,13 +230,9 @@ namespace LoupGarou.Moteur
 
         void ApresPerte(Joueur j, Carte carte)
         {
+            // Le Chasseur est un pouvoir de jour : il tire au matin, même s'il était bloqué.
             if (carte.Definition.Id == IdsCartes.Chasseur)
-            {
-                // Un pouvoir bloqué ne se déclenche pas (Q10, proposition en attente).
-                bool bloque = NuitEnCours != null && NuitEnCours.CibleGourgandine == j;
-                if (bloque) Noter($"{j} était bloqué : le Chasseur ne tire pas.");
-                else decisions.Add(new DecisionEnAttente(TypeDecision.ChasseurDoitTirer, j));
-            }
+                decisions.Add(new DecisionEnAttente(TypeDecision.ChasseurDoitTirer, j));
 
             if (j.EstEnJeu) return;
 
@@ -262,6 +260,15 @@ namespace LoupGarou.Moteur
 
         // ------------------------------------------------------------------
         // Maire
+
+        public ElectionMaire CommencerElectionMaire()
+        {
+            ExigerJour();
+            ExigerAucuneDecisionEnAttente();
+            if (MaireDejaElu) throw new RegleException("Le maire a déjà été élu.");
+            if (NumeroNuit < 1) throw new RegleException("Le maire est élu après la première nuit.");
+            return new ElectionMaire(this);
+        }
 
         public void ElireMaire(Joueur j)
         {
@@ -312,7 +319,7 @@ namespace LoupGarou.Moteur
             NombreVotesEffectues++;
             Noter($"Le village vote contre {j}.");
 
-            // Q7 en attente : l'immunité ne joue qu'une fois et seulement avec la carte Idiot.
+            // L'immunité ne joue qu'une fois, et seulement s'il a encore sa carte Idiot.
             if (j.AEncore(IdsCartes.IdiotDuVillage) && j.PeutVoter)
             {
                 j.PeutVoter = false;
@@ -370,11 +377,14 @@ namespace LoupGarou.Moteur
         internal void EchangerAvecHorsJeu(Joueur voleur, DefinitionCarte prise)
         {
             if (!horsJeu.Contains(prise)) throw new RegleException($"{prise} n'est pas une carte hors jeu.");
-            if (prise.Type != TypeCarte.Pouvoir) throw new RegleException("Le Voleur ne peut prendre qu'une carte Pouvoir.");
-            var rendue = voleur.Pouvoir.Definition;
+            // CBEA : seulement un Pouvoir contre un Pouvoir. Classique : n'importe quelle carte.
+            if (Variante == Variante.CBEA && prise.Type != TypeCarte.Pouvoir)
+                throw new RegleException("Le Voleur ne peut prendre qu'une carte Pouvoir.");
+            var carte = Variante == Variante.CBEA ? voleur.Pouvoir : voleur.Cartes[0];
+            var rendue = carte.Definition;
             horsJeu.Remove(prise);
             horsJeu.Add(rendue);
-            voleur.RemplacerPouvoir(prise);
+            carte.Definition = prise;
         }
     }
 }

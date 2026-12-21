@@ -35,7 +35,7 @@ public class ViesTests
         var a = new Aide();
         a.Nuit(n => n.LoupsChoisissent(a.David)); // David perd la Voyante
         var nuit = a.Partie.CommencerNuit();
-        Assert.Throws<RegleException>(() => nuit.VoyanteRegarde(a.Alice, TypeCarte.Pouvoir));
+        Assert.Throws<RegleException>(() => nuit.VoyanteRegarde(a.Alice));
     }
 
     [Test]
@@ -234,31 +234,34 @@ public class OrdreDeReveilTests
 public class VoyanteTests
 {
     [Test]
-    public void FAQ_les_deux_premieres_nuits_seulement_une_carte_Pouvoir()
-    {
-        var a = new Aide();
-        var nuit = a.Partie.CommencerNuit();
-        Assert.Throws<RegleException>(() => nuit.VoyanteRegarde(a.Alice, TypeCarte.Race));
-        Assert.That(nuit.VoyanteRegarde(a.Alice, TypeCarte.Pouvoir), Is.SameAs(C.Sorciere));
-    }
-
-    [Test]
-    public void FAQ_a_partir_de_la_troisieme_nuit_Race_ou_Pouvoir()
+    public void Elle_voit_la_carte_Pouvoir_tant_qu_elle_est_cachee_meme_apres_deux_nuits()
     {
         var a = new Aide();
         a.Nuit(n => { });
         a.Nuit(n => { });
         var nuit = a.Partie.CommencerNuit();
-        Assert.That(nuit.VoyanteRegarde(a.Alice, TypeCarte.Race), Is.SameAs(C.LoupGarou));
+        Assert.That(nuit.VoyanteRegarde(a.Alice), Is.SameAs(C.Sorciere));
     }
 
     [Test]
-    public void Elle_choisit_parmi_les_cartes_encore_cachees()
+    public void Elle_voit_la_Race_si_le_Pouvoir_est_deja_perdu_meme_la_deuxieme_nuit()
     {
         var a = new Aide();
-        a.Nuit(n => n.LoupsChoisissent(a.Chloe));
+        a.Nuit(n => n.LoupsChoisissent(a.Chloe)); // Chloé perd le Salvateur
         var nuit = a.Partie.CommencerNuit();
-        Assert.Throws<RegleException>(() => nuit.VoyanteRegarde(a.Chloe, TypeCarte.Pouvoir));
+        Assert.That(nuit.VoyanteRegarde(a.Chloe), Is.SameAs(C.Villageois));
+    }
+
+    [Test]
+    public void En_classique_elle_voit_l_unique_carte()
+    {
+        var p = new Partie(Variante.Classique, new OptionsPartie(), new[]
+        {
+            new AttributionJoueur("A", C.LoupGarou), new AttributionJoueur("B", C.Voyante),
+            new AttributionJoueur("C", C.Villageois), new AttributionJoueur("D", C.Salvateur),
+            new AttributionJoueur("E", C.Sorciere),
+        });
+        Assert.That(p.CommencerNuit().VoyanteRegarde(p.Joueurs[0]), Is.SameAs(C.LoupGarou));
     }
 }
 
@@ -288,6 +291,21 @@ public class VoleurTests
     {
         var p = PartieAvecVoleur();
         Assert.Throws<RegleException>(() => p.CommencerNuit().VoleurEchange(C.LoupGarou));
+    }
+
+    [Test]
+    public void En_classique_le_Voleur_prend_n_importe_quelle_carte_non_distribuee()
+    {
+        var p = new Partie(Variante.Classique, new OptionsPartie(), new[]
+        {
+            new AttributionJoueur("Voleur", C.Voleur), new AttributionJoueur("B", C.LoupGarou),
+            new AttributionJoueur("C", C.Villageois), new AttributionJoueur("D", C.Voyante),
+            new AttributionJoueur("E", C.Salvateur),
+        }, new[] { C.LoupGarou, C.Sorciere });
+        p.CommencerNuit().VoleurEchange(C.LoupGarou);
+        Assert.That(p.Joueurs[0].Cartes.Single().Definition, Is.SameAs(C.LoupGarou));
+        Assert.That(p.Joueurs[0].EstLoup, Is.True);
+        Assert.That(p.CartesHorsJeu, Does.Contain(C.Voleur));
     }
 
     [Test]
@@ -604,7 +622,7 @@ public class JournalEtCorrectionsTests
     public void Chaque_action_est_notee_au_journal()
     {
         var a = new Aide();
-        a.Nuit(n => { n.VoyanteRegarde(a.Alice, TypeCarte.Pouvoir); n.LoupsChoisissent(a.David); });
+        a.Nuit(n => { n.VoyanteRegarde(a.Alice); n.LoupsChoisissent(a.David); });
         var textes = a.Partie.Journal.Select(e => e.ToString()).ToList();
         Assert.That(textes, Has.Some.EqualTo("Nuit 1 – David (Voyante) regarde Alice : Sorcière."));
         Assert.That(textes, Has.Some.Contains("David perd sa carte Voyante"));
