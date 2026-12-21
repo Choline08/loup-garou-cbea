@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Pilote de l'écran MJ en C# pur (aucune référence à Unity).
+       Les sources vivent dans Assets/LoupGarou/MJ ; ce projet sert aux tests `dotnet test`. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>LoupGarou.MJ</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Assets\LoupGarou\MJ\**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Moteur\LoupGarou.Moteur.csproj" />
+  </ItemGroup>
+
+</Project>

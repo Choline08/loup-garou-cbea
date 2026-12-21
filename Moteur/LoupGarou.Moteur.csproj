@@ -1,12 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- Moteur de règles en C# pur : aucune référence à Unity ni au réseau.
-       netstandard2.1 et C# 9 sont compatibles avec Unity 6. -->
+       netstandard2.1 et C# 9 sont compatibles avec Unity 6.
+       Les sources vivent dans Assets/LoupGarou/Moteur, là où Unity les lit :
+       ce projet sert seulement à lancer les tests avec `dotnet test`. -->
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>9.0</LangVersion>
     <Nullable>disable</Nullable>
     <RootNamespace>LoupGarou.Moteur</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Assets\LoupGarou\Moteur\**\*.cs" />
+  </ItemGroup>
 
 </Project>

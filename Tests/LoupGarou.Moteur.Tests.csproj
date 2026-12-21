@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Moteur\LoupGarou.Moteur.csproj" />
+    <ProjectReference Include="..\MJ\LoupGarou.MJ.csproj" />
   </ItemGroup>
 
 </Project>

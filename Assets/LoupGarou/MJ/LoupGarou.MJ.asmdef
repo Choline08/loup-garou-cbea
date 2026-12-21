@@ -1,0 +1,14 @@
+{
+    "name": "LoupGarou.MJ",
+    "rootNamespace": "LoupGarou.MJ",
+    "references": [ "LoupGarou.Moteur" ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}
