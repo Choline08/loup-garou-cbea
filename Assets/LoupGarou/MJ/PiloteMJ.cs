@@ -91,6 +91,12 @@ namespace LoupGarou.MJ
         /// <summary>Information à montrer au rôle réveillé (Voyante) avant de passer à la suite.</summary>
         public string InfoAMontrer { get; private set; }
 
+        /// <summary>Carte que la Voyante vient de regarder, à montrer en plein écran (ou null).</summary>
+        public DefinitionCarte CarteAMontrer { get; private set; }
+
+        /// <summary>Joueur dont la Voyante regarde la carte.</summary>
+        public Joueur JoueurRegarde { get; private set; }
+
         public bool CommencerNuit()
         {
             return Essayer(() =>
@@ -99,6 +105,8 @@ namespace LoupGarou.MJ
                 annonces.Clear();
                 dernierRangTraite = int.MinValue;
                 InfoAMontrer = null;
+                CarteAMontrer = null;
+                JoueurRegarde = null;
                 AubeProposee = null;
                 Phase = Phase.Nuit;
             });
@@ -248,6 +256,8 @@ namespace LoupGarou.MJ
                 case IdsCartes.Corbeau: Nuit.CorbeauDesigne(cible); break;
                 case IdsCartes.Voyante:
                     var vue = Nuit.VoyanteRegarde(cible);
+                    CarteAMontrer = vue;
+                    JoueurRegarde = cible;
                     InfoAMontrer = $"Montrez à la Voyante la carte de {cible} : {vue.Nom} ({(vue.Type == TypeCarte.Race ? "Race" : "Pouvoir")}).";
                     break;
             }
@@ -259,6 +269,8 @@ namespace LoupGarou.MJ
             var e = EtapeCourante;
             if (e == null) return;
             InfoAMontrer = null;
+            CarteAMontrer = null;
+            JoueurRegarde = null;
             Erreur = null;
             dernierRangTraite = Rang(e);
         }

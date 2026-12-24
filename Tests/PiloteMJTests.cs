@@ -107,9 +107,27 @@ public class PiloteMJTests
         p.PasserEtape(); // Gourgandine
         p.ValiderEtape(new ChoixEtape { Joueur1 = a.Alice });
         Assert.That(p.InfoAMontrer, Does.Contain("Sorcière"));
+        Assert.That(p.CarteAMontrer, Is.EqualTo(C.Sorciere));
+        Assert.That(p.JoueurRegarde, Is.EqualTo(a.Alice));
         Assert.That(p.EtapeCourante.Role.Id, Is.EqualTo(IdsCartes.Voyante));
         p.Continuer();
+        Assert.That(p.CarteAMontrer, Is.Null);
         Assert.That(p.EtapeCourante.Role.Id, Is.EqualTo(IdsCartes.LoupGarou));
+    }
+
+    [Test]
+    public void Classique_la_Voyante_voit_l_unique_carte_du_joueur()
+    {
+        var partie = new Partie(Variante.Classique, new OptionsPartie(), new[]
+        {
+            new AttributionJoueur("A", C.LoupGarou), new AttributionJoueur("B", C.Voyante),
+            new AttributionJoueur("C", C.Villageois), new AttributionJoueur("D", C.Villageois),
+            new AttributionJoueur("E", C.Villageois),
+        });
+        var p = new PiloteMJ(partie);
+        Assert.That(p.EtapeCourante.Role.Id, Is.EqualTo(IdsCartes.Voyante));
+        p.ValiderEtape(new ChoixEtape { Joueur1 = partie.Joueurs[0] });
+        Assert.That(p.CarteAMontrer, Is.EqualTo(C.LoupGarou));
     }
 
     [Test]

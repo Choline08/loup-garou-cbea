@@ -57,6 +57,14 @@ namespace LoupGarou.Ecran
             if (Application.isMobilePlatform && Event.current.type == EventType.MouseDrag)
                 defilement.y -= Event.current.delta.y;
 
+            // La carte vue par la Voyante occupe tout l'écran, sans aucune autre information,
+            // pour que le MJ puisse tourner son téléphone vers elle.
+            if (pilote != null && pilote.Phase == Phase.Nuit && pilote.CarteAMontrer != null)
+            {
+                DessinerCarteAMontrer(largeur, hauteur);
+                return;
+            }
+
             GUILayout.BeginArea(new Rect(8, 8, largeur - 16, hauteur - 16));
             DessinerEnTete();
             defilement = GUILayout.BeginScrollView(defilement);
@@ -336,6 +344,44 @@ namespace LoupGarou.Ecran
             GUILayout.Space(8);
             GUILayout.Label(suite.Count > 0 ? "Ensuite : " + string.Join(", ", suite) : "C'est le dernier rôle de la nuit.", petit);
             DessinerEffetsDeLaNuit();
+        }
+
+        /// <summary>Carte provisoire (nom, type, texte) : les vraies images viendront à l'étape visuels.</summary>
+        void DessinerCarteAMontrer(float largeur, float hauteur)
+        {
+            var carte = pilote.CarteAMontrer;
+            var fond = GUI.color;
+            GUI.color = Color.black;
+            GUI.DrawTexture(new Rect(0, 0, largeur, hauteur), Texture2D.whiteTexture);
+            GUI.color = fond;
+
+            float l = Mathf.Min(largeur - 40, (hauteur - 140) * 0.7f);
+            float h = l / 0.7f;
+            var cadre = new Rect((largeur - l) / 2, 30, l, h);
+
+            GUI.color = carte.Type == TypeCarte.Race ? new Color(0.25f, 0.35f, 0.6f) : new Color(0.55f, 0.3f, 0.5f);
+            GUI.DrawTexture(cadre, Texture2D.whiteTexture);
+            GUI.color = new Color(0.97f, 0.94f, 0.86f);
+            GUI.DrawTexture(new Rect(cadre.x + 10, cadre.y + 10, cadre.width - 20, cadre.height - 20), Texture2D.whiteTexture);
+            GUI.color = fond;
+
+            var sombre = new Color(0.15f, 0.12f, 0.1f);
+            var styleType = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(l / 14), alignment = TextAnchor.MiddleCenter };
+            var styleNom = new GUIStyle(styleType) { fontSize = Mathf.RoundToInt(l / 8), fontStyle = FontStyle.Bold, wordWrap = true };
+            var styleTexte = new GUIStyle(styleType) { fontSize = Mathf.RoundToInt(l / 18), wordWrap = true, alignment = TextAnchor.UpperCenter };
+            styleType.normal.textColor = styleNom.normal.textColor = styleTexte.normal.textColor = sombre;
+
+            float marge = cadre.width * 0.1f, largeurTexte = cadre.width - 2 * marge;
+            GUI.Label(new Rect(cadre.x + marge, cadre.y + h * 0.08f, largeurTexte, h * 0.1f),
+                carte.Type == TypeCarte.Race ? "RACE" : "POUVOIR", styleType);
+            GUI.Label(new Rect(cadre.x + marge, cadre.y + h * 0.25f, largeurTexte, h * 0.25f), carte.Nom, styleNom);
+            GUI.Label(new Rect(cadre.x + marge, cadre.y + h * 0.55f, largeurTexte, h * 0.38f), carte.Texte, styleTexte);
+
+            var styleBas = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter };
+            styleBas.normal.textColor = Color.white;
+            GUI.Label(new Rect(0, cadre.yMax + 8, largeur, 30), $"Carte de {pilote.JoueurRegarde}", styleBas);
+            if (GUI.Button(new Rect(largeur / 2 - 110, cadre.yMax + 44, 220, 50), "Carte montrée : suivant"))
+                pilote.Continuer();
         }
 
         void BoutonsValiderOuPasser()
