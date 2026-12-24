@@ -167,6 +167,7 @@ namespace LoupGarou.Moteur
             ExigerEnJeu(cible);
             var carte = cible.ProchaineCarteAPerdre;
             partie.Noter($"{v} (Voyante) regarde {cible} : {carte.Definition.Nom}.");
+            partie.visions.Add(new Vision(Numero, v, cible, carte.Definition));
             return carte.Definition;
         }
 

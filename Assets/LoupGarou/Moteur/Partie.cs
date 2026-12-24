@@ -38,6 +38,17 @@ namespace LoupGarou.Moteur
         public override string ToString() => Type + " : " + Joueur;
     }
 
+    /// <summary>Une carte que la Voyante a regardée, pour la lui rappeler plus tard.</summary>
+    public sealed class Vision
+    {
+        public int Nuit { get; }
+        public Joueur Voyante { get; }
+        public Joueur Cible { get; }
+        public DefinitionCarte Carte { get; }
+        public Vision(int nuit, Joueur voyante, Joueur cible, DefinitionCarte carte)
+        { Nuit = nuit; Voyante = voyante; Cible = cible; Carte = carte; }
+    }
+
     public sealed class EntreeJournal
     {
         public string Moment { get; }
@@ -86,6 +97,9 @@ namespace LoupGarou.Moteur
 
         /// <summary>Joueur désigné par le Corbeau la nuit dernière (+2 voix au vote du jour).</summary>
         public Joueur MarqueCorbeau { get; internal set; }
+
+        public IReadOnlyList<Vision> Visions => visions;
+        internal readonly List<Vision> visions = new List<Vision>();
 
         public bool AngeAGagne { get; private set; }
 

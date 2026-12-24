@@ -67,3 +67,10 @@ Le pas à pas est dans [docs/etape-3-reseau.md](docs/etape-3-reseau.md). Paquets
 définit ce qui circule ; les deux sont testés dans `Tests/SalonTests.cs`. `SalleMJ` (hôte) et
 `EntreeJoueur` (joueur) les relient à Unity. Les joueurs ne reçoivent que des pseudos à cette étape :
 aucune carte ne quitte l'appareil du MJ.
+
+## Étape 4 : l'écran joueur
+
+Le pas à pas est dans [docs/etape-4-ecran-joueur.md](docs/etape-4-ecran-joueur.md). `EtatJoueur`
+décide de ce qu'un joueur a le droit de voir (ses cartes, ses vies, ses notes) et `CartesEnMain` de ce
+qui est retourné sur son écran ; les deux sont testés dans `Tests/EtatJoueurTests.cs`. `SalleMJ` envoie
+à chacun son propre état, et rien d'autre que « c'est la nuit » pendant la nuit.

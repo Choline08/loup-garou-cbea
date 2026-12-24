@@ -27,13 +27,13 @@ public sealed class Aide
     public Joueur Gaelle => Partie.Joueurs[6];
     public Joueur Hugo => Partie.Joueurs[7];
 
-    public Aide(OptionsPartie? options = null)
+    public Aide(OptionsPartie? options = null, DefinitionCarte? pouvoirDeChloe = null)
     {
         Partie = new Partie(Variante.CBEA, options ?? new OptionsPartie(), new[]
         {
             new AttributionJoueur("Alice", C.LoupGarou, C.Sorciere),
             new AttributionJoueur("Bruno", C.LoupGarou, C.Gourgandine),
-            new AttributionJoueur("Chloé", C.Villageois, C.Salvateur),
+            new AttributionJoueur("Chloé", C.Villageois, pouvoirDeChloe ?? C.Salvateur),
             new AttributionJoueur("David", C.Villageois, C.Voyante),
             new AttributionJoueur("Emma", C.Soeur, C.Chasseur),
             new AttributionJoueur("Farid", C.Soeur, C.Corbeau),

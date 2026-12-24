@@ -20,7 +20,6 @@ namespace LoupGarou.Ecran
         PreparationPartie preparation = new PreparationPartie();
         SalleMJ salleMJ;
         PiloteMJ pilote;
-        bool distributionMontree;
 
         string nouveauPseudo = "";
         int onglet;
@@ -49,6 +48,7 @@ namespace LoupGarou.Ecran
 
             salleMJ = gameObject.AddComponent<SalleMJ>();
             salleMJ.Salle = new SalleAttente(preparation);
+            salleMJ.EtatPour = j => pilote == null ? null : EtatJoueur.Pour(pilote, j.Pseudo);
         }
 
         // ==================================================================
@@ -79,7 +79,7 @@ namespace LoupGarou.Ecran
             if (pilote == null) DessinerPreparation();
             else if (onglet == 1) DessinerJoueurs();
             else if (onglet == 2) DessinerJournal();
-            else if (!distributionMontree) DessinerDistribution();
+            else if (!pilote.DistributionTerminee) DessinerDistribution();
             else DessinerDeroule();
 
             GUILayout.EndScrollView();
@@ -256,7 +256,6 @@ namespace LoupGarou.Ecran
             {
                 pilote = new PiloteMJ(p.Creer(new System.Random()));
                 salleMJ.Salle.LancerPartie();
-                distributionMontree = false;
                 onglet = 0;
                 defilement = Vector2.zero;
             }
@@ -319,14 +318,20 @@ namespace LoupGarou.Ecran
         void DessinerDistribution()
         {
             Section("Distribution des cartes");
-            GUILayout.Label("Montrez à chaque joueur, en secret, ses cartes. Elles restent visibles dans l'onglet « Joueurs ».");
+            var avecTelephone = salleMJ.Salle.Joueurs.Where(j => j.EstConnecte).Select(j => j.Pseudo).ToList();
+            var sansTelephone = pilote.Partie.Joueurs.Select(j => j.Pseudo).Except(avecTelephone).ToList();
+            if (avecTelephone.Count > 0)
+                GUILayout.Label("Voient leurs cartes sur leur téléphone : " + string.Join(", ", avecTelephone) + ". Attendez que chacun les ait regardées.");
+            if (sansTelephone.Count > 0)
+                GUILayout.Label("Montrez leurs cartes, en secret, à : " + string.Join(", ", sansTelephone) + ".");
+            GUILayout.Label("Toutes les cartes restent visibles dans l'onglet « Joueurs ».", petit);
             foreach (var j in pilote.Partie.Joueurs)
                 GUILayout.Label($"{j.Place + 1}. {j.Pseudo}   –   {DescriptionCartes(j, false)}", encadre);
             if (pilote.Partie.CartesHorsJeu.Count > 0)
                 GUILayout.Label("Hors jeu : " + string.Join(", ", pilote.Partie.CartesHorsJeu.Select(c => c.Nom)), petit);
             GUILayout.Space(8);
             if (GUILayout.Button("Le village s'endort : commencer la première nuit", GUILayout.Height(48)))
-                distributionMontree = true;
+                pilote.TerminerDistribution();
             BoutonNouvellePartie();
         }
 
@@ -412,36 +417,13 @@ namespace LoupGarou.Ecran
             DessinerEffetsDeLaNuit();
         }
 
-        /// <summary>Carte provisoire (nom, type, texte) : les vraies images viendront à l'étape visuels.</summary>
         void DessinerCarteAMontrer(float largeur, float hauteur)
         {
             var carte = pilote.CarteAMontrer;
-            var fond = GUI.color;
-            GUI.color = Color.black;
-            GUI.DrawTexture(new Rect(0, 0, largeur, hauteur), Texture2D.whiteTexture);
-            GUI.color = fond;
-
-            float l = Mathf.Min(largeur - 40, (hauteur - 140) * 0.7f);
-            float h = l / 0.7f;
-            var cadre = new Rect((largeur - l) / 2, 30, l, h);
-
-            GUI.color = carte.Type == TypeCarte.Race ? new Color(0.25f, 0.35f, 0.6f) : new Color(0.55f, 0.3f, 0.5f);
-            GUI.DrawTexture(cadre, Texture2D.whiteTexture);
-            GUI.color = new Color(0.97f, 0.94f, 0.86f);
-            GUI.DrawTexture(new Rect(cadre.x + 10, cadre.y + 10, cadre.width - 20, cadre.height - 20), Texture2D.whiteTexture);
-            GUI.color = fond;
-
-            var sombre = new Color(0.15f, 0.12f, 0.1f);
-            var styleType = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(l / 14), alignment = TextAnchor.MiddleCenter };
-            var styleNom = new GUIStyle(styleType) { fontSize = Mathf.RoundToInt(l / 8), fontStyle = FontStyle.Bold, wordWrap = true };
-            var styleTexte = new GUIStyle(styleType) { fontSize = Mathf.RoundToInt(l / 18), wordWrap = true, alignment = TextAnchor.UpperCenter };
-            styleType.normal.textColor = styleNom.normal.textColor = styleTexte.normal.textColor = sombre;
-
-            float marge = cadre.width * 0.1f, largeurTexte = cadre.width - 2 * marge;
-            GUI.Label(new Rect(cadre.x + marge, cadre.y + h * 0.08f, largeurTexte, h * 0.1f),
-                carte.Type == TypeCarte.Race ? "RACE" : "POUVOIR", styleType);
-            GUI.Label(new Rect(cadre.x + marge, cadre.y + h * 0.25f, largeurTexte, h * 0.25f), carte.Nom, styleNom);
-            GUI.Label(new Rect(cadre.x + marge, cadre.y + h * 0.55f, largeurTexte, h * 0.38f), carte.Texte, styleTexte);
+            DessinCarte.Fond(new Rect(0, 0, largeur, hauteur), Color.black);
+            float l = Mathf.Min(largeur - 40, (hauteur - 140) * DessinCarte.Proportion);
+            var cadre = new Rect((largeur - l) / 2, 30, l, l / DessinCarte.Proportion);
+            DessinCarte.Face(cadre, carte.Type == TypeCarte.Race ? "Race" : "Pouvoir", carte.Nom, carte.Texte);
 
             var styleBas = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter };
             styleBas.normal.textColor = Color.white;
@@ -528,6 +510,7 @@ namespace LoupGarou.Ecran
         {
             var p = pilote.Partie;
             DessinerAnnonces();
+            DessinerAnnonceDuVote();
 
             switch (pilote.EtapeDuJour)
             {
@@ -560,6 +543,17 @@ namespace LoupGarou.Ecran
                 Section("À annoncer : " + annonce.Titre);
                 foreach (var l in annonce.Lignes) GUILayout.Label("• " + l, encadre);
             }
+        }
+
+        /// <summary>Quand les débats sont finis, le MJ affiche « Vote en cours » sur les téléphones.</summary>
+        void DessinerAnnonceDuVote()
+        {
+            if (!salleMJ.Ouverte || (pilote.EtapeDuJour != EtapeJour.Vote && pilote.EtapeDuJour != EtapeJour.ElectionMaire)) return;
+            GUILayout.Space(8);
+            if (GUILayout.Button(pilote.VoteAnnonce
+                    ? "Retirer « Vote en cours » des téléphones"
+                    : "Débats terminés : afficher « Vote en cours » sur les téléphones", GUILayout.Height(40)))
+                pilote.VoteAnnonce = !pilote.VoteAnnonce;
         }
 
         void DessinerDecision()

@@ -15,7 +15,7 @@ namespace LoupGarou.Salon
 
     /// <summary>
     /// Envoyé par le MJ à un joueur accepté. Ne contient que des informations publiques :
-    /// les cartes ne passent jamais par ce message.
+    /// les cartes ne passent jamais par ce message (voir EtatJoueur).
     /// </summary>
     public sealed class EtatSalle
     {
@@ -46,12 +46,13 @@ namespace LoupGarou.Salon
     public static class Messages
     {
         /// <summary>À augmenter à chaque changement de format.</summary>
-        public const byte Version = 1;
+        public const byte Version = 2;
 
         public const int TailleMax = 8192;
         const int ListeMax = 64;
+        const byte DrapeauMaire = 1, DrapeauNeVotePlus = 2;
 
-        enum Genre : byte { Demande = 1, Etat = 2, Refus = 3 }
+        enum Genre : byte { Demande = 1, Etat = 2, Refus = 3, Joueur = 4 }
 
         public static byte[] Ecrire(object message)
         {
@@ -75,6 +76,22 @@ namespace LoupGarou.Salon
                 case RefusEntree r:
                     sortie.Write((byte)Genre.Refus);
                     sortie.Write(r.Raison);
+                    break;
+                case EtatJoueur j:
+                    sortie.Write((byte)Genre.Joueur);
+                    sortie.Write((byte)j.Moment);
+                    sortie.Write((byte)((j.EstMaire ? DrapeauMaire : 0) | (j.NeVotePlus ? DrapeauNeVotePlus : 0)));
+                    sortie.Write((byte)j.Cartes.Count);
+                    foreach (var c in j.Cartes)
+                    {
+                        sortie.Write(c.Id);
+                        sortie.Write(c.Etiquette);
+                        sortie.Write(c.Nom);
+                        sortie.Write(c.Texte);
+                        sortie.Write(c.Perdue);
+                    }
+                    sortie.Write((byte)j.Notes.Count);
+                    foreach (var s in j.Notes) sortie.Write(s);
                     break;
                 default:
                     throw new ArgumentException("Message inconnu.", nameof(message));
@@ -103,6 +120,8 @@ namespace LoupGarou.Salon
                         return new EtatSalle(pseudo, lancee, pseudos);
                     case Genre.Refus:
                         return new RefusEntree(entree.ReadString());
+                    case Genre.Joueur:
+                        return LireJoueur(entree);
                     default:
                         return null;
                 }
@@ -111,6 +130,27 @@ namespace LoupGarou.Salon
             {
                 return null;
             }
+        }
+
+        static EtatJoueur LireJoueur(BinaryReader entree)
+        {
+            var moment = (MomentPartie)entree.ReadByte();
+            if (moment > MomentPartie.Fin) return null;
+            byte drapeaux = entree.ReadByte();
+
+            int n = entree.ReadByte();
+            if (n > ListeMax) return null;
+            var cartes = new List<CarteJoueur>();
+            for (int i = 0; i < n; i++)
+                cartes.Add(new CarteJoueur(entree.ReadString(), entree.ReadString(), entree.ReadString(),
+                    entree.ReadString(), entree.ReadBoolean()));
+
+            n = entree.ReadByte();
+            if (n > ListeMax) return null;
+            var notes = new List<string>();
+            for (int i = 0; i < n; i++) notes.Add(entree.ReadString());
+            return new EtatJoueur(moment, cartes, notes,
+                (drapeaux & DrapeauMaire) != 0, (drapeaux & DrapeauNeVotePlus) != 0);
         }
     }
 }
