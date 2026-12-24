@@ -76,7 +76,13 @@ namespace LoupGarou.Reseau
             {
                 // Si l'hôte quittait simplement, Unity donnerait son rôle à un joueur : on supprime la session.
                 try { await (session.IsHost ? session.AsHost().DeleteAsync() : session.LeaveAsync()); }
-                catch (Exception e) { Debug.LogWarning("Sortie de session : " + e.Message); }
+                catch (Exception e)
+                {
+                    Debug.LogWarning("Sortie de session : " + e.Message);
+                    // Sans Internet, Unity garde la session et refuserait d'en ouvrir une autre :
+                    // on la conserve pour la quitter vraiment au prochain essai.
+                    if (session.IsMember) Session = session;
+                }
             }
             if (Reseau == null) return;
             if (Reseau.IsListening) Reseau.Shutdown();

@@ -73,8 +73,8 @@ personne. Pour un second joueur, utilise un téléphone.
 - Le pseudo apparaît dans la liste du MJ, avec « connecté ».
 - **Pseudo déjà pris** : ajoute « Bruno » à la main côté MJ, puis essaie d'entrer avec « bruno ».
 - **Mauvais code** : un message en français s'affiche.
-- **Coupure** : ferme l'application Windows. Le joueur passe « déconnecté » après quelques secondes
-  et garde sa place. Rouvre-la avec le même code : il la retrouve.
+- **Coupure** : ferme l'application Windows. Le joueur passe « déconnecté » (cela peut prendre
+  une trentaine de secondes) et garde sa place. Rouvre-la avec le même code : il la retrouve.
 - **Partie lancée** : le bouton **Remplir avec une partie d'essai** complète la table avec des joueurs
   fictifs. Une fois les cartes distribuées, l'écran du joueur dit que la partie a commencé.
 - **Hors ligne** : sans ouvrir de salle, l'écran du MJ marche comme à l'étape 2.
