@@ -4,3 +4,12 @@ obj/
 .vs/
 .idea/
 TestResults/
+
+# Unity (quand le projet Unity sera dans le dépôt)
+[Ll]ibrary/
+[Tt]emp/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Bb]uild/
+[Bb]uilds/
+*.csproj.user

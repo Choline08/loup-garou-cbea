@@ -2,21 +2,34 @@
 
 Application Unity du Loup-Garou, variante classique et variante CBEA.
 
+## Organisation du dépôt
+
+| Dossier | Contenu |
+| --- | --- |
+| `Assets/LoupGarou/Moteur/` | Le moteur de règles, en C# pur (assembly `LoupGarou.Moteur`, sans Unity) |
+| `Assets/LoupGarou/MJ/` | Le pilote de l'écran MJ, en C# pur (assembly `LoupGarou.MJ`, sans Unity) |
+| `Assets/LoupGarou/Ecran/` | L'écran MJ dans Unity (assembly `LoupGarou.Ecran`) |
+| `Moteur/`, `MJ/` | Projets .NET qui compilent ces sources pour les tests (Unity les ignore) |
+| `Tests/` | Les tests NUnit |
+
+Le dossier `Assets/LoupGarou` se copie tel quel dans le dossier `Assets` d'un projet Unity 6.
+Le pas à pas est dans [docs/etape-2-ecran-mj.md](docs/etape-2-ecran-mj.md).
+
 ## Étape 1 : le moteur de règles
 
-Le dossier `Moteur/` contient toutes les règles du jeu en C# pur, sans Unity ni réseau.
+Le dossier `Assets/LoupGarou/Moteur/` contient toutes les règles du jeu en C# pur, sans Unity ni réseau.
 Le dossier `Tests/` vérifie chaque règle et chaque cas de la FAQ du PDF.
 
 | Fichier | Contenu |
 | --- | --- |
-| `Moteur/Cartes.cs` | Les cartes (nom, Race ou Pouvoir, camp, ordre de réveil, texte) |
-| `Moteur/Joueur.cs` | Un joueur, ses cartes et ses vies |
-| `Moteur/Partie.cs` | L'état de la partie : pertes de cartes, amoureux, Chasseur, maire, vote, journal, corrections du MJ |
-| `Moteur/Nuit.cs` | Une nuit : ordre de réveil, choix de chaque rôle, résolution de l'aube |
-| `Moteur/Vote.cs` | Le vote dans l'application (Corbeau, égalité) |
-| `Moteur/ElectionMaire.cs` | L'élection du maire (revote, tirage au sort) |
-| `Moteur/Victoire.cs` | Les conditions de victoire |
-| `Moteur/Distribution.cs` | La distribution aléatoire des cartes |
+| `Assets/LoupGarou/Moteur/Cartes.cs` | Les cartes (nom, Race ou Pouvoir, camp, ordre de réveil, texte) |
+| `Assets/LoupGarou/Moteur/Joueur.cs` | Un joueur, ses cartes et ses vies |
+| `Assets/LoupGarou/Moteur/Partie.cs` | L'état de la partie : pertes de cartes, amoureux, Chasseur, maire, vote, journal, corrections du MJ |
+| `Assets/LoupGarou/Moteur/Nuit.cs` | Une nuit : ordre de réveil, choix de chaque rôle, résolution de l'aube |
+| `Assets/LoupGarou/Moteur/Vote.cs` | Le vote dans l'application (Corbeau, égalité) |
+| `Assets/LoupGarou/Moteur/ElectionMaire.cs` | L'élection du maire (revote, tirage au sort) |
+| `Assets/LoupGarou/Moteur/Victoire.cs` | Les conditions de victoire |
+| `Assets/LoupGarou/Moteur/Distribution.cs` | La distribution aléatoire des cartes |
 
 Les arbitrages de Coline (questions Q1 à Q16 de la « Fiche des règles du moteur ») sont
 testés dans `Tests/ReponsesColineTests.cs`.
@@ -29,5 +42,16 @@ Avec le SDK .NET 8 installé :
 dotnet test
 ```
 
-Plus tard, le dossier `Moteur/` sera copié dans le projet Unity, et les tests passeront dans
-le Test Runner de Unity (ils utilisent NUnit, comme Unity).
+Les tests tournent avec `dotnet test` seulement : ils utilisent des tournures de C# plus
+récentes que celles de Unity. Le moteur, lui, reste en C# 9, compatible avec Unity 6.
+
+## Étape 2 : l'écran MJ hors ligne
+
+`PiloteMJ` (dans `Assets/LoupGarou/MJ/`) guide le MJ : préparation de la partie, ordre de
+réveil de chaque nuit, saisie des choix, vérification de l'aube, décisions du Chasseur et du
+maire, élection du maire, votes (physique ou saisis bulletin par bulletin), Juge bègue,
+victoire et corrections à la main. Il est testé dans `Tests/PiloteMJTests.cs`.
+
+`EcranMJ` (dans `Assets/LoupGarou/Ecran/`) affiche ce pilote avec l'interface immédiate de Unity
+(OnGUI) : aucun réglage dans l'éditeur, il suffit de l'ajouter à un objet de la scène. Cette
+interface provisoire sera remplacée à l'étape « visuels » ; le pilote, lui, restera.

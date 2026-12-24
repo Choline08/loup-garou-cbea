@@ -1,0 +1,613 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using LoupGarou.Moteur;
+
+namespace LoupGarou.MJ
+{
+    public enum Phase { Nuit, Aube, Jour, Fin }
+
+    /// <summary>Ce qu'il reste à faire pendant la journée, dans l'ordre.</summary>
+    public enum EtapeJour
+    {
+        /// <summary>Un Chasseur doit tirer, ou un maire doit transmettre sa carte.</summary>
+        Decision,
+        /// <summary>Après la 1re nuit, avant le premier vote d'élimination.</summary>
+        ElectionMaire,
+        Vote,
+        /// <summary>Tous les votes du jour sont faits : on peut passer à la nuit.</summary>
+        FinDeJour,
+    }
+
+    /// <summary>Ce que le MJ doit saisir pour une étape de la nuit.</summary>
+    public enum TypeSaisie
+    {
+        /// <summary>Rien à saisir : le MJ réveille le rôle puis passe à la suite.</summary>
+        Aucune,
+        UnJoueur,
+        DeuxJoueurs,
+        CarteHorsJeu,
+        Sorciere,
+    }
+
+    /// <summary>Le choix saisi par le MJ pour une étape de la nuit.</summary>
+    public sealed class ChoixEtape
+    {
+        public Joueur Joueur1 { get; set; }
+        public Joueur Joueur2 { get; set; }
+        public DefinitionCarte Carte { get; set; }
+        /// <summary>Sorcière : utilise la potion de vie sur la victime des loups.</summary>
+        public bool Sauver { get; set; }
+    }
+
+    /// <summary>
+    /// Guide le MJ pas à pas pendant une partie hors ligne : ordre de réveil, saisie des choix,
+    /// aube, décisions du jour, élection du maire, votes et victoire.
+    /// Classe en C# pur, sans Unity : l'écran (aujourd'hui OnGUI, plus tard une vraie interface)
+    /// ne fait qu'afficher ce qu'elle expose et appeler ses méthodes.
+    /// </summary>
+    public sealed class PiloteMJ
+    {
+        public Partie Partie { get; }
+        readonly Random hasard;
+
+        public Phase Phase { get; private set; }
+
+        /// <summary>Dernier message d'erreur de règle (ou null), à afficher au MJ.</summary>
+        public string Erreur { get; private set; }
+
+        public PiloteMJ(Partie partie, Random hasard = null)
+        {
+            Partie = partie ?? throw new ArgumentNullException(nameof(partie));
+            this.hasard = hasard ?? new Random();
+            CommencerNuit();
+        }
+
+        /// <summary>Exécute une action du moteur ; une règle enfreinte devient un message pour le MJ.</summary>
+        bool Essayer(Action action)
+        {
+            try
+            {
+                action();
+                Erreur = null;
+                return true;
+            }
+            catch (RegleException e)
+            {
+                Erreur = e.Message;
+                return false;
+            }
+        }
+
+        public void EffacerErreur() => Erreur = null;
+
+        // ==================================================================
+        // Nuit
+
+        public Nuit Nuit => Partie.NuitEnCours;
+
+        int dernierRangTraite;
+
+        /// <summary>Information à montrer au rôle réveillé (Voyante) avant de passer à la suite.</summary>
+        public string InfoAMontrer { get; private set; }
+
+        /// <summary>Carte que la Voyante vient de regarder, à montrer en plein écran (ou null).</summary>
+        public DefinitionCarte CarteAMontrer { get; private set; }
+
+        /// <summary>Joueur dont la Voyante regarde la carte.</summary>
+        public Joueur JoueurRegarde { get; private set; }
+
+        public bool CommencerNuit()
+        {
+            return Essayer(() =>
+            {
+                Partie.CommencerNuit();
+                annonces.Clear();
+                dernierRangTraite = int.MinValue;
+                InfoAMontrer = null;
+                CarteAMontrer = null;
+                JoueurRegarde = null;
+                AubeProposee = null;
+                Phase = Phase.Nuit;
+            });
+        }
+
+        int Rang(EtapeReveil e) =>
+            (Nuit.EstPremiereNuit ? e.Role.OrdrePremiereNuit : e.Role.OrdreNuitsSuivantes) ?? int.MaxValue;
+
+        /// <summary>
+        /// Rôles restant à réveiller cette nuit, dans l'ordre. Recalculé à chaque fois, car la
+        /// Gourgandine peut bloquer un rôle et le Voleur changer de carte.
+        /// </summary>
+        public IReadOnlyList<EtapeReveil> EtapesRestantes =>
+            Nuit == null ? new List<EtapeReveil>()
+                : Nuit.EtapesDeReveil().Where(e => Rang(e) > dernierRangTraite).ToList();
+
+        /// <summary>Rôle à réveiller maintenant, ou null quand tout le monde est passé.</summary>
+        public EtapeReveil EtapeCourante => EtapesRestantes.FirstOrDefault();
+
+        public static TypeSaisie Saisie(EtapeReveil e)
+        {
+            if (e == null || e.Bloque) return TypeSaisie.Aucune;
+            switch (e.Role.Id)
+            {
+                case IdsCartes.Cupidon: return TypeSaisie.DeuxJoueurs;
+                case IdsCartes.Voleur: return TypeSaisie.CarteHorsJeu;
+                case IdsCartes.Sorciere: return TypeSaisie.Sorciere;
+                case IdsCartes.EnfantSauvage:
+                case IdsCartes.Gourgandine:
+                case IdsCartes.Voyante:
+                case IdsCartes.LoupGarou:
+                case IdsCartes.Salvateur:
+                case IdsCartes.Corbeau:
+                    return TypeSaisie.UnJoueur;
+                default: return TypeSaisie.Aucune;
+            }
+        }
+
+        /// <summary>Ce que le MJ doit dire ou faire pour cette étape.</summary>
+        public string Consigne(EtapeReveil e)
+        {
+            if (e == null) return "Tous les rôles sont passés. Calculez le réveil du village.";
+            var noms = string.Join(", ", e.Joueurs);
+            if (e.Bloque)
+                return $"{e.Role.Nom} ({noms}) est bloqué par la Gourgandine : réveillez-le et indiquez-lui " +
+                       "qu'il ne peut pas utiliser son pouvoir cette nuit.";
+
+            switch (e.Role.Id)
+            {
+                case IdsCartes.Cupidon:
+                    return $"Cupidon ({noms}) désigne deux amoureux. Touchez ensuite l'épaule des amoureux pour qu'ils se reconnaissent.";
+                case IdsCartes.Voleur:
+                    return Partie.Variante == Variante.CBEA
+                        ? $"Le Voleur ({noms}) peut échanger sa carte Pouvoir avec une carte Pouvoir hors jeu."
+                        : $"Le Voleur ({noms}) peut échanger sa carte avec une carte hors jeu.";
+                case IdsCartes.EnfantSauvage:
+                    return $"L'Enfant sauvage ({noms}) choisit son mentor.";
+                case IdsCartes.Gourgandine:
+                    var veille = Partie.DerniereCibleGourgandine;
+                    return $"La Gourgandine ({noms}) choisit chez qui elle passe la nuit : le pouvoir de ce joueur est bloqué." +
+                           (veille != null ? $" Elle ne peut pas rechoisir {veille}." : "");
+                case IdsCartes.Voyante:
+                    return $"La Voyante ({noms}) désigne un joueur. L'application vous dira quelle carte lui montrer.";
+                case IdsCartes.LoupGarou:
+                    return $"Les loups ({noms}) désignent leur victime.";
+                case IdsCartes.Salvateur:
+                    var protege = Partie.DernierProtege;
+                    return $"Le Salvateur ({noms}) protège un joueur." +
+                           (protege != null ? $" Il ne peut pas reprotéger {protege}." : "");
+                case IdsCartes.Sorciere:
+                    var victime = Nuit.VictimeLoups;
+                    return $"La Sorcière ({noms}) se réveille. " +
+                           (victime != null ? $"Montrez-lui la victime des loups : {victime}. " : "Les loups n'ont désigné personne. ") +
+                           $"Potion de vie : {(Partie.PotionVieUtilisee ? "déjà utilisée" : "disponible")}. " +
+                           $"Potion de mort : {(Partie.PotionMortUtilisee ? "déjà utilisée" : "disponible")}.";
+                case IdsCartes.Corbeau:
+                    return $"Le Corbeau ({noms}) désigne un joueur qui aura deux voix contre lui au vote de demain.";
+                case IdsCartes.Soeur:
+                    return $"Les sœurs ({noms}) se réveillent et se reconnaissent.";
+                case IdsCartes.MontreurOurs:
+                    return $"Montreur d'ours ({noms}) : rien à saisir. Au réveil, l'application dira si l'ours grogne.";
+                default:
+                    return $"Réveillez {e.Role.Nom} ({noms}). L'application ne gère pas d'action pour cette carte.";
+            }
+        }
+
+        /// <summary>Joueurs que le MJ peut désigner (ceux qui ont encore au moins une carte).</summary>
+        public IReadOnlyList<Joueur> JoueursEnJeu => Partie.JoueursEnJeu.ToList();
+
+        /// <summary>Cartes hors jeu que le Voleur peut prendre.</summary>
+        public IReadOnlyList<DefinitionCarte> CartesPourLeVoleur =>
+            Partie.CartesHorsJeu.Where(c => Partie.Variante == Variante.Classique || c.Type == TypeCarte.Pouvoir)
+                .Distinct().ToList();
+
+        /// <summary>
+        /// Applique le choix du MJ pour le rôle réveillé. Renvoie faux (avec <see cref="Erreur"/>)
+        /// si une règle l'interdit ; le MJ peut alors corriger son choix.
+        /// </summary>
+        public bool ValiderEtape(ChoixEtape choix)
+        {
+            var e = EtapeCourante;
+            if (e == null || Phase != Phase.Nuit) { Erreur = "Aucun rôle à réveiller."; return false; }
+            if (InfoAMontrer != null) { Continuer(); return true; }
+            choix ??= new ChoixEtape();
+
+            var type = Saisie(e);
+            if (type == TypeSaisie.UnJoueur && choix.Joueur1 == null) { Erreur = "Choisissez un joueur."; return false; }
+            if (type == TypeSaisie.DeuxJoueurs && (choix.Joueur1 == null || choix.Joueur2 == null))
+            { Erreur = "Choisissez deux joueurs."; return false; }
+
+            bool ok = Essayer(() =>
+            {
+                switch (type)
+                {
+                    case TypeSaisie.DeuxJoueurs:
+                        Nuit.CupidonLie(choix.Joueur1, choix.Joueur2);
+                        break;
+                    case TypeSaisie.CarteHorsJeu:
+                        if (choix.Carte != null) Nuit.VoleurEchange(choix.Carte);
+                        break;
+                    case TypeSaisie.Sorciere:
+                        // On vérifie les deux potions avant d'en appliquer une.
+                        if (choix.Sauver && Partie.PotionVieUtilisee) throw new RegleException("La potion de vie a déjà été utilisée.");
+                        if (choix.Joueur1 != null && Partie.PotionMortUtilisee) throw new RegleException("La potion de mort a déjà été utilisée.");
+                        if (choix.Sauver) Nuit.SorciereUtilisePotionDeVie();
+                        if (choix.Joueur1 != null) Nuit.SorciereUtilisePotionDeMort(choix.Joueur1);
+                        break;
+                    case TypeSaisie.UnJoueur:
+                        AppliquerUnJoueur(e.Role.Id, choix.Joueur1);
+                        break;
+                }
+            });
+            if (!ok) return false;
+
+            if (InfoAMontrer == null) dernierRangTraite = Rang(e);
+            return true;
+        }
+
+        void AppliquerUnJoueur(string role, Joueur cible)
+        {
+            switch (role)
+            {
+                case IdsCartes.EnfantSauvage: Nuit.EnfantSauvageChoisitMentor(cible); break;
+                case IdsCartes.Gourgandine: Nuit.GourgandineBloque(cible); break;
+                case IdsCartes.LoupGarou: Nuit.LoupsChoisissent(cible); break;
+                case IdsCartes.Salvateur: Nuit.SalvateurProtege(cible); break;
+                case IdsCartes.Corbeau: Nuit.CorbeauDesigne(cible); break;
+                case IdsCartes.Voyante:
+                    var vue = Nuit.VoyanteRegarde(cible);
+                    CarteAMontrer = vue;
+                    JoueurRegarde = cible;
+                    InfoAMontrer = $"Montrez à la Voyante la carte de {cible} : {vue.Nom} ({(vue.Type == TypeCarte.Race ? "Race" : "Pouvoir")}).";
+                    break;
+            }
+        }
+
+        /// <summary>Le rôle réveillé ne fait rien cette nuit (ou est bloqué) : on passe au suivant.</summary>
+        public void PasserEtape()
+        {
+            var e = EtapeCourante;
+            if (e == null) return;
+            InfoAMontrer = null;
+            CarteAMontrer = null;
+            JoueurRegarde = null;
+            Erreur = null;
+            dernierRangTraite = Rang(e);
+        }
+
+        /// <summary>Après avoir montré l'information (Voyante), on passe au rôle suivant.</summary>
+        public void Continuer() => PasserEtape();
+
+        // ==================================================================
+        // Aube
+
+        /// <summary>Pertes proposées par le moteur, que le MJ vérifie avant de confirmer.</summary>
+        public ResultatAube AubeProposee { get; private set; }
+
+        /// <summary>Le grognement de l'ours au dernier réveil.</summary>
+        public bool OursAGrogne { get; private set; }
+
+        /// <summary>Joueurs attaqués pendant la dernière nuit (avant les effets en chaîne).</summary>
+        public IReadOnlyList<Joueur> PertesDeLAube { get; private set; } = new List<Joueur>();
+
+        public bool CalculerAube()
+        {
+            if (Phase != Phase.Nuit) return false;
+            return Essayer(() =>
+            {
+                AubeProposee = Nuit.CalculerAube();
+                Phase = Phase.Aube;
+            });
+        }
+
+        /// <summary>Retour à la nuit pour corriger une saisie avant de confirmer l'aube.</summary>
+        public void RevenirALaNuit()
+        {
+            if (Phase != Phase.Aube) return;
+            AubeProposee = null;
+            Phase = Phase.Nuit;
+        }
+
+        /// <summary>
+        /// Applique les pertes de la nuit. <paramref name="pertes"/> est la liste vérifiée
+        /// (et éventuellement corrigée) par le MJ ; null = la proposition du moteur.
+        /// </summary>
+        public bool ConfirmerAube(IEnumerable<Joueur> pertes = null)
+        {
+            if (Phase != Phase.Aube) return false;
+            var liste = (pertes ?? AubeProposee.PerdentUneCarte).ToList();
+            return Essayer(() =>
+            {
+                var avant = Instantane();
+                var r = Nuit.ConfirmerAube(liste);
+                OursAGrogne = r.OursGrogne;
+                PertesDeLAube = liste;
+                AubeProposee = null;
+                Phase = Phase.Jour;
+                VotesRestantsAujourdhui = 1;
+
+                annonces.Clear();
+                var annonce = Annoncer("Au réveil du village", avant, liste, "attaque de la nuit",
+                    "Personne n'a perdu de carte cette nuit.");
+                if (Partie.JoueurAvecCarte(IdsCartes.MontreurOurs) != null)
+                    annonce.Lignes.Add(OursAGrogne ? "L'ours grogne !" : "L'ours ne grogne pas.");
+                if (Partie.MarqueCorbeau != null && Partie.MarqueCorbeau.EstEnJeu)
+                    annonce.Lignes.Add($"Le Corbeau a désigné {Partie.MarqueCorbeau} : deux voix contre lui au vote.");
+                VerifierVictoire();
+            });
+        }
+
+        // ==================================================================
+        // Annonces : ce que le MJ révèle au village, effets en chaîne compris
+
+        /// <summary>Une annonce au village, après le réveil, un vote ou un tir du Chasseur.</summary>
+        public sealed class Annonce
+        {
+            public string Titre { get; }
+            public List<string> Lignes { get; } = new List<string>();
+            public Annonce(string titre) { Titre = titre; }
+        }
+
+        readonly List<Annonce> annonces = new List<Annonce>();
+
+        /// <summary>Annonces de la journée en cours, dans l'ordre (la première est celle du réveil).</summary>
+        public IReadOnlyList<Annonce> AnnoncesDuJour => annonces;
+
+        HashSet<Carte> Instantane() =>
+            new HashSet<Carte>(Partie.Joueurs.SelectMany(j => j.Cartes).Where(c => c.Perdue));
+
+        /// <summary>
+        /// Compare l'état avant et après une action, et décrit chaque carte perdue, y compris
+        /// celles des amoureux (perte en chaîne). Les joueurs visés directement passent en premier.
+        /// </summary>
+        Annonce Annoncer(string titre, HashSet<Carte> avant, IEnumerable<Joueur> vises, string cause, string siRien)
+        {
+            var a = new Annonce(titre);
+            var cibles = vises.Where(j => j != null).ToList();
+            var nouvelles = Partie.Joueurs.ToDictionary(j => j, j => j.Cartes.Where(c => c.Perdue && !avant.Contains(c)).ToList());
+            var ordre = cibles.Concat(Partie.Joueurs.Where(j => !cibles.Contains(j)).OrderBy(j => j.Place))
+                .Where(j => nouvelles[j].Count > 0);
+
+            foreach (var j in ordre)
+            {
+                var aime = Partie.AmoureuxDe(j);
+                string pourquoi;
+                if (cibles.Contains(j))
+                    pourquoi = nouvelles[j].Count > 1 && aime != null && !aime.EstEnJeu
+                        ? $"{cause}, puis son amoureux {aime} est éliminé"
+                        : cause;
+                else if (aime != null && nouvelles[aime].Count > 0)
+                    pourquoi = aime.EstEnJeu ? $"son amoureux {aime} a perdu une carte" : $"son amoureux {aime} est éliminé";
+                else
+                    pourquoi = "effet en chaîne";
+
+                var noms = string.Join(" et ", nouvelles[j].Select(c => c.Definition.Nom));
+                a.Lignes.Add($"{j} perd sa carte {noms} ({pourquoi})." + (j.EstEnJeu ? "" : $" {j} est éliminé."));
+            }
+            if (a.Lignes.Count == 0 && siRien != null) a.Lignes.Add(siRien);
+            annonces.Add(a);
+            return a;
+        }
+
+        // ==================================================================
+        // Jour
+
+        /// <summary>Nombre de votes d'élimination encore à faire aujourd'hui (2 avec le Juge bègue).</summary>
+        public int VotesRestantsAujourdhui { get; private set; }
+
+        public EtapeJour EtapeDuJour
+        {
+            get
+            {
+                if (Partie.DecisionsEnAttente.Count > 0) return EtapeJour.Decision;
+                if (!Partie.MaireDejaElu) return EtapeJour.ElectionMaire;
+                return VotesRestantsAujourdhui > 0 ? EtapeJour.Vote : EtapeJour.FinDeJour;
+            }
+        }
+
+        public DecisionEnAttente DecisionCourante => Partie.DecisionsEnAttente.FirstOrDefault();
+
+        /// <summary>Le MJ saisit le choix du Chasseur ou du maire sortant.</summary>
+        public bool SaisirDecision(Joueur cible)
+        {
+            var d = DecisionCourante;
+            if (d == null || cible == null) { Erreur = "Choisissez un joueur."; return false; }
+            return Essayer(() =>
+            {
+                if (d.Type == TypeDecision.ChasseurDoitTirer)
+                {
+                    var avant = Instantane();
+                    Partie.ChasseurTire(cible);
+                    Annoncer($"Tir du Chasseur ({d.Joueur})", avant, new[] { cible }, "tir du Chasseur", null);
+                }
+                else
+                {
+                    Partie.TransmettreMaire(cible);
+                    var a = new Annonce("Carte Maire");
+                    a.Lignes.Add($"{d.Joueur} donne la carte Maire à {cible}.");
+                    annonces.Add(a);
+                }
+                VerifierVictoire();
+            });
+        }
+
+        // --- Élection du maire
+
+        /// <summary>Élection en cours en mode « vote dans l'application » (null sinon).</summary>
+        public ElectionMaire Election { get; private set; }
+
+        /// <summary>Vote physique : le MJ saisit directement le joueur élu.</summary>
+        public bool ElireMaire(Joueur elu)
+        {
+            if (elu == null) { Erreur = "Choisissez le maire élu."; return false; }
+            return Essayer(() => Partie.ElireMaire(elu));
+        }
+
+        /// <summary>Vote dans l'application : ouvre l'urne de l'élection.</summary>
+        public ElectionMaire OuvrirElection()
+        {
+            if (Election == null) Essayer(() => Election = Partie.CommencerElectionMaire());
+            return Election;
+        }
+
+        public bool VoterElection(Joueur votant, Joueur cible) =>
+            Election != null && Essayer(() => Election.Voter(votant, cible));
+
+        /// <summary>
+        /// Valide le tour d'élection. Renvoie faux s'il faut revoter (égalité au 1er tour) ou si
+        /// personne n'a voté ; au 2e tour, une égalité est tranchée au hasard.
+        /// </summary>
+        public bool ValiderElection()
+        {
+            if (Election == null) return false;
+            Joueur elu = null;
+            if (!Essayer(() => elu = Election.Valider(hasard))) return false;
+            if (elu == null) { Erreur = "Égalité : on revote entre les ex aequo."; return false; }
+            Election = null;
+            return true;
+        }
+
+        // --- Vote d'élimination
+
+        /// <summary>Vote en cours en mode « vote dans l'application » (null sinon).</summary>
+        public Vote VoteEnCours { get; private set; }
+
+        /// <summary>Vote physique : le MJ saisit le joueur désigné par le village.</summary>
+        public bool EliminerParVote(Joueur designe)
+        {
+            if (designe == null) { Erreur = "Choisissez le joueur désigné par le village."; return false; }
+            if (EtapeDuJour != EtapeJour.Vote) { Erreur = "Aucun vote n'est prévu maintenant."; return false; }
+            return Essayer(() =>
+            {
+                var avant = Instantane();
+                Partie.EliminerParVote(designe);
+                VotesRestantsAujourdhui--;
+                AnnoncerVote(avant, designe);
+                VerifierVictoire();
+            });
+        }
+
+        /// <summary>Vote physique avec égalité, option « personne n'est éliminé ».</summary>
+        public bool PersonneElimine()
+        {
+            if (EtapeDuJour != EtapeJour.Vote) { Erreur = "Aucun vote n'est prévu maintenant."; return false; }
+            return Essayer(() =>
+            {
+                Partie.VoteSansElimination();
+                VotesRestantsAujourdhui--;
+                AnnoncerVote(null, null);
+            });
+        }
+
+        /// <summary>Vote dans l'application : ouvre l'urne.</summary>
+        public Vote OuvrirVote()
+        {
+            if (VoteEnCours == null && EtapeDuJour == EtapeJour.Vote) Essayer(() => VoteEnCours = Partie.CommencerVote());
+            return VoteEnCours;
+        }
+
+        public bool Voter(Joueur votant, Joueur cible) =>
+            VoteEnCours != null && Essayer(() => VoteEnCours.Voter(votant, cible));
+
+        /// <summary>Le MJ valide le décompte (choixDuMaire si égalité et option « le maire tranche »).</summary>
+        public bool ValiderVote(Joueur choixDuMaire = null)
+        {
+            if (VoteEnCours == null) return false;
+            return Essayer(() =>
+            {
+                var avant = Instantane();
+                var vise = VoteEnCours.Valider(choixDuMaire);
+                AnnoncerVote(avant, vise);
+                VoteEnCours = null;
+                VotesRestantsAujourdhui--;
+                VerifierVictoire();
+            });
+        }
+
+        void AnnoncerVote(HashSet<Carte> avant, Joueur designe)
+        {
+            if (designe == null)
+            {
+                var a = new Annonce("Vote du village");
+                a.Lignes.Add("Égalité : personne n'est éliminé.");
+                annonces.Add(a);
+                return;
+            }
+            var annonce = Annoncer($"Vote du village contre {designe}", avant, new[] { designe }, "vote du village", null);
+            if (annonce.Lignes.Count == 0 && !designe.PeutVoter)
+                annonce.Lignes.Add($"{designe} est l'Idiot du village : il ne perd aucune carte, mais ne vote plus.");
+            if (Partie.AngeAGagne) annonce.Lignes.Add($"{designe} était l'Ange : il gagne la partie.");
+        }
+
+        /// <summary>Le Juge bègue peut demander un second vote (une fois dans la partie).</summary>
+        public bool JugeBeguePeutAgir =>
+            Phase == Phase.Jour && !Partie.JugeBegueAUtiliseSonPouvoir && Partie.JoueurAvecCarte(IdsCartes.JugeBegue) != null;
+
+        public bool JugeBegueDemandeUnSecondVote()
+        {
+            if (Phase != Phase.Jour) return false;
+            return Essayer(() =>
+            {
+                Partie.JugeBegueDemandeUnSecondVote();
+                VotesRestantsAujourdhui++;
+            });
+        }
+
+        /// <summary>Fin de la journée : le village s'endort.</summary>
+        public bool PasserALaNuit()
+        {
+            if (Phase != Phase.Jour) return false;
+            if (EtapeDuJour != EtapeJour.FinDeJour) { Erreur = "Il reste des choses à faire aujourd'hui."; return false; }
+            return CommencerNuit();
+        }
+
+        // ==================================================================
+        // Corrections du MJ
+
+        public bool RetirerCarte(Joueur j) => Essayer(() => { Partie.RetirerCarteManuellement(j); VerifierVictoire(); });
+
+        public bool RendreCarte(Joueur j) => Essayer(() => Partie.RendreCarteManuellement(j));
+
+        // ==================================================================
+        // Victoire
+
+        public Victoire Vainqueur { get; private set; } = Victoire.EnCours;
+        Phase phaseAvantFin;
+
+        /// <summary>
+        /// On attend que le Chasseur ait tiré avant de déclarer un vainqueur, car son tir peut
+        /// changer le résultat.
+        /// </summary>
+        void VerifierVictoire()
+        {
+            if (Phase == Phase.Fin) return;
+            if (Partie.DecisionsEnAttente.Any(d => d.Type == TypeDecision.ChasseurDoitTirer)) return;
+            var v = Partie.Vainqueur();
+            if (v == Victoire.EnCours) return;
+            Vainqueur = v;
+            phaseAvantFin = Phase;
+            Phase = Phase.Fin;
+        }
+
+        /// <summary>Le MJ continue malgré tout (par exemple après une erreur de saisie qu'il va corriger).</summary>
+        public void ContinuerMalgreLaVictoire()
+        {
+            if (Phase != Phase.Fin) return;
+            Phase = phaseAvantFin;
+            Vainqueur = Victoire.EnCours;
+        }
+
+        public static string TexteVictoire(Victoire v)
+        {
+            switch (v)
+            {
+                case Victoire.Village: return "Le village a gagné : il n'y a plus de loup.";
+                case Victoire.Loups: return "Les loups ont gagné : il ne reste que des loups.";
+                case Victoire.Amoureux: return "Les amoureux ont gagné : ils sont les derniers en jeu.";
+                case Victoire.Ange: return "L'Ange a gagné : il a été éliminé au premier vote.";
+                case Victoire.Personne: return "Personne n'a gagné : plus aucun joueur n'est en jeu.";
+                default: return "La partie continue.";
+            }
+        }
+    }
+}
