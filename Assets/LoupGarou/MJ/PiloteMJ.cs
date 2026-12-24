@@ -63,6 +63,18 @@ namespace LoupGarou.MJ
             CommencerNuit();
         }
 
+        // ==================================================================
+        // Distribution
+
+        /// <summary>
+        /// Faux tant que les joueurs découvrent leurs cartes ; la première nuit est prête, mais le
+        /// village ne dort pas encore.
+        /// </summary>
+        public bool DistributionTerminee { get; private set; }
+
+        /// <summary>Tout le monde a vu ses cartes : le village s'endort.</summary>
+        public void TerminerDistribution() => DistributionTerminee = true;
+
         /// <summary>Exécute une action du moteur ; une règle enfreinte devient un message pour le MJ.</summary>
         bool Essayer(Action action)
         {
@@ -429,6 +441,24 @@ namespace LoupGarou.MJ
                 }
                 VerifierVictoire();
             });
+        }
+
+        // --- Annonce du vote sur les téléphones
+
+        int? voteAnnonce;
+
+        /// <summary>Change dès qu'une élection ou un vote est terminé : l'annonce s'arrête alors toute seule.</summary>
+        int VotesTermines => Partie.NombreVotesEffectues + (Partie.MaireDejaElu ? 1 : 0);
+
+        /// <summary>
+        /// Le MJ a annoncé le vote (ou l'élection du maire) : les téléphones affichent « Vote en cours ».
+        /// L'étape Vote commence dès les débats, d'où ce signal donné par le MJ.
+        /// </summary>
+        public bool VoteAnnonce
+        {
+            get => Phase == Phase.Jour && (EtapeDuJour == EtapeJour.Vote || EtapeDuJour == EtapeJour.ElectionMaire)
+                   && voteAnnonce == VotesTermines;
+            set => voteAnnonce = value ? VotesTermines : (int?)null;
         }
 
         // --- Élection du maire

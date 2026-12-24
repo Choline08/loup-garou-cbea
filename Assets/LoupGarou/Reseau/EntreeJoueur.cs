@@ -22,6 +22,10 @@ namespace LoupGarou.Reseau
         /// <summary>Dernier état reçu du MJ, ou null si le joueur n'est pas dans la salle.</summary>
         public EtatSalle Etat { get; private set; }
 
+        /// <summary>Les cartes de ce joueur et ce qu'il a le droit de savoir, ou null hors d'une partie.</summary>
+        public EtatJoueur MaPartie => Etat != null && Etat.PartieLancee ? maPartie : null;
+        EtatJoueur maPartie;
+
         public override string Etape =>
             RelieAuMJ ? "Le MJ te fait entrer…"
             : Reseau != null && Reseau.IsListening ? "Partie trouvée. Liaison avec l'appareil du MJ…"
@@ -164,7 +168,12 @@ namespace LoupGarou.Reseau
             if (expediteur != NetworkManager.ServerClientId) return;
             switch (message)
             {
+                case EtatJoueur j:
+                    maPartie = j;
+                    break;
                 case EtatSalle etat:
+                    // À l'entrée ou entre deux parties, ne rien garder d'un état plus ancien.
+                    if (Etat == null || !etat.PartieLancee) maPartie = null;
                     Etat = etat;
                     pseudo = etat.TonPseudo;
                     break;

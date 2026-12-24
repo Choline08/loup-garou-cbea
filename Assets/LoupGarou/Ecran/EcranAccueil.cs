@@ -6,7 +6,7 @@ namespace LoupGarou.Ecran
 {
     /// <summary>
     /// Premier écran : « Je suis le MJ » ou « Je suis un joueur ». Côté joueur, il sert aussi de
-    /// salle d'attente provisoire ; le vrai écran joueur (cartes, vies, nuit) est l'étape 4.
+    /// salle d'attente, puis affiche les cartes du joueur pendant la partie (AffichageJoueur).
     /// À placer sur un GameObject de la scène, avec ou sans EcranMJ.
     /// </summary>
     public sealed class EcranAccueil : MonoBehaviour
@@ -15,6 +15,7 @@ namespace LoupGarou.Ecran
 
         EcranMJ ecranMJ;
         EntreeJoueur entree;
+        readonly AffichageJoueur affichage = new AffichageJoueur();
         string code = "", pseudo = "";
         float zoom = 1f;
         Vector2 defilement;
@@ -33,10 +34,24 @@ namespace LoupGarou.Ecran
             pseudo = PlayerPrefs.GetString(ClePseudo, "");
         }
 
+        /// <summary>Le téléphone est verrouillé ou l'on change d'application : les cartes se recachent.</summary>
+        void OnApplicationPause(bool enPause)
+        {
+            if (enPause) affichage.ToutCacher();
+        }
+
+        void Update() => affichage.Actualiser(entree != null ? entree.MaPartie : null);
+
         void OnGUI()
         {
             PreparerStyles();
             GUI.matrix = Matrix4x4.Scale(new Vector3(zoom, zoom, 1f));
+            if (affichage.EnPartie)
+            {
+                if (affichage.Dessiner(Screen.width / zoom, Screen.height / zoom)) entree.Quitter();
+                return;
+            }
+
             GUILayout.BeginArea(new Rect(16, 16, Screen.width / zoom - 32, Screen.height / zoom - 32));
             defilement = GUILayout.BeginScrollView(defilement);
 
@@ -113,7 +128,7 @@ namespace LoupGarou.Ecran
         {
             GUILayout.Label($"Bienvenue {etat.TonPseudo}", titre);
             GUILayout.Label(etat.PartieLancee
-                ? "La partie a commencé. Tes cartes s'afficheront ici à la prochaine étape du projet."
+                ? "La partie commence. Tes cartes arrivent…"
                 : "Tu es dans la salle. Le MJ va bientôt lancer la partie.", texte);
             GUILayout.Space(12);
             GUILayout.Label($"Joueurs ({etat.Pseudos.Count})", titre);
