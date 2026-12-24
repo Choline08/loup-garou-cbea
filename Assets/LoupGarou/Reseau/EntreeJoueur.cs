@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using LoupGarou.Salon;
 using Unity.Netcode;
@@ -13,12 +14,19 @@ namespace LoupGarou.Reseau
     /// </summary>
     public sealed class EntreeJoueur : Liaison
     {
+        const float DelaiSession = 35f;
         const float DelaiReponse = 15f;
         const int EssaisDeRetour = 3;
         const float PauseEntreEssais = 3f;
 
         /// <summary>Dernier état reçu du MJ, ou null si le joueur n'est pas dans la salle.</summary>
         public EtatSalle Etat { get; private set; }
+
+        public override string Etape =>
+            RelieAuMJ ? "Le MJ te fait entrer…"
+            : Reseau != null && Reseau.IsListening ? "Partie trouvée. Liaison avec l'appareil du MJ…"
+            : Reseau != null ? "Recherche de la partie…"
+            : "Connexion aux services Unity…";
 
         /// <summary>La connexion a été perdue et l'application essaie de revenir.</summary>
         public bool RetourEnCours { get; private set; }
@@ -55,10 +63,9 @@ namespace LoupGarou.Reseau
         public async void Quitter()
         {
             if (EnCours) return;
-            EnCours = true;
+            Commencer();
             Etat = null;
             dejaEntre = false;
-            Erreur = null;
             Screen.sleepTimeout = SleepTimeout.SystemSetting;
             await Couper();
             EnCours = false;
@@ -66,7 +73,7 @@ namespace LoupGarou.Reseau
 
         async Task Entrer(int essais)
         {
-            EnCours = true;
+            Commencer();
             try
             {
                 for (int essai = 1; essai <= essais; essai++)
@@ -77,8 +84,8 @@ namespace LoupGarou.Reseau
                     {
                         await Couper();
                         await Preparer();
-                        Session = await OuvrirSession();
-                        if (this == null) { await Session.LeaveAsync(); return; }
+                        await Limiter(async arret => Session = await OuvrirSession(arret), DelaiSession, ExpliquerDelai);
+                        if (this == null) { await Couper(); return; }
                         await AttendreReponse();
                         dejaEntre = true;
                         Screen.sleepTimeout = SleepTimeout.NeverSleep;
@@ -87,11 +94,11 @@ namespace LoupGarou.Reseau
                     catch (Exception e)
                     {
                         if (this == null) return;
-                        if (!(e is ErreurReseau)) Debug.LogException(e);
-                        Erreur = ServicesUnity.Expliquer(e);
+                        Signaler(e);
                         Etat = null;
                         await Couper();
-                        if (refus != null) { dejaEntre = false; return; }
+                        if (refus != null) dejaEntre = false;
+                        if (refus != null || Annule) return;
                     }
                     if (essai < essais) await Attendre(PauseEntreEssais);
                     if (this == null) return;
@@ -104,20 +111,24 @@ namespace LoupGarou.Reseau
             }
         }
 
-        async Task<ISession> OuvrirSession()
+        string ExpliquerDelai() => Reseau != null && Reseau.IsListening
+            ? "La partie existe, mais l'appareil du MJ ne répond pas. Vérifie que son application est ouverte et connectée."
+            : "La partie n'a pas été trouvée à temps. Vérifie la connexion Internet, puis réessaie.";
+
+        async Task<ISession> OuvrirSession(CancellationToken arret)
         {
             var service = MultiplayerService.Instance;
-            try { return await service.JoinSessionByCodeAsync(code); }
+            try { return await service.JoinSessionByCodeAsync(code, new JoinSessionOptions(), arret); }
             catch (SessionException e) when (e.Error == SessionError.LobbyAlreadyExists || e.Error == SessionError.SessionConflict)
             {
                 // Après une coupure, Unity peut nous croire encore dans la session : on la reprend.
                 foreach (var id in await service.GetJoinedSessionIdsAsync())
                 {
-                    var session = await service.ReconnectToSessionAsync(id);
+                    var session = await service.ReconnectToSessionAsync(id, new ReconnectSessionOptions(), arret);
                     if (session.Code == code) return session;
                     await session.LeaveAsync();
                 }
-                return await service.JoinSessionByCodeAsync(code);
+                return await service.JoinSessionByCodeAsync(code, new JoinSessionOptions(), arret);
             }
         }
 
@@ -129,6 +140,7 @@ namespace LoupGarou.Reseau
             while (Etat == null)
             {
                 if (this == null) return;
+                if (Annule) throw new OperationCanceledException();
                 if (refus != null) throw new ErreurReseau(refus);
                 if (Time.realtimeSinceStartup > fin)
                     throw new ErreurReseau("Le MJ ne répond pas. Vérifie que vous avez la même version de l'application, puis réessaie.");

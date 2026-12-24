@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using LoupGarou.Salon;
 using Unity.Collections;
@@ -16,8 +17,11 @@ namespace LoupGarou.Reseau
     public abstract class Liaison : MonoBehaviour
     {
         const string Canal = "LoupGarou";
+        const float DelaiServices = 20f;
+        const float DelaiSortie = 5f;
 
         protected NetworkManager Reseau { get; private set; }
+        protected UnityTransport Transport { get; private set; }
         protected ISession Session { get; set; }
 
         /// <summary>Une création ou une entrée est en cours.</summary>
@@ -26,23 +30,87 @@ namespace LoupGarou.Reseau
         /// <summary>Dernière erreur, en français, ou null.</summary>
         public string Erreur { get; protected set; }
 
+        /// <summary>Texte technique de la dernière erreur, à recopier pour la faire corriger, ou null.</summary>
+        public string Detail { get; private set; }
+
+        /// <summary>Ce que l'application attend en ce moment.</summary>
+        public virtual string Etape => "Connexion en cours…";
+
+        /// <summary>Le joueur ou le MJ a demandé d'arrêter l'attente.</summary>
+        protected bool Annule { get; private set; }
+
+        public void Annuler() => Annule = true;
+
         protected abstract void SurMessage(ulong expediteur, object message);
         protected abstract void SurDeconnexion(ulong connexion);
 
         protected async Task Preparer()
         {
-            await ServicesUnity.Demarrer();
+            await Limiter(_ => ServicesUnity.Demarrer(), DelaiServices,
+                () => "Les services Unity ne répondent pas. Vérifie la connexion Internet, puis réessaie.");
             if (this == null) throw new OperationCanceledException();
             if (Reseau != null) return;
 
             var objet = new GameObject("Réseau");
-            var transport = objet.AddComponent<UnityTransport>();
+            Transport = objet.AddComponent<UnityTransport>();
             Reseau = objet.AddComponent<NetworkManager>();
             // Ni scène ni objet partagé : l'application n'échange que ses propres messages.
-            Reseau.NetworkConfig = new NetworkConfig { NetworkTransport = transport, EnableSceneManagement = false };
+            Reseau.NetworkConfig = new NetworkConfig { NetworkTransport = Transport, EnableSceneManagement = false };
             Reseau.OnServerStarted += Ecouter;
             Reseau.OnClientStarted += Ecouter;
             Reseau.OnClientDisconnectCallback += SurDeconnexion;
+        }
+
+        protected void Commencer()
+        {
+            EnCours = true;
+            Annule = false;
+            Erreur = null;
+            Detail = null;
+            // Quand on clique dans une autre fenêtre du PC, l'application doit continuer de répondre.
+            Application.runInBackground = true;
+        }
+
+        protected void Signaler(Exception e)
+        {
+            if (e is OperationCanceledException && Annule) return;
+            Erreur = ServicesUnity.Expliquer(e);
+            Detail = null;
+            if (e is ErreurReseau) { Debug.LogWarning(Erreur); return; }
+            Detail = e.GetType().Name + " : " + e.Message;
+            Debug.LogException(e);
+        }
+
+        /// <summary>
+        /// Attend une opération des services Unity, mais pas indéfiniment : au bout du délai, ou si
+        /// l'on annule, l'opération est arrêtée et une erreur claire est levée.
+        /// </summary>
+        protected async Task Limiter(Func<CancellationToken, Task> operation, float secondes, Func<string> messageDelai)
+        {
+            using var arret = new CancellationTokenSource();
+            var tache = operation(arret.Token);
+            if (!await Finie(tache, secondes, true))
+            {
+                string message = messageDelai();
+                arret.Cancel();
+                await Finie(tache, DelaiSortie, false);
+                if (Annule || this == null) throw new OperationCanceledException();
+                throw new ErreurReseau(message);
+            }
+            await tache;
+        }
+
+        /// <summary>Vrai si la tâche s'est terminée avant le délai, avec ou sans erreur.</summary>
+        async Task<bool> Finie(Task tache, float secondes, bool arretable)
+        {
+            float fin = Time.realtimeSinceStartup + secondes;
+            while (!tache.IsCompleted)
+            {
+                if (Time.realtimeSinceStartup > fin) return false;
+                if (arretable && (Annule || this == null)) return false;
+                await Task.Yield();
+            }
+            return true;
         }
 
         void Ecouter() => Reseau.CustomMessagingManager.RegisterNamedMessageHandler(Canal, Recevoir);
@@ -75,7 +143,12 @@ namespace LoupGarou.Reseau
             if (session != null)
             {
                 // Si l'hôte quittait simplement, Unity donnerait son rôle à un joueur : on supprime la session.
-                try { await (session.IsHost ? session.AsHost().DeleteAsync() : session.LeaveAsync()); }
+                try
+                {
+                    var sortie = session.IsHost ? session.AsHost().DeleteAsync() : session.LeaveAsync();
+                    if (!await Finie(sortie, DelaiSortie, false)) throw new TimeoutException("la sortie n'en finit pas.");
+                    await sortie;
+                }
                 catch (Exception e)
                 {
                     Debug.LogWarning("Sortie de session : " + e.Message);
@@ -86,7 +159,8 @@ namespace LoupGarou.Reseau
             }
             if (Reseau == null) return;
             if (Reseau.IsListening) Reseau.Shutdown();
-            while (Reseau != null && Reseau.ShutdownInProgress) await Task.Yield();
+            float fin = Time.realtimeSinceStartup + DelaiSortie;
+            while (Reseau != null && Reseau.ShutdownInProgress && Time.realtimeSinceStartup < fin) await Task.Yield();
         }
 
         protected virtual void OnDestroy()

@@ -68,6 +68,26 @@ L'éditeur joue le MJ, et une vraie application Windows joue un joueur.
 N'ouvre pas l'application Windows deux fois : les deux fenêtres seraient vues comme la même
 personne. Pour un second joueur, utilise un téléphone.
 
+Chaque fois que tu copies une nouvelle version du code, refais **Build And Run** : l'application
+Windows garde l'ancien code tant qu'elle n'est pas reconstruite.
+
+### Si le joueur n'arrive pas à entrer
+
+L'écran du joueur dit ce qu'il attend, et s'arrête avec un message au bout d'une minute environ :
+
+| Dernière ligne affichée | Ce qui coince |
+| --- | --- |
+| Connexion aux services Unity… | Internet, ou le lien avec Unity Cloud (partie 2) |
+| Recherche de la partie… | Le code, ou les services Unity |
+| Partie trouvée. Liaison avec l'appareil du MJ… | Les deux appareils n'arrivent pas à se parler |
+| Le MJ te fait entrer… | L'application du MJ ne répond pas, ou n'a pas la même version |
+
+Côté MJ, regarde la ligne sous le code : elle doit dire **Relais Unity : connecté**. Sinon, le réseau
+ou un pare-feu bloque le relais : essaie avec le partage de connexion de ton téléphone.
+
+Pour m'aider à corriger, envoie-moi la dernière ligne affichée côté joueur, la ligne sous le code
+côté MJ, et les lignes rouges ou jaunes de la **Console**.
+
 ### Ce que tu peux vérifier
 
 - Le pseudo apparaît dans la liste du MJ, avec « connecté ».

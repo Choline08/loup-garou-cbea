@@ -147,8 +147,9 @@ namespace LoupGarou.Ecran
         {
             Section("Salle en ligne");
             if (salleMJ.Erreur != null) GUILayout.Label(salleMJ.Erreur, erreur);
+            if (salleMJ.Detail != null) GUILayout.Label(salleMJ.Detail, petit);
 
-            if (salleMJ.EnCours) { GUILayout.Label("Connexion en cours…"); return; }
+            if (salleMJ.EnCours) { GUILayout.Label(salleMJ.Etape); return; }
             if (!salleMJ.Ouverte)
             {
                 GUILayout.Label("Facultatif : les joueurs rejoignent la partie depuis leur téléphone.", petit);
@@ -158,6 +159,10 @@ namespace LoupGarou.Ecran
             {
                 GUILayout.Label("Code à donner aux joueurs :");
                 GUILayout.Label(salleMJ.Code, new GUIStyle(titre) { fontSize = 40, alignment = TextAnchor.MiddleCenter });
+                if (salleMJ.RelaisInjoignable)
+                    GUILayout.Label("Les joueurs ne peuvent pas entrer : cet appareil n'atteint pas le relais de Unity. " +
+                                    "Un pare-feu ou le réseau le bloque peut-être. Essaie un autre réseau, par exemple un partage de connexion.", erreur);
+                else GUILayout.Label(salleMJ.RelaisJoint ? "Relais Unity : connecté" : "Relais Unity : connexion…", petit);
             }
 
             foreach (var j in salleMJ.Salle.Joueurs)

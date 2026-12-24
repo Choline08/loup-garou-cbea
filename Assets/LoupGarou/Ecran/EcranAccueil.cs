@@ -78,6 +78,7 @@ namespace LoupGarou.Ecran
         {
             GUILayout.Label("Rejoindre une partie", titre);
             if (entree.Erreur != null) GUILayout.Label(entree.Erreur, erreur);
+            if (entree.Detail != null) GUILayout.Label(entree.Detail, texte);
             if (entree.PeutRevenir && GUILayout.Button("Revenir dans la partie", bouton)) entree.Revenir();
 
             GUILayout.Space(12);
@@ -102,7 +103,10 @@ namespace LoupGarou.Ecran
         void DessinerAttente()
         {
             GUILayout.Label(entree.RetourEnCours ? "Connexion perdue, je te reconnecte…" : "Connexion en cours…", titre);
+            GUILayout.Label(entree.Etape, texte);
             if (entree.RetourEnCours) GUILayout.Label("Ta place est gardée.", texte);
+            GUILayout.Space(20);
+            if (GUILayout.Button("Annuler", bouton)) entree.Annuler();
         }
 
         void DessinerSalle(EtatSalle etat)

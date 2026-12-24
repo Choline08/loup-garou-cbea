@@ -63,6 +63,9 @@ namespace LoupGarou.Reseau
                             return "Aucune partie avec ce code. Vérifie le code auprès du MJ.";
                         case SessionError.RateLimitExceeded:
                             return "Trop d'essais à la suite. Attends quelques secondes, puis réessaie.";
+                        case SessionError.NetworkManagerStartFailed:
+                        case SessionError.NetworkSetupFailed:
+                            return "La partie existe, mais la liaison avec l'appareil du MJ a échoué. Réessaie.";
                         default:
                             return $"La connexion a échoué ({s.Error}). Réessaie.";
                     }
