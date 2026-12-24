@@ -1,7 +1,7 @@
 {
     "name": "LoupGarou.Ecran",
     "rootNamespace": "LoupGarou.Ecran",
-    "references": [ "LoupGarou.Moteur", "LoupGarou.MJ" ],
+    "references": [ "LoupGarou.Moteur", "LoupGarou.MJ", "LoupGarou.Salon", "LoupGarou.Reseau" ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
