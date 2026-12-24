@@ -2,6 +2,8 @@
     "name": "LoupGarou.Reseau",
     "rootNamespace": "LoupGarou.Reseau",
     "references": [
+        "LoupGarou.Moteur",
+        "LoupGarou.MJ",
         "LoupGarou.Salon",
         "Unity.Netcode.Runtime",
         "Unity.Networking.Transport",
