@@ -96,6 +96,7 @@ namespace LoupGarou.MJ
             return Essayer(() =>
             {
                 Partie.CommencerNuit();
+                annonces.Clear();
                 dernierRangTraite = int.MinValue;
                 InfoAMontrer = null;
                 AubeProposee = null;
@@ -274,7 +275,7 @@ namespace LoupGarou.MJ
         /// <summary>Le grognement de l'ours au dernier réveil.</summary>
         public bool OursAGrogne { get; private set; }
 
-        /// <summary>Joueurs qui ont perdu une carte au dernier réveil (pour l'annonce du MJ).</summary>
+        /// <summary>Joueurs attaqués pendant la dernière nuit (avant les effets en chaîne).</summary>
         public IReadOnlyList<Joueur> PertesDeLAube { get; private set; } = new List<Joueur>();
 
         public bool CalculerAube()
@@ -305,14 +306,75 @@ namespace LoupGarou.MJ
             var liste = (pertes ?? AubeProposee.PerdentUneCarte).ToList();
             return Essayer(() =>
             {
+                var avant = Instantane();
                 var r = Nuit.ConfirmerAube(liste);
                 OursAGrogne = r.OursGrogne;
                 PertesDeLAube = liste;
                 AubeProposee = null;
                 Phase = Phase.Jour;
                 VotesRestantsAujourdhui = 1;
+
+                annonces.Clear();
+                var annonce = Annoncer("Au réveil du village", avant, liste, "attaque de la nuit",
+                    "Personne n'a perdu de carte cette nuit.");
+                if (Partie.JoueurAvecCarte(IdsCartes.MontreurOurs) != null)
+                    annonce.Lignes.Add(OursAGrogne ? "L'ours grogne !" : "L'ours ne grogne pas.");
+                if (Partie.MarqueCorbeau != null && Partie.MarqueCorbeau.EstEnJeu)
+                    annonce.Lignes.Add($"Le Corbeau a désigné {Partie.MarqueCorbeau} : deux voix contre lui au vote.");
                 VerifierVictoire();
             });
+        }
+
+        // ==================================================================
+        // Annonces : ce que le MJ révèle au village, effets en chaîne compris
+
+        /// <summary>Une annonce au village, après le réveil, un vote ou un tir du Chasseur.</summary>
+        public sealed class Annonce
+        {
+            public string Titre { get; }
+            public List<string> Lignes { get; } = new List<string>();
+            public Annonce(string titre) { Titre = titre; }
+        }
+
+        readonly List<Annonce> annonces = new List<Annonce>();
+
+        /// <summary>Annonces de la journée en cours, dans l'ordre (la première est celle du réveil).</summary>
+        public IReadOnlyList<Annonce> AnnoncesDuJour => annonces;
+
+        HashSet<Carte> Instantane() =>
+            new HashSet<Carte>(Partie.Joueurs.SelectMany(j => j.Cartes).Where(c => c.Perdue));
+
+        /// <summary>
+        /// Compare l'état avant et après une action, et décrit chaque carte perdue, y compris
+        /// celles des amoureux (perte en chaîne). Les joueurs visés directement passent en premier.
+        /// </summary>
+        Annonce Annoncer(string titre, HashSet<Carte> avant, IEnumerable<Joueur> vises, string cause, string siRien)
+        {
+            var a = new Annonce(titre);
+            var cibles = vises.Where(j => j != null).ToList();
+            var nouvelles = Partie.Joueurs.ToDictionary(j => j, j => j.Cartes.Where(c => c.Perdue && !avant.Contains(c)).ToList());
+            var ordre = cibles.Concat(Partie.Joueurs.Where(j => !cibles.Contains(j)).OrderBy(j => j.Place))
+                .Where(j => nouvelles[j].Count > 0);
+
+            foreach (var j in ordre)
+            {
+                var aime = Partie.AmoureuxDe(j);
+                string pourquoi;
+                if (cibles.Contains(j))
+                    pourquoi = nouvelles[j].Count > 1 && aime != null && !aime.EstEnJeu
+                        ? $"{cause}, puis son amoureux {aime} est éliminé"
+                        : cause;
+                else if (aime != null && nouvelles[aime].Count > 0)
+                    pourquoi = aime.EstEnJeu ? $"son amoureux {aime} a perdu une carte" : $"son amoureux {aime} est éliminé";
+                else
+                    pourquoi = "effet en chaîne";
+
+                var noms = string.Join(" et ", nouvelles[j].Select(c => c.Definition.Nom));
+                a.Lignes.Add($"{j} perd sa carte {noms} ({pourquoi})." + (j.EstEnJeu ? "" : $" {j} est éliminé."));
+            }
+            if (a.Lignes.Count == 0 && siRien != null) a.Lignes.Add(siRien);
+            annonces.Add(a);
+            return a;
         }
 
         // ==================================================================
@@ -340,8 +402,19 @@ namespace LoupGarou.MJ
             if (d == null || cible == null) { Erreur = "Choisissez un joueur."; return false; }
             return Essayer(() =>
             {
-                if (d.Type == TypeDecision.ChasseurDoitTirer) Partie.ChasseurTire(cible);
-                else Partie.TransmettreMaire(cible);
+                if (d.Type == TypeDecision.ChasseurDoitTirer)
+                {
+                    var avant = Instantane();
+                    Partie.ChasseurTire(cible);
+                    Annoncer($"Tir du Chasseur ({d.Joueur})", avant, new[] { cible }, "tir du Chasseur", null);
+                }
+                else
+                {
+                    Partie.TransmettreMaire(cible);
+                    var a = new Annonce("Carte Maire");
+                    a.Lignes.Add($"{d.Joueur} donne la carte Maire à {cible}.");
+                    annonces.Add(a);
+                }
                 VerifierVictoire();
             });
         }
@@ -394,8 +467,10 @@ namespace LoupGarou.MJ
             if (EtapeDuJour != EtapeJour.Vote) { Erreur = "Aucun vote n'est prévu maintenant."; return false; }
             return Essayer(() =>
             {
+                var avant = Instantane();
                 Partie.EliminerParVote(designe);
                 VotesRestantsAujourdhui--;
+                AnnoncerVote(avant, designe);
                 VerifierVictoire();
             });
         }
@@ -408,6 +483,7 @@ namespace LoupGarou.MJ
             {
                 Partie.VoteSansElimination();
                 VotesRestantsAujourdhui--;
+                AnnoncerVote(null, null);
             });
         }
 
@@ -427,11 +503,28 @@ namespace LoupGarou.MJ
             if (VoteEnCours == null) return false;
             return Essayer(() =>
             {
-                VoteEnCours.Valider(choixDuMaire);
+                var avant = Instantane();
+                var vise = VoteEnCours.Valider(choixDuMaire);
+                AnnoncerVote(avant, vise);
                 VoteEnCours = null;
                 VotesRestantsAujourdhui--;
                 VerifierVictoire();
             });
+        }
+
+        void AnnoncerVote(HashSet<Carte> avant, Joueur designe)
+        {
+            if (designe == null)
+            {
+                var a = new Annonce("Vote du village");
+                a.Lignes.Add("Égalité : personne n'est éliminé.");
+                annonces.Add(a);
+                return;
+            }
+            var annonce = Annoncer($"Vote du village contre {designe}", avant, new[] { designe }, "vote du village", null);
+            if (annonce.Lignes.Count == 0 && !designe.PeutVoter)
+                annonce.Lignes.Add($"{designe} est l'Idiot du village : il ne perd aucune carte, mais ne vote plus.");
+            if (Partie.AngeAGagne) annonce.Lignes.Add($"{designe} était l'Ange : il gagne la partie.");
         }
 
         /// <summary>Le Juge bègue peut demander un second vote (une fois dans la partie).</summary>

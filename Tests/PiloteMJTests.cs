@@ -295,3 +295,94 @@ public class PiloteMJTests
         Assert.That(partie.Joueurs[0].AEncore(IdsCartes.Chasseur), Is.True);
     }
 }
+
+public class AnnoncesTests
+{
+    static void PasserJusquA(PiloteMJ p, string? role)
+    {
+        while (p.EtapeCourante != null && p.EtapeCourante.Role.Id != role) p.PasserEtape();
+    }
+
+    [Test]
+    public void CBEA_au_reveil_l_amoureux_perd_une_carte_et_c_est_annonce_avant_le_tir_du_Chasseur()
+    {
+        var partie = new Partie(Variante.CBEA, new OptionsPartie(), new[]
+        {
+            new AttributionJoueur("Alice", C.LoupGarou, C.Cupidon), new AttributionJoueur("Bruno", C.Villageois, C.Voyante),
+            new AttributionJoueur("Chloé", C.Villageois, C.Salvateur), new AttributionJoueur("David", C.Villageois, C.Corbeau),
+            new AttributionJoueur("Emma", C.Soeur, C.Chasseur),
+        });
+        var p = new PiloteMJ(partie);
+        var (bruno, chloe, emma) = (partie.Joueurs[1], partie.Joueurs[2], partie.Joueurs[4]);
+
+        p.ValiderEtape(new ChoixEtape { Joueur1 = bruno, Joueur2 = emma }); // Cupidon
+        PasserJusquA(p, IdsCartes.LoupGarou);
+        p.ValiderEtape(new ChoixEtape { Joueur1 = bruno });
+        PasserJusquA(p, null);
+        p.CalculerAube();
+        p.ConfirmerAube();
+
+        // La perte en chaîne est déjà appliquée au réveil…
+        Assert.That(emma.Pouvoir.Perdue, Is.True);
+        // … et annoncée : d'abord la victime, puis son amoureuse.
+        var lignes = p.AnnoncesDuJour[0].Lignes;
+        Assert.That(lignes[0], Does.StartWith("Bruno perd sa carte Voyante (attaque de la nuit)"));
+        Assert.That(lignes[1], Does.StartWith("Emma perd sa carte Chasseur (son amoureux Bruno a perdu une carte)"));
+        // Le Chasseur tire ensuite.
+        Assert.That(p.EtapeDuJour, Is.EqualTo(EtapeJour.Decision));
+        Assert.That(p.SaisirDecision(chloe), Is.True);
+        Assert.That(p.AnnoncesDuJour[1].Titre, Does.Contain("Chasseur"));
+        Assert.That(p.AnnoncesDuJour[1].Lignes[0], Does.StartWith("Chloé perd sa carte Salvateur (tir du Chasseur)"));
+    }
+
+    [Test]
+    public void Classique_quand_un_amoureux_meurt_l_autre_meurt_au_reveil_puis_le_Chasseur_tire()
+    {
+        var partie = new Partie(Variante.Classique, new OptionsPartie(), new[]
+        {
+            new AttributionJoueur("A", C.LoupGarou), new AttributionJoueur("B", C.Cupidon),
+            new AttributionJoueur("C", C.Chasseur), new AttributionJoueur("D", C.Villageois),
+            new AttributionJoueur("E", C.Villageois), new AttributionJoueur("F", C.LoupGarou),
+        });
+        var p = new PiloteMJ(partie);
+        var (b, c, d) = (partie.Joueurs[1], partie.Joueurs[2], partie.Joueurs[3]);
+
+        p.ValiderEtape(new ChoixEtape { Joueur1 = c, Joueur2 = d }); // Cupidon lie C (Chasseur) et D
+        PasserJusquA(p, IdsCartes.LoupGarou);
+        p.ValiderEtape(new ChoixEtape { Joueur1 = d });
+        PasserJusquA(p, null);
+        p.CalculerAube();
+        p.ConfirmerAube();
+
+        Assert.That(c.EstEnJeu, Is.False);
+        var lignes = p.AnnoncesDuJour[0].Lignes;
+        Assert.That(lignes[0], Is.EqualTo("D perd sa carte Villageois (attaque de la nuit). D est éliminé."));
+        Assert.That(lignes[1], Is.EqualTo("C perd sa carte Chasseur (son amoureux D est éliminé). C est éliminé."));
+        Assert.That(p.DecisionCourante.Type, Is.EqualTo(TypeDecision.ChasseurDoitTirer));
+        Assert.That(p.SaisirDecision(b), Is.True);
+        Assert.That(b.EstEnJeu, Is.False);
+    }
+
+    [Test]
+    public void Le_vote_annonce_aussi_la_perte_en_chaine_de_l_amoureux()
+    {
+        var partie = new Partie(Variante.CBEA, new OptionsPartie(), new[]
+        {
+            new AttributionJoueur("Alice", C.LoupGarou, C.Cupidon), new AttributionJoueur("Bruno", C.Villageois, C.Voyante),
+            new AttributionJoueur("Chloé", C.Villageois, C.Salvateur), new AttributionJoueur("David", C.Villageois, C.Corbeau),
+            new AttributionJoueur("Emma", C.Soeur, C.Sorciere),
+        });
+        var p = new PiloteMJ(partie);
+        p.ValiderEtape(new ChoixEtape { Joueur1 = partie.Joueurs[1], Joueur2 = partie.Joueurs[4] });
+        PasserJusquA(p, null);
+        p.CalculerAube();
+        p.ConfirmerAube();
+        p.ElireMaire(partie.Joueurs[2]);
+        p.EliminerParVote(partie.Joueurs[1]);
+
+        var vote = p.AnnoncesDuJour.Last();
+        Assert.That(vote.Titre, Is.EqualTo("Vote du village contre Bruno"));
+        Assert.That(vote.Lignes, Has.Count.EqualTo(2));
+        Assert.That(vote.Lignes[1], Does.Contain("Emma perd sa carte Sorcière (son amoureux Bruno a perdu une carte)"));
+    }
+}

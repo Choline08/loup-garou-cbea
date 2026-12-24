@@ -386,12 +386,15 @@ namespace LoupGarou.Ecran
         void DessinerAube()
         {
             Section("Vérifiez les pertes de la nuit");
-            GUILayout.Label("Cochez les joueurs qui perdent une carte (une seule par joueur pour les attaques de la nuit). " +
-                            "Les effets en chaîne (amoureux, Enfant sauvage, Chasseur) sont appliqués ensuite.", petit);
+            GUILayout.Label("Cochez les joueurs attaqués qui perdent une carte (une seule par joueur pour les attaques de la nuit). " +
+                            "À la confirmation, les effets en chaîne sont appliqués automatiquement : l'amoureux perd " +
+                            "une carte (ou toutes s'il y a un mort), puis vous annoncez le tout avant le tir d'un éventuel Chasseur.", petit);
             foreach (var j in pilote.JoueursEnJeu)
             {
                 bool coche = pertesAube.Contains(j);
-                bool nouveau = GUILayout.Toggle(coche, $" {j} (perdrait : {j.ProchaineCarteAPerdre.Definition.Nom})");
+                var aime = pilote.Partie.AmoureuxDe(j);
+                string chaine = aime != null && aime.EstEnJeu ? $" ; son amoureux {aime} sera touché aussi" : "";
+                bool nouveau = GUILayout.Toggle(coche, $" {j} (perdrait : {j.ProchaineCarteAPerdre.Definition.Nom}{chaine})");
                 if (nouveau && !coche) pertesAube.Add(j);
                 if (!nouveau && coche) pertesAube.Remove(j);
             }
@@ -412,7 +415,7 @@ namespace LoupGarou.Ecran
         void DessinerJour()
         {
             var p = pilote.Partie;
-            DessinerAnnonceDuMatin();
+            DessinerAnnonces();
 
             switch (pilote.EtapeDuJour)
             {
@@ -434,23 +437,17 @@ namespace LoupGarou.Ecran
             }
         }
 
-        void DessinerAnnonceDuMatin()
+        /// <summary>
+        /// Ce que le MJ annonce au village : le réveil, puis chaque vote ou tir du Chasseur,
+        /// avec les pertes en chaîne des amoureux. Les décisions (tir du Chasseur…) viennent après.
+        /// </summary>
+        void DessinerAnnonces()
         {
-            var p = pilote.Partie;
-            var lignes = new List<string>();
-            foreach (var j in pilote.PertesDeLAube)
+            foreach (var annonce in pilote.AnnoncesDuJour)
             {
-                var revelees = j.Cartes.Where(c => c.Perdue).Select(c => c.Definition.Nom);
-                lignes.Add($"{j} a perdu une carte. Cartes retournées : {string.Join(", ", revelees)}." +
-                           (j.EstEnJeu ? "" : " Il est éliminé."));
+                Section("À annoncer : " + annonce.Titre);
+                foreach (var l in annonce.Lignes) GUILayout.Label("• " + l, encadre);
             }
-            if (lignes.Count == 0) lignes.Add("Personne n'a perdu de carte cette nuit.");
-            if (p.JoueurAvecCarte(IdsCartes.MontreurOurs) != null)
-                lignes.Add(pilote.OursAGrogne ? "L'ours grogne !" : "L'ours ne grogne pas.");
-            if (p.MarqueCorbeau != null && p.MarqueCorbeau.EstEnJeu)
-                lignes.Add($"Le Corbeau a désigné {p.MarqueCorbeau} : deux voix contre lui au vote.");
-            Section("Annonce du matin");
-            foreach (var l in lignes) GUILayout.Label("• " + l);
         }
 
         void DessinerDecision()
@@ -461,7 +458,7 @@ namespace LoupGarou.Ecran
             if (d.Type == TypeDecision.ChasseurDoitTirer)
             {
                 Section("Le Chasseur tire");
-                GUILayout.Label($"{d.Joueur} a perdu sa carte Chasseur : il désigne un joueur, qui perd une carte.");
+                GUILayout.Label($"{d.Joueur} a perdu sa carte Chasseur. Une fois les annonces ci-dessus faites, il désigne un joueur, qui perd une carte.");
                 candidats = p.JoueursEnJeu.Where(j => j != d.Joueur);
             }
             else
