@@ -2,12 +2,15 @@ using System.Collections.Generic;
 using System.Linq;
 using LoupGarou.MJ;
 using LoupGarou.Moteur;
+using LoupGarou.Reseau;
+using LoupGarou.Salon;
 using UnityEngine;
 
 namespace LoupGarou.Ecran
 {
     /// <summary>
-    /// Écran du MJ, hors ligne, sur un seul appareil.
+    /// Écran du MJ. Il marche hors ligne, sur un seul appareil, ou avec une salle ouverte (SalleMJ)
+    /// que les joueurs rejoignent avec un code.
     /// Interface volontairement simple (OnGUI) : elle ne demande aucun réglage dans l'éditeur.
     /// Elle sera remplacée à l'étape « visuels » ; toute la logique est dans PiloteMJ, qui restera.
     /// À placer sur un GameObject vide de la scène.
@@ -15,6 +18,7 @@ namespace LoupGarou.Ecran
     public sealed class EcranMJ : MonoBehaviour
     {
         PreparationPartie preparation = new PreparationPartie();
+        SalleMJ salleMJ;
         PiloteMJ pilote;
         bool distributionMontree;
 
@@ -42,6 +46,9 @@ namespace LoupGarou.Ecran
         {
             // Sur téléphone, on agrandit l'interface selon la densité de l'écran.
             if (Screen.dpi > 0) zoom = Mathf.Clamp(Screen.dpi / 150f, 1f, 3.5f);
+
+            salleMJ = gameObject.AddComponent<SalleMJ>();
+            salleMJ.Salle = new SalleAttente(preparation);
         }
 
         // ==================================================================
@@ -108,6 +115,7 @@ namespace LoupGarou.Ecran
             if (pilote == null) return;
 
             onglet = GUILayout.Toolbar(onglet, new[] { "Déroulé", "Joueurs", "Journal" });
+            DessinerAlertesReseau();
 
             if (pilote.Erreur != null)
             {
@@ -132,6 +140,51 @@ namespace LoupGarou.Ecran
         }
 
         // ==================================================================
+        // Salle en ligne
+
+        /// <summary>Le code à donner aux joueurs, et qui est connecté.</summary>
+        void DessinerSalle()
+        {
+            Section("Salle en ligne");
+            if (salleMJ.Erreur != null) GUILayout.Label(salleMJ.Erreur, erreur);
+
+            if (salleMJ.EnCours) { GUILayout.Label("Connexion en cours…"); return; }
+            if (!salleMJ.Ouverte)
+            {
+                GUILayout.Label("Facultatif : les joueurs rejoignent la partie depuis leur téléphone.", petit);
+                if (GUILayout.Button("Ouvrir la salle", GUILayout.Height(44))) salleMJ.Ouvrir();
+            }
+            else
+            {
+                GUILayout.Label("Code à donner aux joueurs :");
+                GUILayout.Label(salleMJ.Code, new GUIStyle(titre) { fontSize = 40, alignment = TextAnchor.MiddleCenter });
+            }
+
+            foreach (var j in salleMJ.Salle.Joueurs)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label($"{j.Pseudo} : {(j.EstConnecte ? "connecté" : "déconnecté")}");
+                if (!j.EstConnecte && salleMJ.Ouverte)
+                {
+                    if (j.RepriseAutorisee) GUILayout.Label("peut revenir depuis un autre téléphone", petit);
+                    else if (GUILayout.Button("Autoriser un autre téléphone", GUILayout.Width(230))) salleMJ.Salle.AutoriserReprise(j);
+                }
+                GUILayout.EndHorizontal();
+            }
+
+            if (salleMJ.Ouverte && GUILayout.Button("Fermer la salle")) salleMJ.Fermer();
+        }
+
+        /// <summary>Pendant la partie : une ligne visible seulement s'il manque quelqu'un.</summary>
+        void DessinerAlertesReseau()
+        {
+            if (salleMJ.Erreur != null) GUILayout.Label(salleMJ.Erreur + " (onglet Joueurs)", erreur);
+            if (!salleMJ.Ouverte) return;
+            var absents = salleMJ.Salle.Joueurs.Where(j => !j.EstConnecte).Select(j => j.Pseudo).ToList();
+            if (absents.Count > 0) GUILayout.Label("Déconnectés : " + string.Join(", ", absents), petit);
+        }
+
+        // ==================================================================
         // Préparation
 
         void DessinerPreparation()
@@ -142,6 +195,8 @@ namespace LoupGarou.Ecran
             int v = GUILayout.Toolbar(p.Variante == Variante.CBEA ? 0 : 1, new[] { "CBEA (Race + Pouvoir)", "Classique (une carte)" });
             p.Variante = v == 0 ? Variante.CBEA : Variante.Classique;
 
+            DessinerSalle();
+
             Section($"Joueurs ({p.Pseudos.Count}), dans l'ordre où ils sont assis");
             for (int i = 0; i < p.Pseudos.Count; i++)
             {
@@ -149,7 +204,7 @@ namespace LoupGarou.Ecran
                 GUILayout.Label($"{i + 1}. {p.Pseudos[i]}");
                 if (GUILayout.Button("Haut", GUILayout.Width(60))) p.DeplacerJoueur(i, -1);
                 if (GUILayout.Button("Bas", GUILayout.Width(60))) p.DeplacerJoueur(i, +1);
-                if (GUILayout.Button("Retirer", GUILayout.Width(80))) p.RetirerJoueur(i);
+                if (GUILayout.Button("Retirer", GUILayout.Width(80))) salleMJ.Retirer(p.Pseudos[i]);
                 GUILayout.EndHorizontal();
             }
             GUILayout.BeginHorizontal();
@@ -195,6 +250,7 @@ namespace LoupGarou.Ecran
             if (GUILayout.Button("Distribuer les cartes au hasard et commencer", GUILayout.Height(48)))
             {
                 pilote = new PiloteMJ(p.Creer(new System.Random()));
+                salleMJ.Salle.LancerPartie();
                 distributionMontree = false;
                 onglet = 0;
                 defilement = Vector2.zero;
@@ -245,6 +301,11 @@ namespace LoupGarou.Ecran
                 foreach (var id in new[] { IdsCartes.Voyante, IdsCartes.Sorciere, IdsCartes.Chasseur, IdsCartes.Cupidon })
                     preparation.ChangerQuantite(c[id], 1);
             }
+            // Les joueurs déjà dans la salle prennent les premières places ; il en reste 8 en tout
+            // (ou plus, si la salle en compte davantage).
+            salleMJ.Salle.ChangerPreparation(preparation);
+            int total = Mathf.Max(8, salleMJ.Salle.Joueurs.Count);
+            while (preparation.Pseudos.Count > total) preparation.RetirerJoueur(preparation.Pseudos.Count - 1);
         }
 
         // ==================================================================
@@ -638,6 +699,7 @@ namespace LoupGarou.Ecran
 
         void DessinerJoueurs()
         {
+            DessinerSalle();
             var p = pilote.Partie;
             foreach (var j in p.Joueurs)
             {
@@ -737,6 +799,7 @@ namespace LoupGarou.Ecran
             if (GUILayout.Button("Oui, nouvelle partie"))
             {
                 pilote = null;
+                salleMJ.Salle.RevenirALaPreparation();
                 confirmerNouvellePartie = false;
                 defilement = Vector2.zero;
             }

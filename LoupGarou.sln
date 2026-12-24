@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LoupGarou.Moteur.Tests", "T
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LoupGarou.MJ", "MJ\LoupGarou.MJ.csproj", "{73B1C29E-FB71-4542-A54F-14F75BD8E392}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LoupGarou.Salon", "Salon\LoupGarou.Salon.csproj", "{F748D616-6399-43D6-9870-47EB3D078178}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -30,5 +32,9 @@ Global
 		{73B1C29E-FB71-4542-A54F-14F75BD8E392}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{73B1C29E-FB71-4542-A54F-14F75BD8E392}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{73B1C29E-FB71-4542-A54F-14F75BD8E392}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F748D616-6399-43D6-9870-47EB3D078178}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F748D616-6399-43D6-9870-47EB3D078178}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F748D616-6399-43D6-9870-47EB3D078178}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F748D616-6399-43D6-9870-47EB3D078178}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

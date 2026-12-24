@@ -20,6 +20,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Moteur\LoupGarou.Moteur.csproj" />
     <ProjectReference Include="..\MJ\LoupGarou.MJ.csproj" />
+    <ProjectReference Include="..\Salon\LoupGarou.Salon.csproj" />
   </ItemGroup>
 
 </Project>
