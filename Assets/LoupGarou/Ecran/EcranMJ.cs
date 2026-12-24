@@ -247,7 +247,7 @@ namespace LoupGarou.Ecran
             Section("Distribution des cartes");
             GUILayout.Label("Montrez à chaque joueur, en secret, ses cartes. Elles restent visibles dans l'onglet « Joueurs ».");
             foreach (var j in pilote.Partie.Joueurs)
-                GUILayout.Label($"{j.Place + 1}. {j.Pseudo} : {string.Join(" + ", j.Cartes.Select(c => c.Definition.Nom))}", encadre);
+                GUILayout.Label($"{j.Place + 1}. {j.Pseudo}   –   {DescriptionCartes(j, false)}", encadre);
             if (pilote.Partie.CartesHorsJeu.Count > 0)
                 GUILayout.Label("Hors jeu : " + string.Join(", ", pilote.Partie.CartesHorsJeu.Select(c => c.Nom)), petit);
             GUILayout.Space(8);
@@ -608,7 +608,7 @@ namespace LoupGarou.Ecran
 
                 GUILayout.Label($"{j.Place + 1}. {j.Pseudo}  –  {j.CartesRestantes} vie(s)  –  camp : {NomCamp(p.CampActuel(j))}" +
                                 (marques.Count > 0 ? "  –  " + string.Join(", ", marques) : ""));
-                GUILayout.Label(string.Join("   ", j.Cartes.Select(c => c.Definition.Nom + (c.Perdue ? " (perdue)" : " (cachée)"))), petit);
+                GUILayout.Label(DescriptionCartes(j, true));
                 GUILayout.BeginHorizontal();
                 GUI.enabled = j.EstEnJeu;
                 if (GUILayout.Button("Correction : retirer une carte")) pilote.RetirerCarte(j);
@@ -630,6 +630,18 @@ namespace LoupGarou.Ecran
             DessinerEffetsDeLaNuit();
             GUILayout.Space(8);
             BoutonNouvellePartie();
+        }
+
+        /// <summary>
+        /// « Race : … », puis « Pouvoir : … » (variante CBEA), ou « Carte : … » (classique).
+        /// </summary>
+        string DescriptionCartes(Joueur j, bool avecEtat)
+        {
+            string Decrire(Carte c, string etiquette) =>
+                c == null ? "" : $"{etiquette} : {c.Definition.Nom}" + (avecEtat ? (c.Perdue ? " (perdue)" : " (cachée)") : "");
+
+            if (pilote.Partie.Variante == Variante.Classique) return Decrire(j.Cartes[0], "Carte");
+            return Decrire(j.Race, "Race") + "   –   " + Decrire(j.Pouvoir, "Pouvoir");
         }
 
         static string NomCamp(Camp c)
