@@ -404,3 +404,43 @@ public class AnnoncesTests
         Assert.That(vote.Lignes[1], Does.Contain("Emma perd sa carte Sorcière (son amoureux Bruno a perdu une carte)"));
     }
 }
+
+public class VoleurEnPremierTests
+{
+    [Test]
+    public void Le_Voleur_agit_en_tout_premier_et_peut_utiliser_Cupidon_la_meme_nuit()
+    {
+        var partie = new Partie(Variante.CBEA, new OptionsPartie(), new[]
+        {
+            new AttributionJoueur("A", C.LoupGarou, C.Voleur), new AttributionJoueur("B", C.Villageois, C.Voyante),
+            new AttributionJoueur("C", C.Villageois, C.Salvateur), new AttributionJoueur("D", C.Villageois, C.Corbeau),
+            new AttributionJoueur("E", C.Villageois, C.Sorciere),
+        }, new[] { C.Cupidon, C.Chasseur });
+        var p = new PiloteMJ(partie);
+        var (a, b, c) = (partie.Joueurs[0], partie.Joueurs[1], partie.Joueurs[2]);
+
+        Assert.That(p.EtapeCourante.Role.Id, Is.EqualTo(IdsCartes.Voleur));
+        Assert.That(p.ValiderEtape(new ChoixEtape { Carte = C.Cupidon }), Is.True);
+
+        // Juste après son vol, il est appelé comme Cupidon.
+        var cupidon = p.EtapeCourante;
+        Assert.That(cupidon.Role.Id, Is.EqualTo(IdsCartes.Cupidon));
+        Assert.That(cupidon.Joueurs, Is.EqualTo(new[] { a }));
+        Assert.That(p.ValiderEtape(new ChoixEtape { Joueur1 = b, Joueur2 = c }), Is.True);
+        Assert.That(partie.AmoureuxDe(b), Is.EqualTo(c));
+    }
+
+    [Test]
+    public void Si_Cupidon_est_distribue_le_Voleur_passe_quand_meme_avant_lui()
+    {
+        var partie = new Partie(Variante.CBEA, new OptionsPartie(), new[]
+        {
+            new AttributionJoueur("A", C.LoupGarou, C.Voleur), new AttributionJoueur("B", C.Villageois, C.Cupidon),
+            new AttributionJoueur("C", C.Villageois, C.Salvateur), new AttributionJoueur("D", C.Villageois, C.Corbeau),
+            new AttributionJoueur("E", C.Villageois, C.Sorciere),
+        }, new[] { C.Chasseur });
+        var p = new PiloteMJ(partie);
+        var roles = p.EtapesRestantes.Select(e => e.Role.Id).Take(2);
+        Assert.That(roles, Is.EqualTo(new[] { IdsCartes.Voleur, IdsCartes.Cupidon }));
+    }
+}

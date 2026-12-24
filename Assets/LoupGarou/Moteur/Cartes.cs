@@ -83,6 +83,8 @@ namespace LoupGarou.Moteur
 
     /// <summary>
     /// Cartes du PDF « LG (2) », avec l'ordre de réveil de la page « L'ordre de réveil ».
+    /// Exception validée par Coline : le Voleur agit en tout premier la 1re nuit (avant Cupidon),
+    /// pour pouvoir utiliser la carte volée dès cette nuit.
     /// </summary>
     public static class CatalogueCartes
     {
@@ -105,7 +107,7 @@ namespace LoupGarou.Moteur
 
         public static readonly DefinitionCarte Cupidon = P(IdsCartes.Cupidon, "Cupidon", 1, null,
             "Au début de la partie, il désigne deux amoureux.");
-        public static readonly DefinitionCarte Voleur = P(IdsCartes.Voleur, "Voleur", 2, null,
+        public static readonly DefinitionCarte Voleur = P(IdsCartes.Voleur, "Voleur", 0, null,
             "Au début de la partie, il peut échanger sa carte Pouvoir avec une carte Pouvoir non distribuée.");
         public static readonly DefinitionCarte Gourgandine = P(IdsCartes.Gourgandine, "Gourgandine", 4, 1,
             "Choisit une personne qui ne pourra pas utiliser son pouvoir cette nuit.");
