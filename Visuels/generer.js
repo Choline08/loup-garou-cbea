@@ -23,9 +23,18 @@ const village = (f, fen) => p('M0 1690Q260 1600 520 1680T1024 1650L1024 2048L0 2
   + r(440, 1400, 110, 320, f) + p('M420 1404L495 1230L570 1404Z', f) + r(478, 1450, 34, 54, fen);
 const nuages = [[180, 520, 1], [430, 330, 0.8]].map(([x, y, k]) => poser(p('M-120 0Q-110 -34 -70 -30Q-50 -62 -10 -46Q30 -70 54 -34Q110 -36 120 0Z', '#2a2420'), x, y, k)).join('');
 
+// Une partie du décor sur fond transparent : le grain ne se pose que sur le dessin.
+const couche = (x, y, l, h, corps) => [l, h, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${l} ${h}" width="100%" height="100%" style="display:block">${filtres(2.4)}
+<mask id="dessin" style="mask-type:alpha"><g filter="url(#bord)">${corps}</g></mask><g filter="url(#bord)">${corps}</g>
+<g mask="url(#dessin)"><rect x="${x}" y="${y}" width="${l}" height="${h}" filter="url(#grain)" opacity="0.3"/><rect x="${x}" y="${y}" width="${l}" height="${h}" filter="url(#usure)" opacity="0.15"/></g></svg>`, true];
+
 const images = {
   'fond-jour': [1024, 2048, svg(1024, 2048, r(-20, -20, 1064, 2088, C) + coins(O), 2.4, 0.28)],
-  'fond-nuit': [1024, 2048, svg(1024, 2048, r(-20, -20, 1064, 2088, N) + lune + nuages + [[760, 240, 20], [640, 560, 13], [880, 640, 16], [120, 880, 13], [560, 900, 11], [820, 1040, 12]].map((a) => etoile(...a, J)).join('') + village('#2b2320', '#6b3a1c'), 2.4, 0.3)],
+  // La nuit est en couches : la lune se lève derrière le village.
+  'fond-nuit': [1024, 2048, svg(1024, 2048, r(-20, -20, 1064, 2088, N) + [[760, 240, 20], [640, 560, 13], [880, 640, 16], [120, 880, 13], [560, 900, 11], [820, 1040, 12]].map((a) => etoile(...a, J)).join(''), 2.4, 0.3)],
+  'lune': couche(120, 240, 360, 360, lune),
+  'nuages': couche(0, 256, 640, 320, nuages),
+  'village-nuit': couche(0, 1024, 1024, 1024, village('#2b2320', '#6b3a1c')),
   'fond-accueil': [1024, 2048, svg(1024, 2048, r(-20, -20, 1064, 2088, R) + lune + [[760, 240, 24], [640, 560, 15], [880, 640, 18], [120, 880, 14], [820, 1040, 14]].map((a) => etoile(...a, C)).join('') + village(N, J), 2.4, 0.35)],
   'Cartes/dos': [512, 512, svg(400, 400, D.dos())],
 };
@@ -34,11 +43,13 @@ for (const [id, [fond, dessin]] of Object.entries(D.cartes)) images['Cartes/' + 
 (async () => {
   const nav = await chromium.launch(), page = await nav.newPage();
   const voulues = process.argv.slice(2);
-  for (const [nom, [l, h, s]] of Object.entries(images)) {
+  for (const [nom, [l, h, s, transparent]] of Object.entries(images)) {
     if (voulues.length && !voulues.includes(nom)) continue;
     await page.setViewportSize({ width: l, height: h });
-    await page.setContent(`<body style="margin:0;background:${N}">${s}</body>`);
-    await page.screenshot({ path: path.join(sortie, nom + '.jpg'), type: 'jpeg', quality: 88 });
+    await page.setContent(`<body style="margin:0;background:${transparent ? 'transparent' : N}">${s}</body>`);
+    await page.screenshot(transparent
+      ? { path: path.join(sortie, nom + '.png'), omitBackground: true }
+      : { path: path.join(sortie, nom + '.jpg'), type: 'jpeg', quality: 88 });
   }
   await nav.close();
 })();

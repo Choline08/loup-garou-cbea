@@ -21,6 +21,7 @@ namespace LoupGarou.Ecran
         static readonly Dictionary<string, Texture2D> images = new Dictionary<string, Texture2D>();
         static GUISkin peau;
         static GUIStyle principal;
+        static Texture2D dechirure;
 
         public static Font PoliceTitre { get; private set; }
         public static Font PoliceTexte { get; private set; }
@@ -74,6 +75,66 @@ namespace LoupGarou.Ecran
             GUI.color = new Color(lumiere, lumiere, lumiere);
             GUI.DrawTexture(zone, image, ScaleMode.ScaleAndCrop);
             GUI.color = avant;
+        }
+
+        /// <summary>
+        /// Le village endormi, en plusieurs couches pour que la lune se lève derrière les maisons.
+        /// lune : 0 cachée, 1 en haut du ciel.
+        /// </summary>
+        public static void VillageLaNuit(Rect zone, float lumiere, float opacite, float lune)
+        {
+            DessinCarte.Fond(zone, new Color(0, 0, 0, opacite));
+            var avant = GUI.color;
+            GUI.color = new Color(lumiere, lumiere, lumiere, opacite);
+
+            var ciel = Image("fond-nuit");
+            if (ciel != null) GUI.DrawTexture(zone, ciel, ScaleMode.ScaleAndCrop);
+
+            // Tout se mesure sur la hauteur de l'écran : la scène reste entière sur un écran large.
+            float h = zone.height, l = h / 2, gauche = zone.center.x - l / 2;
+            float montee = 1 - (1 - lune) * (1 - lune);
+            float cote = h * 0.176f;
+            // Tant qu'elle n'est pas levée, on ne la dessine pas : elle se verrait à travers le village pendant le fondu.
+            if (lune > 0) Couche("lune", new Rect(gauche + l * 0.293f - cote / 2, zone.y + h * Mathf.Lerp(0.93f, 0.205f, montee) - cote / 2, cote, cote));
+            Couche("nuages", new Rect(gauche, zone.y + h * 0.125f, l * 0.625f, h * 0.15625f));
+
+            // Le village se répète, une fois sur deux en miroir, jusqu'aux bords.
+            var village = Image("village-nuit");
+            int cotes = Mathf.CeilToInt((zone.width / l - 1) / 2);
+            for (int i = -cotes; village != null && i <= cotes; i++)
+                GUI.DrawTextureWithTexCoords(new Rect(gauche + i * l, zone.y + h / 2, l, h / 2), village,
+                    i % 2 == 0 ? new Rect(0, 0, 1, 1) : new Rect(1, 0, -1, 1));
+            GUI.color = avant;
+        }
+
+        static void Couche(string nom, Rect zone)
+        {
+            var image = Image(nom);
+            if (image != null) GUI.DrawTexture(zone, image, ScaleMode.StretchToFill);
+        }
+
+        /// <summary>Une fente verticale en zigzag, noire, aux bords de papier crème ; transparente autour.</summary>
+        public static Texture2D Dechirure
+        {
+            get
+            {
+                if (dechirure != null) return dechirure;
+                float Zigzag(float y, float pas, int graine)
+                {
+                    float Point(int n) => Mathf.Repeat(Mathf.Sin(n * 12.9898f + graine) * 43758.55f, 1) - 0.5f;
+                    int i = Mathf.FloorToInt(y / pas);
+                    return Mathf.Lerp(Point(i), Point(i + 1), y / pas - i);
+                }
+                var rien = new Color(Creme.r, Creme.g, Creme.b, 0);
+                dechirure = Dessiner(128, 256, (x, y) =>
+                {
+                    float axe = 64 + 44 * Zigzag(y, 23, 1) + 14 * Zigzag(y, 7, 2);
+                    float ecart = Mathf.Abs(x - axe), trou = 13 + 8 * Zigzag(y, 15, x < axe ? 3 : 4);
+                    return ecart < trou ? Noir : ecart < trou + 7 + 5 * Zigzag(y, 5, x < axe ? 5 : 6) ? Creme : rien;
+                });
+                dechirure.filterMode = FilterMode.Bilinear;
+                return dechirure;
+            }
         }
 
         static void Preparer()
@@ -156,10 +217,10 @@ namespace LoupGarou.Ecran
 
         /// <summary>Un rectangle plein avec un bord de 2 points, étirable.</summary>
         static Texture2D Bloc(Color fond, Color bord) =>
-            Dessiner(8, (x, y) => x < 2 || y < 2 || x > 5 || y > 5 ? bord : fond);
+            Dessiner(8, 8, (x, y) => x < 2 || y < 2 || x > 5 || y > 5 ? bord : fond);
 
         /// <summary>La case à cocher : en haut à gauche, le reste est transparent.</summary>
-        static Texture2D Case(bool cochee) => Dessiner(24, (x, y) =>
+        static Texture2D Case(bool cochee) => Dessiner(24, 24, (x, y) =>
         {
             int bas = 23 - y; // Unity compte les lignes depuis le bas
             if (x > 21 || bas > 21) return Color.clear;
@@ -167,16 +228,16 @@ namespace LoupGarou.Ecran
             return cochee && x > 4 && bas > 4 && x < 17 && bas < 17 ? Orange : Noir;
         });
 
-        static Texture2D Dessiner(int cote, System.Func<int, int, Color> couleur)
+        static Texture2D Dessiner(int largeur, int hauteur, System.Func<int, int, Color> couleur)
         {
-            var image = new Texture2D(cote, cote, TextureFormat.RGBA32, false)
+            var image = new Texture2D(largeur, hauteur, TextureFormat.RGBA32, false)
             {
                 filterMode = FilterMode.Point,
                 wrapMode = TextureWrapMode.Clamp,
                 hideFlags = HideFlags.HideAndDontSave,
             };
-            for (int y = 0; y < cote; y++)
-                for (int x = 0; x < cote; x++) image.SetPixel(x, y, couleur(x, y));
+            for (int y = 0; y < hauteur; y++)
+                for (int x = 0; x < largeur; x++) image.SetPixel(x, y, couleur(x, y));
             image.Apply();
             return image;
         }

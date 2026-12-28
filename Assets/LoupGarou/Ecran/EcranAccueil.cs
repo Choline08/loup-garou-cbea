@@ -40,7 +40,7 @@ namespace LoupGarou.Ecran
             if (enPause) affichage.ToutCacher();
         }
 
-        void Update() => affichage.Actualiser(entree != null ? entree.MaPartie : null);
+        void Update() => affichage.Actualiser(entree != null ? entree.MaPartie : null, Time.unscaledDeltaTime);
 
         void OnGUI()
         {

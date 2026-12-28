@@ -39,6 +39,11 @@ namespace LoupGarou.Ecran
         readonly Dictionary<Joueur, Joueur> bulletins = new Dictionary<Joueur, Joueur>();
         object urneAffichee;
 
+        // Léger fondu quand l'écran change ; il ne bloque jamais les boutons
+        const float DureeFondu = 0.18f;
+        object momentAffiche;
+        float debutFondu = -1;
+
         GUIStyle titre, petit, erreur, encadre;
 
         void Start()
@@ -70,6 +75,7 @@ namespace LoupGarou.Ecran
             if (pilote != null && pilote.Phase == Phase.Nuit && pilote.CarteAMontrer != null)
             {
                 DessinerCarteAMontrer(largeur, hauteur);
+                DessinerFondu(new Rect(0, 0, largeur, hauteur));
                 return;
             }
 
@@ -86,7 +92,23 @@ namespace LoupGarou.Ecran
             else DessinerDeroule();
 
             GUILayout.EndScrollView();
+            if (Event.current.type == EventType.Repaint) DessinerFondu(GUILayoutUtility.GetLastRect());
             GUILayout.EndArea();
+        }
+
+        /// <summary>Le nouveau contenu s'éclaire en un instant quand on change d'onglet ou d'étape.</summary>
+        void DessinerFondu(Rect zone)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            object moment = pilote == null ? (object)"préparation" : (onglet, pilote.DistributionTerminee, pilote.Phase,
+                pilote.EtapeCourante?.Role.Id, pilote.CarteAMontrer?.Id, pilote.InfoAMontrer, pilote.EtapeDuJour);
+            if (!moment.Equals(momentAffiche))
+            {
+                momentAffiche = moment;
+                debutFondu = Time.realtimeSinceStartup;
+            }
+            float reste = 1 - (Time.realtimeSinceStartup - debutFondu) / DureeFondu;
+            if (reste > 0) DessinCarte.Fond(zone, new Color(Theme.Noir.r, Theme.Noir.g, Theme.Noir.b, 0.75f * reste));
         }
 
         void PreparerStyles()
