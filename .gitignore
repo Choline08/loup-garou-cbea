@@ -13,3 +13,7 @@ TestResults/
 [Bb]uild/
 [Bb]uilds/
 *.csproj.user
+
+# Images personnelles (jeu du commerce, logo du groupe) : ne jamais les publier avec le code
+Assets/LoupGarou/Ecran/Resources/LoupGarou/CartesPerso/
+Assets/LoupGarou/Ecran/Resources/LoupGarou/logo.*
