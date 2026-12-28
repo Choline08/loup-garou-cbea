@@ -46,8 +46,8 @@ namespace LoupGarou.Ecran
         string idEtapeDuChoix;
         ChoixEtape choix = new ChoixEtape();
 
-        // Aube : joueurs qui perdent une carte, deux fois dans la liste pour ceux qui en perdent deux
-        List<Joueur> pertesAube = new List<Joueur>();
+        // Aube : les pertes que le MJ vérifie
+        PertesDuReveil pertesAube;
 
         // Jour
         Joueur selectionJour;
@@ -681,7 +681,7 @@ namespace LoupGarou.Ecran
                 GUILayout.Label(pilote.Consigne(null), encadre);
                 DessinerEffetsDeLaNuit();
                 if (BoutonPrincipal("Calculer le réveil du village") && pilote.CalculerAube())
-                    pertesAube = new List<Joueur>(pilote.AubeProposee.PerdentUneCarte);
+                    pertesAube = new PertesDuReveil(pilote.Partie, pilote.AubeProposee.PerdentUneCarte);
                 return;
             }
 
@@ -853,27 +853,23 @@ namespace LoupGarou.Ecran
             bool cbea = pilote.Partie.Variante == Variante.CBEA;
             GUILayout.Label("Touche les joueurs attaqués qui perdent une carte (en couleur). " +
                             (cbea ? "Touche encore pour deux cartes, puis encore pour aucune. " : "") +
-                            "Les amoureux sont ajoutés automatiquement à la confirmation.", petit);
+                            "Les amoureux sont sélectionnés ensemble.", petit);
             foreach (var j in pilote.JoueursEnJeu)
             {
-                int pertes = Mathf.Min(pertesAube.Count(x => x == j), j.CartesRestantes);
-                var aime = pilote.Partie.AmoureuxDe(j);
-                string chaine = aime != null && aime.EstEnJeu ? pertes < j.CartesRestantes ? $" ; son amoureux {aime} sera touché aussi" : $" ; son amoureux {aime} sera éliminé aussi" : "";
+                int pertes = pertesAube.Perdues(j);
                 string texte = pertes == 0 ? j.Pseudo
-                    : pertes == 1 ? $"{j} perd {j.ProchaineCarteAPerdre.Definition.Nom}{chaine}"
-                    : $"{j} perd ses deux cartes{chaine}";
+                    : pertes == 1 ? $"{j} perd {j.ProchaineCarteAPerdre.Definition.Nom}"
+                    : $"{j} perd ses deux cartes";
+                if (pertesAube.ParAmour(j)) texte += $"\n(en couple avec {pilote.Partie.AmoureuxDe(j)})";
                 GUILayout.BeginHorizontal();
                 Vignette(j.ProchaineCarteAPerdre.Definition, 60);
-                bool touche = GUILayout.Toggle(pertes > 0, texte, GUI.skin.button, GUILayout.MinHeight(60)) != pertes > 0;
+                if (GUILayout.Toggle(pertes > 0, texte, GUI.skin.button, GUILayout.MinHeight(60)) != pertes > 0) pertesAube.Toucher(j);
                 GUILayout.EndHorizontal();
-                if (!touche) continue;
-                if (pertes < j.CartesRestantes) pertesAube.Add(j);
-                else pertesAube.RemoveAll(x => x == j);
             }
             FinEncart();
             if (BoutonPrincipal("Confirmer : le village se réveille"))
             {
-                pilote.ConfirmerAube(pertesAube.OrderBy(j => j.Place).ToList());
+                pilote.ConfirmerAube(pertesAube.Attaques);
                 selectionJour = null;
             }
         }
@@ -1030,7 +1026,7 @@ namespace LoupGarou.Ecran
             idEtapeDuChoix = null;
             selectionJour = votantSaisi = null;
             urneAffichee = 0;
-            if (pilote.AubeProposee != null) pertesAube = new List<Joueur>(pilote.AubeProposee.PerdentUneCarte);
+            if (pilote.AubeProposee != null) pertesAube = new PertesDuReveil(pilote.Partie, pilote.AubeProposee.PerdentUneCarte);
         }
 
         /// <summary>Quand les débats sont finis, le MJ affiche « Vote en cours » sur les téléphones.</summary>
@@ -1393,7 +1389,7 @@ namespace LoupGarou.Ecran
                 // Aucune saisie de l'ancienne partie ne doit passer dans la nouvelle.
                 joueurCorrige = selectionJour = votantSaisi = null;
                 idEtapeDuChoix = null;
-                pertesAube.Clear();
+                pertesAube = null;
                 urneAffichee = 0;
                 matinAffiche = null;
                 salleDepliee = false;

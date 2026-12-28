@@ -20,6 +20,8 @@
 - Le texte à dire au village ne donne plus la cause des pertes. La cause est dans l'encart bleu, ou sur une ligne
   « Pour toi seul ».
 - À la fin, toutes les cartes sont affichées, avec un bouton **Montrer la fin aux joueurs**.
+- Avant le réveil, dès qu'un amoureux perd une carte, l'autre est sélectionné avec lui. Touche l'un ou l'autre pour
+  corriger : ils changent ensemble.
 - L'application te dit « tu » partout.
 
 **Écran du joueur**

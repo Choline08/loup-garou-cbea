@@ -259,6 +259,26 @@ namespace LoupGarou.Moteur
             while (j.EstEnJeu) PerdreUneCarte(j, cause, propagerAuxAmoureux: false);
         }
 
+        /// <summary>
+        /// Combien de cartes chaque joueur perdrait avec ces attaques, amoureux compris, sans rien appliquer.
+        /// Suit la même règle que <see cref="PerdreUneCarte"/>.
+        /// </summary>
+        public Dictionary<Joueur, int> CartesPerduesParAttaques(IEnumerable<Joueur> attaques)
+        {
+            var reste = Joueurs.ToDictionary(j => j, j => j.CartesRestantes);
+            foreach (var j in attaques)
+            {
+                if (reste[j] == 0) continue;
+                reste[j]--;
+                var aime = AmoureuxDe(j);
+                if (aime == null || reste[aime] == 0) continue;
+                reste[aime]--;
+                // Dès que l'un des deux n'a plus de carte, l'autre perd toutes les siennes.
+                if (reste[j] == 0 || reste[aime] == 0) reste[j] = reste[aime] = 0;
+            }
+            return Joueurs.Where(j => reste[j] < j.CartesRestantes).ToDictionary(j => j, j => j.CartesRestantes - reste[j]);
+        }
+
         void ApresPerte(Joueur j, Carte carte)
         {
             // Le Chasseur est un pouvoir de jour : il tire au matin, même s'il était bloqué.
