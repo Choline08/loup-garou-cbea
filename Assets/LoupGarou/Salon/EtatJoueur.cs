@@ -1,0 +1,178 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using LoupGarou.MJ;
+using LoupGarou.Moteur;
+
+namespace LoupGarou.Salon
+{
+    /// <summary>Ce que le téléphone du joueur doit afficher en ce moment.</summary>
+    public enum MomentPartie : byte { Distribution, Nuit, Jour, Vote, Fin }
+
+    /// <summary>Une carte du joueur, telle qu'elle est envoyée sur son téléphone.</summary>
+    public sealed class CarteJoueur
+    {
+        /// <summary>Identifiant de la carte (pour retrouver son image à l'étape « visuels »).</summary>
+        public string Id { get; }
+
+        /// <summary>« Race », « Pouvoir », ou « Carte » en variante classique.</summary>
+        public string Etiquette { get; }
+
+        public string Nom { get; }
+        public string Texte { get; }
+
+        /// <summary>Une carte perdue est face visible pour tout le monde.</summary>
+        public bool Perdue { get; }
+
+        public CarteJoueur(string id, string etiquette, string nom, string texte, bool perdue)
+        {
+            Id = id ?? "";
+            Etiquette = etiquette ?? "";
+            Nom = nom ?? "";
+            Texte = texte ?? "";
+            Perdue = perdue;
+        }
+    }
+
+    /// <summary>
+    /// Envoyé par le MJ à un seul joueur : ses propres cartes et ses informations privées.
+    /// La nuit, le message ne contient rien d'autre que « c'est la nuit ».
+    /// </summary>
+    public sealed class EtatJoueur
+    {
+        public MomentPartie Moment { get; }
+
+        /// <summary>CBEA : Race puis Pouvoir. Classique : une seule carte.</summary>
+        public IReadOnlyList<CarteJoueur> Cartes { get; }
+
+        /// <summary>Amoureux, mentor, sœur, potions utilisées… : des phrases prêtes à afficher, connues de ce joueur seul.</summary>
+        public IReadOnlyList<string> Notes { get; }
+
+        public bool EstMaire { get; }
+        public bool NeVotePlus { get; }
+
+        public int Vies => Cartes.Count(c => !c.Perdue);
+
+        public EtatJoueur(MomentPartie moment, IEnumerable<CarteJoueur> cartes = null, IEnumerable<string> notes = null,
+            bool estMaire = false, bool neVotePlus = false)
+        {
+            Moment = moment;
+            Cartes = (cartes ?? Enumerable.Empty<CarteJoueur>()).ToList();
+            Notes = (notes ?? Enumerable.Empty<string>()).ToList();
+            EstMaire = estMaire;
+            NeVotePlus = neVotePlus;
+        }
+
+        /// <summary>
+        /// Prépare, sur l'appareil du MJ, ce que ce joueur a le droit de voir. Null si ce pseudo ne joue pas.
+        /// </summary>
+        public static EtatJoueur Pour(PiloteMJ pilote, string pseudo)
+        {
+            var partie = pilote.Partie;
+            var joueur = partie.Joueurs.FirstOrDefault(j => string.Equals(j.Pseudo, pseudo, StringComparison.OrdinalIgnoreCase));
+            if (joueur == null) return null;
+
+            var moment = MomentDe(pilote);
+            if (moment == MomentPartie.Nuit) return new EtatJoueur(moment);
+
+            // Les cartes se perdent dans l'ordre Pouvoir puis Race ; à l'écran, la Race vient en premier.
+            var cartes = joueur.Cartes.OrderBy(c => c.Definition.Type).Select(c => new CarteJoueur(
+                c.Definition.Id,
+                partie.Variante == Variante.Classique ? "Carte" : c.Definition.Type == TypeCarte.Race ? "Race" : "Pouvoir",
+                c.Definition.Nom, c.Definition.Texte, c.Perdue));
+
+            // Les liens se découvrent pendant la première nuit : rien à dire à la distribution.
+            var notes = moment == MomentPartie.Distribution ? new List<string>() : NotesDe(partie, joueur);
+            return new EtatJoueur(moment, cartes, notes, partie.Maire == joueur, !joueur.PeutVoter);
+        }
+
+        static MomentPartie MomentDe(PiloteMJ pilote)
+        {
+            if (!pilote.DistributionTerminee) return MomentPartie.Distribution;
+            switch (pilote.Phase)
+            {
+                // À l'aube, le MJ vérifie encore les pertes : le village dort toujours.
+                case Phase.Nuit:
+                case Phase.Aube: return MomentPartie.Nuit;
+                case Phase.Fin: return MomentPartie.Fin;
+                default: return pilote.VoteAnnonce ? MomentPartie.Vote : MomentPartie.Jour;
+            }
+        }
+
+        static List<string> NotesDe(Partie partie, Joueur joueur)
+        {
+            var notes = new List<string>();
+            var aime = partie.AmoureuxDe(joueur);
+            if (aime != null) notes.Add($"Ton amoureux : {aime}.");
+            if (joueur.Cartes.Any(EstSoeur))
+                foreach (var s in partie.Joueurs.Where(j => j != joueur && j.Cartes.Any(EstSoeur)))
+                    notes.Add($"Ta sœur : {s}.");
+            if (partie.EnfantSauvage == joueur && partie.Mentor != null)
+            {
+                notes.Add($"Ton mentor : {partie.Mentor}.");
+                if (joueur.EstDevenuLoup) notes.Add("Ton mentor est éliminé : tu fais maintenant partie des Loups-Garous.");
+            }
+
+            // Rappels de pouvoir : seulement tant que le joueur a encore la carte.
+            if (joueur.AEncore(IdsCartes.Sorciere))
+            {
+                notes.Add($"Potion de vie : {(partie.PotionVieUtilisee ? "déjà utilisée" : "encore disponible")}.");
+                notes.Add($"Potion de mort : {(partie.PotionMortUtilisee ? "déjà utilisée" : "encore disponible")}.");
+            }
+            if (joueur.AEncore(IdsCartes.Salvateur) && partie.DernierProtege != null)
+                notes.Add($"Dernier joueur protégé : {partie.DernierProtege}. Tu ne peux pas le protéger la nuit prochaine.");
+            if (joueur.AEncore(IdsCartes.Gourgandine) && partie.DerniereCibleGourgandine != null)
+                notes.Add($"Dernière cible : {partie.DerniereCibleGourgandine}. Tu ne peux pas choisir ce joueur la nuit prochaine.");
+            if (joueur.AEncore(IdsCartes.Corbeau) && partie.MarqueCorbeau != null)
+                notes.Add($"Cette nuit, tu as désigné {partie.MarqueCorbeau} : deux voix en plus au vote.");
+            if (joueur.AEncore(IdsCartes.JugeBegue))
+                notes.Add($"Second vote : {(partie.JugeBegueAUtiliseSonPouvoir ? "déjà demandé" : "encore disponible")}.");
+            foreach (var v in partie.Visions.Where(v => v.Voyante == joueur))
+                notes.Add($"Nuit {v.Nuit}, tu as vu la carte de {v.Cible} : {v.Carte.Nom}.");
+            return notes;
+        }
+
+        static bool EstSoeur(Carte c) => c.Definition.Id == IdsCartes.Soeur;
+    }
+
+    /// <summary>
+    /// Sur le téléphone du joueur : quelles cartes sont retournées. Tout est caché au départ ;
+    /// toucher révèle, retoucher cache.
+    /// </summary>
+    public sealed class CartesEnMain
+    {
+        readonly HashSet<int> revelees = new HashSet<int>();
+
+        /// <summary>Les informations privées se cachent et se révèlent comme une carte.</summary>
+        public bool NotesVisibles { get; private set; }
+
+        public EtatJoueur Etat { get; private set; }
+
+        /// <summary>À appeler avec le dernier état reçu du MJ (null si aucune partie n'est en cours).</summary>
+        public void Actualiser(EtatJoueur etat)
+        {
+            if (ReferenceEquals(etat, Etat)) return;
+            Etat = etat;
+            if (etat == null || etat.Moment == MomentPartie.Nuit) ToutCacher();
+            // Si le MJ rend une carte perdue, elle doit revenir face cachée.
+            else revelees.RemoveWhere(i => i >= etat.Cartes.Count || etat.Cartes[i].Perdue);
+        }
+
+        public void Toucher(int carte)
+        {
+            if (Etat == null || carte < 0 || carte >= Etat.Cartes.Count || Etat.Cartes[carte].Perdue) return;
+            if (!revelees.Remove(carte)) revelees.Add(carte);
+        }
+
+        public void ToucherNotes() => NotesVisibles = !NotesVisibles;
+
+        public bool EstVisible(int carte) => Etat != null && carte >= 0 && carte < Etat.Cartes.Count
+                                             && (Etat.Cartes[carte].Perdue || revelees.Contains(carte));
+
+        public void ToutCacher()
+        {
+            revelees.Clear();
+            NotesVisibles = false;
+        }
+    }
+}

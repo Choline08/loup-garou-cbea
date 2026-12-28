@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using LoupGarou.Salon;
 using Unity.Netcode;
@@ -24,6 +26,12 @@ namespace LoupGarou.Reseau
 
         public SalleAttente Salle { get; set; }
 
+        /// <summary>
+        /// Ce que chaque joueur a le droit de voir de la partie (null hors d'une partie).
+        /// Le résultat n'est envoyé qu'à ce joueur.
+        /// </summary>
+        public Func<JoueurSalon, EtatJoueur> EtatPour { get; set; }
+
         public string Code { get; private set; }
         public bool Ouverte => Code != null;
 
@@ -45,6 +53,10 @@ namespace LoupGarou.Reseau
 
         float ouvertureA;
         string derniereDiffusion;
+
+        const float PauseEntreEnvois = 0.2f;
+        float prochainEnvoi;
+        readonly Dictionary<ulong, byte[]> dernierEtat = new Dictionary<ulong, byte[]>();
 
         public async void Ouvrir()
         {
@@ -89,6 +101,7 @@ namespace LoupGarou.Reseau
         {
             if (!(message is DemandeEntree demande) || Salle == null) return;
             var reponse = Salle.Entrer(expediteur, demande.Jeton, demande.Pseudo);
+            dernierEtat.Remove(expediteur);
             if (!reponse.Accepte)
             {
                 Envoyer(expediteur, new RefusEntree(reponse.Refus));
@@ -102,6 +115,7 @@ namespace LoupGarou.Reseau
         {
             if (connexion == NetworkManager.ServerClientId) return;
             Salle?.Deconnecter(connexion);
+            dernierEtat.Remove(connexion);
         }
 
         void Update()
@@ -118,16 +132,41 @@ namespace LoupGarou.Reseau
             // Le MJ peut aussi ajouter, déplacer ou retirer des joueurs à la main :
             // on compare la liste au lieu de guetter chaque action.
             var diffusion = Salle.PartieLancee + "\n" + string.Join("\n", Salle.Preparation.Pseudos);
-            if (diffusion == derniereDiffusion) return;
-            derniereDiffusion = diffusion;
+            if (diffusion != derniereDiffusion)
+            {
+                derniereDiffusion = diffusion;
+                foreach (var j in Salle.Joueurs)
+                    if (j.EstConnecte) Envoyer(j.Connexion.Value, Salle.EtatPour(j));
+            }
+            EnvoyerLesCartes();
+        }
+
+        /// <summary>
+        /// Envoie à chaque joueur son propre état, seulement quand il a changé : distribution, nuit,
+        /// carte perdue, correction du MJ, retour après une coupure…
+        /// </summary>
+        void EnvoyerLesCartes()
+        {
+            if (Time.realtimeSinceStartup < prochainEnvoi) return;
+            prochainEnvoi = Time.realtimeSinceStartup + PauseEntreEnvois;
             foreach (var j in Salle.Joueurs)
-                if (j.EstConnecte) Envoyer(j.Connexion.Value, Salle.EtatPour(j));
+            {
+                if (!j.EstConnecte) continue;
+                ulong connexion = j.Connexion.Value;
+                var etat = EtatPour?.Invoke(j);
+                if (etat == null) { dernierEtat.Remove(connexion); continue; }
+                var octets = Messages.Ecrire(etat);
+                if (dernierEtat.TryGetValue(connexion, out var avant) && avant.SequenceEqual(octets)) continue;
+                dernierEtat[connexion] = octets;
+                Envoyer(connexion, etat);
+            }
         }
 
         void Oublier()
         {
             Code = null;
             derniereDiffusion = null;
+            dernierEtat.Clear();
             Salle?.ToutDeconnecter();
             Screen.sleepTimeout = SleepTimeout.SystemSetting;
         }
