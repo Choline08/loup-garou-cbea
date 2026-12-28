@@ -8,8 +8,10 @@ Application Unity du Loup-Garou, variante classique et variante CBEA.
 | --- | --- |
 | `Assets/LoupGarou/Moteur/` | Le moteur de règles, en C# pur (assembly `LoupGarou.Moteur`, sans Unity) |
 | `Assets/LoupGarou/MJ/` | Le pilote de l'écran MJ, en C# pur (assembly `LoupGarou.MJ`, sans Unity) |
-| `Assets/LoupGarou/Ecran/` | L'écran MJ dans Unity (assembly `LoupGarou.Ecran`) |
-| `Moteur/`, `MJ/` | Projets .NET qui compilent ces sources pour les tests (Unity les ignore) |
+| `Assets/LoupGarou/Salon/` | La salle d'attente et les messages, en C# pur (assembly `LoupGarou.Salon`, sans Unity) |
+| `Assets/LoupGarou/Reseau/` | La connexion Unity : session à code, Relay, Netcode (assembly `LoupGarou.Reseau`) |
+| `Assets/LoupGarou/Ecran/` | L'accueil et l'écran MJ dans Unity (assembly `LoupGarou.Ecran`) |
+| `Moteur/`, `MJ/`, `Salon/` | Projets .NET qui compilent ces sources pour les tests (Unity les ignore) |
 | `Tests/` | Les tests NUnit |
 
 Le dossier `Assets/LoupGarou` se copie tel quel dans le dossier `Assets` d'un projet Unity 6.
@@ -55,3 +57,13 @@ victoire et corrections à la main. Il est testé dans `Tests/PiloteMJTests.cs`.
 `EcranMJ` (dans `Assets/LoupGarou/Ecran/`) affiche ce pilote avec l'interface immédiate de Unity
 (OnGUI) : aucun réglage dans l'éditeur, il suffit de l'ajouter à un objet de la scène. Cette
 interface provisoire sera remplacée à l'étape « visuels » ; le pilote, lui, restera.
+
+## Étape 3 : le réseau
+
+Le pas à pas est dans [docs/etape-3-reseau.md](docs/etape-3-reseau.md). Paquets Unity nécessaires :
+`com.unity.netcode.gameobjects` et `com.unity.services.multiplayer`.
+
+`SalleAttente` décide qui entre (pseudos, 18 joueurs au plus, retour après une coupure) et `Messages`
+définit ce qui circule ; les deux sont testés dans `Tests/SalonTests.cs`. `SalleMJ` (hôte) et
+`EntreeJoueur` (joueur) les relient à Unity. Les joueurs ne reçoivent que des pseudos à cette étape :
+aucune carte ne quitte l'appareil du MJ.

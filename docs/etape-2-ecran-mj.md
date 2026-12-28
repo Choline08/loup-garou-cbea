@@ -51,8 +51,8 @@ Dans la fenêtre **Project**, tu verras `Assets/LoupGarou` avec trois dossiers :
 `MJ` (le guide du MJ) et `Ecran` (l'affichage). Unity crée des fichiers `.meta` à côté de chaque
 fichier : c'est normal, ne les supprime pas.
 
-À chaque nouvelle version du code, tu refais les points 1 à 6 : supprime d'abord l'ancien dossier
-`Assets/LoupGarou`, puis copie le nouveau.
+À chaque nouvelle version du code, tu refais les points 1 à 6 en choisissant **Remplacer les
+fichiers**. Ne supprime pas l'ancien dossier : Unity perdrait le lien entre la scène et ses scripts.
 
 ## 4. Mettre l'écran MJ dans la scène
 

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Salle d'attente et messages en C# pur (aucune référence à Unity).
+       Les sources vivent dans Assets/LoupGarou/Salon ; ce projet sert aux tests `dotnet test`. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>LoupGarou.Salon</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Assets\LoupGarou\Salon\**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Moteur\LoupGarou.Moteur.csproj" />
+    <ProjectReference Include="..\MJ\LoupGarou.MJ.csproj" />
+  </ItemGroup>
+
+</Project>
