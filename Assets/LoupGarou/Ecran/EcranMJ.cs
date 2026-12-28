@@ -1112,6 +1112,7 @@ namespace LoupGarou.Ecran
         void DessinerJoueurs()
         {
             if (confirmerNouvellePartie) BoutonNouvellePartie();
+            if (pilote == null) return; // le MJ vient d'abandonner la partie
             // La salle n'occupe la page que si elle a besoin du MJ.
             bool probleme = salleMJ.Erreur != null || salleMJ.EnCours || salleMJ.RelaisInjoignable
                             || (salleMJ.Ouverte && salleMJ.Salle.Joueurs.Any(j => !j.EstConnecte));
@@ -1246,7 +1247,12 @@ namespace LoupGarou.Ecran
             if (Bouton("Oui, nouvelle partie"))
             {
                 pilote = null;
-                joueurCorrige = null;
+                // Aucune saisie de l'ancienne partie ne doit passer dans la nouvelle.
+                joueurCorrige = selectionJour = votantSaisi = null;
+                idEtapeDuChoix = null;
+                pertesAube.Clear();
+                urneAffichee = 0;
+                salleDepliee = false;
                 ongletPreparation = 0;
                 salleMJ.Salle.RevenirALaPreparation();
                 confirmerNouvellePartie = false;
