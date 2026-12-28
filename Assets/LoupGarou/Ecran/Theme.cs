@@ -29,6 +29,17 @@ namespace LoupGarou.Ecran
         /// <summary>Le bouton de l'action attendue, en orange.</summary>
         public static GUIStyle Principal { get { Preparer(); return principal; } }
 
+        /// <summary>
+        /// À chaque Play, on relit les images : Unity peut garder les champs statiques d'un essai à l'autre,
+        /// et une image ajoutée entre-temps ne serait pas vue.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void Oublier()
+        {
+            images.Clear();
+            peau = null;
+        }
+
         /// <summary>À appeler au début de chaque OnGUI.</summary>
         public static void Appliquer()
         {
