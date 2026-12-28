@@ -400,7 +400,7 @@ namespace LoupGarou.Ecran
                         else
                         {
                             int idx = choix.Carte == null ? -1 : cartes.ToList().IndexOf(choix.Carte);
-                            int n = GUILayout.SelectionGrid(idx, cartes.Select(c => c.Nom).ToArray(), 2);
+                            int n = Grille(idx, cartes.Select(c => c.Nom).ToArray(), 2);
                             choix.Carte = n >= 0 && n < cartes.Count ? cartes[n] : null;
                         }
                         if (GUILayout.Button("Valider l'échange", Theme.Principal, GUILayout.Height(44)) && choix.Carte != null) pilote.ValiderEtape(choix);
@@ -789,12 +789,25 @@ namespace LoupGarou.Ecran
         static void VignetteMaire(float cote) =>
             DessinCarte.Image(GUILayoutUtility.GetRect(cote, cote, GUILayout.Width(cote), GUILayout.Height(cote)), "maire");
 
+        /// <summary>
+        /// Grille de boutons assez hauts pour leur texte. Unity attend la hauteur de la grille entière,
+        /// pas celle d'une ligne : trop petite, elle écrase les boutons et les noms disparaissent.
+        /// </summary>
+        int Grille(int index, string[] textes, int colonnes)
+        {
+            const float ecart = 6;
+            float largeurBouton = (Screen.width / zoom - 40) / colonnes - ecart;
+            float ligne = Mathf.Max(40, textes.Max(t => GUI.skin.button.CalcHeight(new GUIContent(t), largeurBouton)));
+            int lignes = (textes.Length + colonnes - 1) / colonnes;
+            return GUILayout.SelectionGrid(index, textes, colonnes, GUILayout.Height(lignes * (ligne + ecart)));
+        }
+
         /// <summary>Grille de boutons, un par joueur ; renvoie le joueur sélectionné.</summary>
         Joueur ChoisirJoueur(Joueur actuel, IReadOnlyList<Joueur> candidats)
         {
             if (candidats.Count == 0) { GUILayout.Label("Aucun joueur possible."); return null; }
             int index = actuel == null ? -1 : candidats.ToList().IndexOf(actuel);
-            int choisi = GUILayout.SelectionGrid(index, candidats.Select(j => j.Pseudo).ToArray(), 3, GUILayout.MinHeight(40));
+            int choisi = Grille(index, candidats.Select(j => j.Pseudo).ToArray(), 3);
             return choisi >= 0 && choisi < candidats.Count ? candidats[choisi] : null;
         }
 
