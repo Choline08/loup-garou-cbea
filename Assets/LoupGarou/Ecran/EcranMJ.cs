@@ -549,18 +549,20 @@ namespace LoupGarou.Ecran
         }
 
         /// <summary>
-        /// Deux cartes par ligne : l'image, le nom, puis − quantité + et (i) pour lire le détail du rôle.
+        /// Trois cartes par ligne, pour en voir le plus possible : l'image avec un (i), qui ouvre le détail
+        /// du rôle, puis le nom et − quantité +.
         /// </summary>
         void TuilesDeCartes(TypeCarte type)
         {
-            const float ecart = 10, image = 104, nom = 34, bouton = 48, bord = 3;
+            const int colonnes = 3;
+            const float ecart = 6, image = 62, nom = 26, bouton = 44, bord = 3, chiffre = 24;
             var cartes = preparation.CartesDisponibles.Where(c => c.Type == type).ToList();
-            float hauteur = image + nom + bouton + 2 * bord + 4;
-            for (int i = 0; i < cartes.Count; i += 2)
+            float hauteur = image + nom + bouton + 2 * bord + 2;
+            for (int i = 0; i < cartes.Count; i += colonnes)
             {
                 var ligne = GUILayoutUtility.GetRect(10, hauteur + ecart, GUILayout.ExpandWidth(true));
-                float l = (ligne.width - ecart) / 2;
-                for (int k = i; k < Mathf.Min(i + 2, cartes.Count); k++)
+                float l = (ligne.width - (colonnes - 1) * ecart) / colonnes;
+                for (int k = i; k < Mathf.Min(i + colonnes, cartes.Count); k++)
                 {
                     var carte = cartes[k];
                     int n = preparation.Quantite(carte);
@@ -571,28 +573,21 @@ namespace LoupGarou.Ecran
                     var dessin = new Rect(t.x + bord, t.y + bord, l - 2 * bord, image);
                     DessinCarte.Image(dessin, carte.Id);
                     if (n == 0) DessinCarte.Fond(dessin, new Color(0, 0, 0, 0.5f));
-                    DessinCarte.Titre(new Rect(t.x + 6, dessin.yMax, l - 12, nom), carte.Nom, 25, n > 0 ? Theme.Creme : Theme.Ocre);
+                    var info = new Rect(dessin.xMax - 28, dessin.y + 3, 25, 25);
+                    GUI.DrawTexture(info, Theme.Rond);
+                    DessinCarte.Texte(info, "i", 19, Theme.Noir, true);
+                    if (GUI.Button(dessin, GUIContent.none, GUIStyle.none)) carteDetaillee = carte;
+                    DessinCarte.Titre(new Rect(t.x + 5, dessin.yMax, l - 10, nom), carte.Nom, 21, n > 0 ? Theme.Creme : Theme.Ocre);
 
-                    float y = dessin.yMax + nom, x = t.x + bord + 2, b = (l - 2 * bord - 4 - 28) / 3;
-                    DessinCarte.Texte(new Rect(x + b, y, 28, bouton), n.ToString(), 30, Theme.Creme, true);
+                    float y = dessin.yMax + nom, x = t.x + bord + 1, b = (l - 2 * bord - 2 - chiffre) / 2;
+                    DessinCarte.Texte(new Rect(x + b, y, chiffre, bouton), n.ToString(), 26, Theme.Creme, true);
                     GUI.enabled = n > 0;
-                    if (GUI.Button(new Rect(x, y, b - 2, bouton), "−", signe)) preparation.ChangerQuantite(carte, -1);
+                    if (GUI.Button(new Rect(x, y, b, bouton), "−", signe)) preparation.ChangerQuantite(carte, -1);
                     GUI.enabled = n < PreparationPartie.Maximum(carte);
-                    if (GUI.Button(new Rect(x + b + 28, y, b - 2, bouton), "+", signe)) preparation.ChangerQuantite(carte, +1);
+                    if (GUI.Button(new Rect(x + b + chiffre, y, b, bouton), "+", signe)) preparation.ChangerQuantite(carte, +1);
                     GUI.enabled = true;
-                    if (BoutonInfo(new Rect(x + 2 * b + 28, y, b, bouton))) carteDetaillee = carte;
                 }
             }
-        }
-
-        /// <summary>Le petit bouton rond (i). Toute la zone réagit au doigt.</summary>
-        static bool BoutonInfo(Rect zone)
-        {
-            float cote = Mathf.Min(zone.width, zone.height) - 8;
-            var rond = new Rect(zone.center.x - cote / 2, zone.center.y - cote / 2, cote, cote);
-            GUI.DrawTexture(rond, Theme.Rond);
-            DessinCarte.Texte(rond, "i", 27, Theme.Noir, true);
-            return GUI.Button(zone, GUIContent.none, GUIStyle.none);
         }
 
         /// <summary>L'image d'une carte ; la toucher ouvre son détail.</summary>
@@ -1021,6 +1016,8 @@ namespace LoupGarou.Ecran
             GUILayout.Space(18);
             bool confirmer = Time.realtimeSinceStartup < finConfirmationAnnuler;
             if (!Bouton(confirmer ? "Touche encore pour annuler" : $"Annuler la dernière action\n({pilote.DerniereAction})")) return;
+            // Un seul toucher peut arriver deux fois sur le téléphone (voir AntiRebond) : il ne doit pas confirmer.
+            if (confirmer && finConfirmationAnnuler - Time.realtimeSinceStartup > 3 - AntiRebond.Delai) return;
             finConfirmationAnnuler = confirmer ? 0 : Time.realtimeSinceStartup + 3;
             if (!confirmer) return;
             pilote.Annuler();

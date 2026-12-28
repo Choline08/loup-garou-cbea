@@ -24,6 +24,13 @@
 - Une pastille **!** apparaît sur **Mes notes** après chaque annonce, chez tous les joueurs en même temps.
 - Quand le MJ montre la fin, le vainqueur et les cartes de tout le monde s'affichent.
 
+**Ajouts après l'essai du 28 décembre**
+
+- MJ, onglet **Cartes** : trois cartes par ligne au lieu de deux. Touche une image pour lire le détail du rôle.
+- Joueur : un voile sombre couvre l'écran tant que la première nuit n'a pas commencé. Pour l'éclaircir ou le
+  foncer, change `Voile` (0 : aucun, 1 : noir) dans `Ecran/AffichageJoueur.cs`.
+- Joueur : la carte se retourne dès que le doigt se pose, et un toucher reçu deux fois ne compte qu'une fois.
+
 ## Mettre à jour
 
 1. Dans Unity, arrête le mode **Play**.

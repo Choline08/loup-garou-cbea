@@ -24,7 +24,15 @@ namespace LoupGarou.Ecran
         readonly AnimationsJoueur animations;
         readonly BulletinEnMain bulletin = new BulletinEnMain();
         readonly VolEnMain vol = new VolEnMain();
+        readonly AntiRebond rebond = new AntiRebond();
         float finConfirmation;
+
+        /// <summary>
+        /// Avant la première nuit, un voile noir atténue les couleurs : la lueur de l'écran ne doit pas
+        /// aider les voisins à deviner une carte.
+        /// </summary>
+        const float Voile = 0.6f;
+        bool voile;
 
         /// <summary>Le joueur a quitté la liste des noms, sans voter, pour revoir ses cartes.</summary>
         bool cartesPendantLeVote;
@@ -49,6 +57,8 @@ namespace LoupGarou.Ecran
         public void Actualiser(EtatJoueur etat, float secondes)
         {
             main.Actualiser(etat);
+            // Gardé pendant que la première nuit tombe, sinon l'écran s'éclairerait d'un coup.
+            if (etat == null || etat.Moment != MomentPartie.Nuit) voile = etat?.Moment == MomentPartie.Distribution;
             bulletin.Actualiser(etat);
             vol.Actualiser(etat);
             if (!bulletin.DoitChoisir) cartesPendantLeVote = false;
@@ -97,6 +107,7 @@ namespace LoupGarou.Ecran
         /// </summary>
         public bool Dessiner()
         {
+            EcarterLesDoubles();
             float l = Screen.width, h = Screen.height;
             bool debout = h > l;
             float echelle = Mathf.Min(Mathf.Min(l, h) / Hauteur, Mathf.Max(l, h) / LargeurMin);
@@ -109,6 +120,16 @@ namespace LoupGarou.Ecran
             return quitter;
         }
 
+        /// <summary>À appeler avant de changer GUI.matrix : la distance se mesure en points de l'écran.</summary>
+        void EcarterLesDoubles()
+        {
+            var e = Event.current;
+            float t = Time.realtimeSinceStartup;
+            var doigt = e.mousePosition;
+            if (e.type == EventType.MouseDown && !rebond.Poser(t, doigt.x, doigt.y, Mathf.Min(Screen.width, Screen.height) * 0.06f)
+                || e.type == EventType.MouseUp && !rebond.Lever(t, doigt.x, doigt.y)) e.Use();
+        }
+
         bool Dessiner(float largeur, float hauteur)
         {
             bool nuit = main.Etat.Moment == MomentPartie.Nuit;
@@ -116,6 +137,7 @@ namespace LoupGarou.Ecran
             // Quand la nuit tombe, les cartes ont déjà disparu : seul le décor du jour s'efface.
             if (nuit) Theme.Decor(new Rect(0, 0, largeur, hauteur), "fond-jour", Theme.Creme);
             else quitter = DessinerJour(main.Etat, largeur, hauteur);
+            if (voile) DessinCarte.Fond(new Rect(0, 0, largeur, hauteur), new Color(0, 0, 0, Voile));
             if (animations.Nuit > 0) DessinerNuit(largeur, hauteur, DessinCarte.Doux(animations.Nuit));
             return quitter;
         }
@@ -238,7 +260,11 @@ namespace LoupGarou.Ecran
             {
                 var cadre = new Rect(gauche + i * (l + ecart), zone.y, l, h);
                 DessinCarte.Retournee(cadre, etat.Cartes[i], animations.Face(i), animations.Perte(i));
-                if (GUI.Button(cadre, GUIContent.none, GUIStyle.none)) main.Toucher(i);
+                // Dès que le doigt se pose : s'il glisse un peu avant de se lever, la carte se retourne quand même.
+                var e = Event.current;
+                if (e.type != EventType.MouseDown || !cadre.Contains(e.mousePosition)) continue;
+                main.Toucher(i);
+                e.Use();
             }
 
             // Ce qui est écrit ici est public : rien ne doit trahir le joueur.
