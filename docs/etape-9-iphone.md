@@ -21,32 +21,32 @@ Pour ce premier essai, le MJ reste dans Unity sur ton PC, et l'iPhone joue un jo
 
 ## 3. Fabriquer la version Web
 
-1. Menu **File > Build Profiles**. Choisis **Web** à gauche, puis **Switch Platform** (ou **Switch
-   Profile**). L'attente peut être longue la première fois.
-2. Vérifie que `SampleScene` est dans la liste des scènes.
-3. Clique sur **Build**. Crée un dossier `BuildWeb` **à côté** du dossier `Assets`, pas dedans, et
-   choisis-le. La première fabrication est longue, c'est normal.
-4. Ouvre `BuildWeb`. Il contient `index.html` et des dossiers.
-5. Sélectionne **tout ce qu'il y a dans** `BuildWeb` (pas le dossier lui-même), clic droit, puis
-   **Compresser dans un fichier ZIP**.
+1. Menu **File > Build Profiles**, puis **Add Build Profile**.
+2. Choisis **Web**, puis la version **Mobile** et **Release**, et ajoute-la. Un profil **Web - Mobile -
+   Release** apparaît dans la liste de gauche.
+3. Clique dessus, puis sur **Switch Profile**. L'attente peut être longue la première fois.
+4. Vérifie que `SampleScene` est dans la liste des scènes. Sinon : **Open Scene List**, puis **Add
+   Open Scenes**.
+5. Clique sur **Build And Run**. Crée un dossier `BuildWeb` **à côté** du dossier `Assets`, pas dedans,
+   et choisis-le. La première fabrication est longue, c'est normal.
+6. Le jeu s'ouvre dans le navigateur de ton PC. Vérifie que l'accueil s'affiche.
 
-## 4. Déposer le jeu sur une page privée
+## 4. Publier avec Unity Play
 
-1. Crée un compte gratuit sur [itch.io](https://itch.io).
-2. Dans ton tableau de bord, clique sur **Create new project**.
-3. **Title** : le nom que tu veux. **Kind of project** : **HTML**.
-4. **Pricing** : **No payments**.
-5. **Uploads** : envoie le ZIP, puis coche **This file will be played in the browser**.
-6. **Embed options** : coche **Mobile friendly**, et choisis **Portrait** si l'orientation est proposée.
-7. **Visibility & access** : choisis **Restricted** et mets un **mot de passe**. Ne choisis pas
-   **Public** : la page contient les images de tes cartes.
-8. Enregistre. Garde l'adresse de la page et le mot de passe.
+1. Dans **Build Profiles**, garde le profil Web choisi et clique sur **Publish to Play**, puis sur
+   **Publish**. Unity utilise ton compte Unity. Le jeu doit peser moins de 1 Go.
+2. Une page Unity Play s'ouvre dans ton navigateur. Mets un titre et une courte description.
+3. Active l'option qui dit que le jeu se joue aussi sur **mobile**.
+4. Visibilité : choisis **Unlisted** et mets un **mot de passe**. Le jeu n'apparaît alors ni dans la
+   recherche ni dans les catégories. Ne choisis pas **Public** : la page contient les images de tes
+   cartes. Avec **Private**, toi seule pourrais l'ouvrir.
+5. Enregistre, puis garde l'adresse de la page et le mot de passe.
 
 ## 5. Jouer
 
 1. Sur le PC, dans Unity : **▶ Play**, **Je suis le MJ**, **Ouvrir la salle**. Attends **Relais
    Unity : connecté**.
-2. Sur l'iPhone, ouvre la page dans **Safari**, entre le mot de passe et lance le jeu.
+2. Sur l'iPhone, ouvre l'adresse dans **Safari**, entre le mot de passe et lance le jeu.
 3. **Je suis un joueur**, puis touche le champ du code : le clavier doit s'ouvrir. Entre le code et
    un pseudo, puis **Rejoindre**.
 4. Avec un second iPhone, recommence avec un autre pseudo.
@@ -62,9 +62,31 @@ Pour ce premier essai, le MJ reste dans Unity sur ton PC, et l'iPhone joue un jo
 
 Si quelque chose bloque, envoie une capture de l'iPhone et la dernière ligne affichée.
 
+### Si le joueur reste bloqué sur « Liaison avec l'appareil du MJ… »
+
+Unity Play impose ses propres règles sur les adresses qu'un jeu peut joindre, et d'autres créateurs y
+ont eu des connexions refusées. Nous ne savons pas encore si le relais du jeu est accepté.
+
+1. Garde Unity en **▶ Play** avec la salle ouverte.
+2. Sur le PC, ouvre la page Unity Play du jeu et essaie d'entrer comme joueur. Si ça bloque aussi,
+   appuie sur **F12**, puis sur l'onglet **Console**, et envoie une capture.
+3. Si la capture parle de **Content Security Policy**, la page en est la cause : passe par itch.io.
+
+## En secours : itch.io
+
+1. Ouvre le dossier `BuildWeb`. Sélectionne **tout ce qu'il contient** (pas le dossier lui-même), clic
+   droit, puis **Compresser dans un fichier ZIP**.
+2. Crée un compte gratuit sur [itch.io](https://itch.io), puis clique sur **Create new project**.
+3. **Title** : le nom que tu veux. **Kind of project** : **HTML**. **Pricing** : **No payments**.
+4. **Uploads** : envoie le ZIP, puis coche **This file will be played in the browser**.
+5. **Embed options** : coche **Mobile friendly**.
+6. **Visibility & access** : choisis **Restricted** et mets un **mot de passe**.
+7. Enregistre, puis refais la partie 5 avec cette adresse.
+
 ## Bon à savoir
 
-- À chaque nouvelle version du code, refais les parties 2 et 3, puis remplace le ZIP sur la page.
+- À chaque nouvelle version du code, refais les parties 2 et 3, puis **Publish to Play** en choisissant
+  **Update existing game** : l'adresse reste la même.
 - Si Safari recharge la page et oublie le téléphone, le MJ clique sur **Autoriser un autre téléphone**
   à côté du pseudo, puis le joueur entre de nouveau avec le même pseudo.
 - Le bouton **Copier le code** n'existe pas dans la version Web : le MJ dicte le code.
