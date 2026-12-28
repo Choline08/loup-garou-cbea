@@ -258,15 +258,15 @@ public class PiloteMJTests
         p.CalculerAube();
         p.ConfirmerAube();
 
-        var election = p.OuvrirElection();
-        Assert.That(election, Is.Not.Null);
-        foreach (var j in a.Partie.Joueurs) p.VoterElection(j, a.Chloe);
+        Assert.That(p.OuvrirUrne(), Is.True);
+        foreach (var j in a.Partie.Joueurs) p.SaisirBulletin(j, a.Chloe);
         Assert.That(p.ValiderElection(), Is.True);
         Assert.That(a.Partie.Maire, Is.EqualTo(a.Chloe));
 
-        var vote = p.OuvrirVote();
-        p.Voter(a.Alice, a.David);
-        p.Voter(a.Bruno, a.David); // David : 2 voix ; Bruno : 2 voix du Corbeau
+        p.OuvrirUrne();
+        var vote = p.VoteEnCours;
+        p.SaisirBulletin(a.Alice, a.David);
+        p.SaisirBulletin(a.Bruno, a.David); // David : 2 voix ; Bruno : 2 voix du Corbeau
         Assert.That(vote.Decompter().Egalite, Is.True);
         Assert.That(p.ValiderVote(), Is.False);
         Assert.That(p.Erreur, Does.Contain("maire"));

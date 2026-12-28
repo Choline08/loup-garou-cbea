@@ -64,6 +64,12 @@ namespace LoupGarou.Reseau
             if (PeutRevenir) await Entrer(1);
         }
 
+        /// <summary>Envoie le bulletin de vote au MJ, et à lui seul.</summary>
+        public void Voter(BulletinJoueur bulletin)
+        {
+            if (Etat != null && RelieAuMJ) Envoyer(NetworkManager.ServerClientId, bulletin);
+        }
+
         public async void Quitter()
         {
             if (EnCours) return;

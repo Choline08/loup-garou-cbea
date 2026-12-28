@@ -28,6 +28,7 @@ Le dossier `Tests/` vérifie chaque règle et chaque cas de la FAQ du PDF.
 | `Assets/LoupGarou/Moteur/Joueur.cs` | Un joueur, ses cartes et ses vies |
 | `Assets/LoupGarou/Moteur/Partie.cs` | L'état de la partie : pertes de cartes, amoureux, Chasseur, maire, vote, journal, corrections du MJ |
 | `Assets/LoupGarou/Moteur/Nuit.cs` | Une nuit : ordre de réveil, choix de chaque rôle, résolution de l'aube |
+| `Assets/LoupGarou/Moteur/Urne.cs` | Les bulletins secrets et l'abstention, communs au vote et à l'élection |
 | `Assets/LoupGarou/Moteur/Vote.cs` | Le vote dans l'application (Corbeau, égalité) |
 | `Assets/LoupGarou/Moteur/ElectionMaire.cs` | L'élection du maire (revote, tirage au sort) |
 | `Assets/LoupGarou/Moteur/Victoire.cs` | Les conditions de victoire |
@@ -87,3 +88,10 @@ sont dans `Assets/LoupGarou/Ecran/Resources/LoupGarou/`. Les illustrations sont 
 téléphone du joueur : retournement des cartes, tombée de la nuit, lever de lune, carte déchirée.
 `DessinCarte` et `Theme` les dessinent. Les durées sont les mêmes pour tous les joueurs.
 L'écran du MJ a seulement un fondu de 0,18 seconde. Guide : [docs/etape-6-animations.md](docs/etape-6-animations.md).
+
+## Étape 7 : le vote secret
+
+Chaque joueur vote sur son téléphone ; le MJ ouvre le vote, le clôt et valide le résultat. `Urne` (moteur)
+garde les bulletins, `PiloteMJ` les reçoit et `VoteJoueur.cs` (dans `Salon/`) définit ce qui circule. Le
+votant est reconnu par sa connexion, jamais par le contenu du message. Tests : `Tests/VoteSecretTests.cs`.
+Guide : [docs/etape-7-vote-secret.md](docs/etape-7-vote-secret.md).

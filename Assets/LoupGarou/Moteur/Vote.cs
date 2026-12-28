@@ -21,38 +21,26 @@ namespace LoupGarou.Moteur
     /// Vote secret dans l'application. En vote physique, le MJ saisit directement
     /// l'éliminé avec <see cref="Partie.EliminerParVote"/>.
     /// </summary>
-    public sealed class Vote
+    public sealed class Vote : Urne
     {
-        readonly Partie partie;
-        readonly Dictionary<Joueur, Joueur> bulletins = new Dictionary<Joueur, Joueur>();
+        internal Vote(Partie partie) : base(partie) { }
 
-        internal Vote(Partie partie) { this.partie = partie; }
+        public override IReadOnlyList<Joueur> Candidats => partie.JoueursEnJeu.ToList();
 
-        public IReadOnlyDictionary<Joueur, Joueur> Bulletins => bulletins;
+        /// <summary>Sinon l'Ange pourrait voter contre lui-même sans que personne ne le voie.</summary>
+        public override bool VotePourSoiPermis => false;
 
-        public void Voter(Joueur votant, Joueur cible)
+        /// <summary>Les bulletins, plus les 2 voix du Corbeau contre le joueur qu'il a désigné.</summary>
+        public override Dictionary<Joueur, int> CompterLesVoix()
         {
-            if (!votant.EstEnJeu || !votant.PeutVoter) throw new RegleException($"{votant} ne peut pas voter.");
-            if (!cible.EstEnJeu) throw new RegleException($"{cible} n'est plus en jeu.");
-            bulletins[votant] = cible;
-        }
-
-        /// <summary>Décompte, avec les 2 voix du Corbeau contre le joueur qu'il a désigné.</summary>
-        public ResultatVote Decompter()
-        {
-            var voix = new Dictionary<Joueur, int>();
-            foreach (var cible in bulletins.Values)
-                voix[cible] = voix.TryGetValue(cible, out var n) ? n + 1 : 1;
-
+            var voix = base.CompterLesVoix();
             var corbeau = partie.MarqueCorbeau;
             if (corbeau != null && corbeau.EstEnJeu)
                 voix[corbeau] = (voix.TryGetValue(corbeau, out var n) ? n : 0) + 2;
-
-            if (voix.Count == 0) return new ResultatVote(new List<Joueur>(), voix);
-            int max = voix.Values.Max();
-            var enTete = voix.Where(kv => kv.Value == max).Select(kv => kv.Key).OrderBy(j => j.Place).ToList();
-            return new ResultatVote(enTete, voix);
+            return voix;
         }
+
+        public ResultatVote Decompter() => new ResultatVote(EnTete(), CompterLesVoix());
 
         /// <summary>
         /// Le MJ valide le résultat. En cas d'égalité : selon l'option de la partie,
@@ -62,7 +50,12 @@ namespace LoupGarou.Moteur
         public Joueur Valider(Joueur choixDuMaire = null)
         {
             var r = Decompter();
-            if (r.EnTete.Count == 0) throw new RegleException("Personne n'a voté.");
+            if (r.EnTete.Count == 0)
+            {
+                if (Abstentions.Count == 0) throw new RegleException("Personne n'a voté.");
+                partie.VoteSansElimination("Tout le monde s'est abstenu");
+                return null;
+            }
 
             Joueur vise;
             if (!r.Egalite) vise = r.EnTete[0];

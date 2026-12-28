@@ -30,6 +30,25 @@ namespace LoupGarou.MJ
         Sorciere,
     }
 
+    /// <summary>Le décompte d'un vote validé, sans dire qui a voté pour qui.</summary>
+    public sealed class VoixDuVote
+    {
+        public int Numero { get; }
+        public bool EstElection { get; }
+
+        /// <summary>Du plus grand nombre de voix au plus petit.</summary>
+        public IReadOnlyList<KeyValuePair<Joueur, int>> Voix { get; }
+        public int Abstentions { get; }
+
+        internal VoixDuVote(int numero, Urne urne)
+        {
+            Numero = numero;
+            EstElection = urne is ElectionMaire;
+            Voix = urne.CompterLesVoix().OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key.Place).ToList();
+            Abstentions = urne.Abstentions.Count;
+        }
+    }
+
     /// <summary>Le choix saisi par le MJ pour une étape de la nuit.</summary>
     public sealed class ChoixEtape
     {
@@ -120,6 +139,7 @@ namespace LoupGarou.MJ
                 CarteAMontrer = null;
                 JoueurRegarde = null;
                 AubeProposee = null;
+                DernierResultat = null;
                 Phase = Phase.Nuit;
             });
         }
@@ -456,10 +476,87 @@ namespace LoupGarou.MJ
         /// </summary>
         public bool VoteAnnonce
         {
-            get => Phase == Phase.Jour && (EtapeDuJour == EtapeJour.Vote || EtapeDuJour == EtapeJour.ElectionMaire)
-                   && voteAnnonce == VotesTermines;
+            get => EstMomentDeVoter && (voteAnnonce == VotesTermines || UrneOuverte);
             set => voteAnnonce = value ? VotesTermines : (int?)null;
         }
+
+        bool EstMomentDeVoter =>
+            Phase == Phase.Jour && (EtapeDuJour == EtapeJour.Vote || EtapeDuJour == EtapeJour.ElectionMaire);
+
+        // --- Vote dans l'application : une urne, ouverte puis close par le MJ
+
+        /// <summary>L'élection ou le vote en cours dans l'application (null si rien n'est commencé).</summary>
+        public Urne Urne => !EstMomentDeVoter ? null
+            : EtapeDuJour == EtapeJour.ElectionMaire ? (Urne)Election : VoteEnCours;
+
+        bool ouverte;
+
+        /// <summary>Les téléphones peuvent voter.</summary>
+        public bool UrneOuverte => ouverte && Urne != null;
+
+        /// <summary>
+        /// Change à chaque nouveau vote et à chaque revote : un bulletin parti trop tard ne compte
+        /// pas dans le vote suivant.
+        /// </summary>
+        public int NumeroScrutin { get; private set; }
+
+        readonly Dictionary<Joueur, int> bulletinsRecus = new Dictionary<Joueur, int>();
+
+        /// <summary>Nombre de bulletins reçus de ce téléphone pour ce scrutin (accusé de réception).</summary>
+        public int BulletinsRecus(Joueur votant) => bulletinsRecus.TryGetValue(votant, out var n) ? n : 0;
+
+        /// <summary>Les débats sont finis : ouvre le vote, ou rouvre celui que le MJ vient de clore.</summary>
+        public bool OuvrirUrne()
+        {
+            if (!EstMomentDeVoter) { Erreur = "Aucun vote n'est prévu maintenant."; return false; }
+            if (Urne == null && !Essayer(() =>
+                {
+                    if (EtapeDuJour == EtapeJour.ElectionMaire) Election = Partie.CommencerElectionMaire();
+                    else VoteEnCours = Partie.CommencerVote();
+                    NouveauScrutin();
+                })) return false;
+            ouverte = true;
+            return true;
+        }
+
+        /// <summary>Dernier vote validé dans l'application aujourd'hui (null sinon).</summary>
+        public VoixDuVote DernierResultat { get; private set; }
+
+        void NouveauScrutin()
+        {
+            NumeroScrutin++;
+            bulletinsRecus.Clear();
+        }
+
+        /// <summary>Le MJ clôt le vote : plus aucun bulletin n'arrive des téléphones.</summary>
+        public void CloreUrne() => ouverte = false;
+
+        /// <summary>
+        /// Bulletin envoyé par le téléphone de ce joueur (cible null = abstention). Un bulletin
+        /// refusé est ignoré sans message d'erreur : le MJ n'a rien fait de mal.
+        /// </summary>
+        public bool RecevoirBulletin(Joueur votant, int numeroScrutin, Joueur cible)
+        {
+            if (!UrneOuverte || numeroScrutin != NumeroScrutin || votant == null) return false;
+            try
+            {
+                if (cible == null) Urne.Abstenir(votant);
+                else Urne.Voter(votant, cible);
+            }
+            catch (RegleException) { return false; }
+            bulletinsRecus[votant] = BulletinsRecus(votant) + 1;
+            return true;
+        }
+
+        /// <summary>Le MJ saisit lui-même un bulletin (joueur sans téléphone) ; cible null = abstention.</summary>
+        public bool SaisirBulletin(Joueur votant, Joueur cible) => Urne != null && Essayer(() =>
+        {
+            if (cible == null) Urne.Abstenir(votant);
+            else Urne.Voter(votant, cible);
+        });
+
+        /// <summary>Le MJ annule le bulletin d'un joueur.</summary>
+        public void RetirerBulletin(Joueur votant) => Urne?.Retirer(votant);
 
         // --- Élection du maire
 
@@ -473,16 +570,6 @@ namespace LoupGarou.MJ
             return Essayer(() => Partie.ElireMaire(elu));
         }
 
-        /// <summary>Vote dans l'application : ouvre l'urne de l'élection.</summary>
-        public ElectionMaire OuvrirElection()
-        {
-            if (Election == null) Essayer(() => Election = Partie.CommencerElectionMaire());
-            return Election;
-        }
-
-        public bool VoterElection(Joueur votant, Joueur cible) =>
-            Election != null && Essayer(() => Election.Voter(votant, cible));
-
         /// <summary>
         /// Valide le tour d'élection. Renvoie faux s'il faut revoter (égalité au 1er tour) ou si
         /// personne n'a voté ; au 2e tour, une égalité est tranchée au hasard.
@@ -491,8 +578,16 @@ namespace LoupGarou.MJ
         {
             if (Election == null) return false;
             Joueur elu = null;
+            var resultat = new VoixDuVote(NumeroScrutin, Election);
             if (!Essayer(() => elu = Election.Valider(hasard))) return false;
-            if (elu == null) { Erreur = "Égalité : on revote entre les ex aequo."; return false; }
+            ouverte = false;
+            DernierResultat = resultat;
+            if (elu == null)
+            {
+                NouveauScrutin();
+                Erreur = "Égalité : on revote entre les ex aequo.";
+                return false;
+            }
             Election = null;
             return true;
         }
@@ -529,16 +624,6 @@ namespace LoupGarou.MJ
             });
         }
 
-        /// <summary>Vote dans l'application : ouvre l'urne.</summary>
-        public Vote OuvrirVote()
-        {
-            if (VoteEnCours == null && EtapeDuJour == EtapeJour.Vote) Essayer(() => VoteEnCours = Partie.CommencerVote());
-            return VoteEnCours;
-        }
-
-        public bool Voter(Joueur votant, Joueur cible) =>
-            VoteEnCours != null && Essayer(() => VoteEnCours.Voter(votant, cible));
-
         /// <summary>Le MJ valide le décompte (choixDuMaire si égalité et option « le maire tranche »).</summary>
         public bool ValiderVote(Joueur choixDuMaire = null)
         {
@@ -546,20 +631,24 @@ namespace LoupGarou.MJ
             return Essayer(() =>
             {
                 var avant = Instantane();
+                var resultat = new VoixDuVote(NumeroScrutin, VoteEnCours);
+                bool sansVoix = VoteEnCours.EnTete().Count == 0;
                 var vise = VoteEnCours.Valider(choixDuMaire);
-                AnnoncerVote(avant, vise);
+                AnnoncerVote(avant, vise, sansVoix);
                 VoteEnCours = null;
+                ouverte = false;
+                DernierResultat = resultat;
                 VotesRestantsAujourdhui--;
                 VerifierVictoire();
             });
         }
 
-        void AnnoncerVote(HashSet<Carte> avant, Joueur designe)
+        void AnnoncerVote(HashSet<Carte> avant, Joueur designe, bool sansVoix = false)
         {
             if (designe == null)
             {
                 var a = new Annonce("Vote du village");
-                a.Lignes.Add("Égalité : personne n'est éliminé.");
+                a.Lignes.Add((sansVoix ? "Tout le monde s'est abstenu" : "Égalité") + " : personne n'est éliminé.");
                 annonces.Add(a);
                 return;
             }

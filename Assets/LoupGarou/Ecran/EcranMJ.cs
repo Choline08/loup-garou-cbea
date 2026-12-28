@@ -36,8 +36,11 @@ namespace LoupGarou.Ecran
 
         // Jour
         Joueur selectionJour;
-        readonly Dictionary<Joueur, Joueur> bulletins = new Dictionary<Joueur, Joueur>();
-        object urneAffichee;
+
+        // Vote dans l'application
+        int urneAffichee;
+        Joueur votantSaisi;
+        bool detailVisible, revoteOuvert;
 
         // Léger fondu quand l'écran change ; il ne bloque jamais les boutons
         const float DureeFondu = 0.18f;
@@ -54,6 +57,7 @@ namespace LoupGarou.Ecran
             salleMJ = gameObject.AddComponent<SalleMJ>();
             salleMJ.Salle = new SalleAttente(preparation);
             salleMJ.EtatPour = j => pilote == null ? null : EtatJoueur.Pour(pilote, j.Pseudo);
+            salleMJ.SurBulletin = (j, bulletin) => { if (pilote != null) bulletin.Deposer(pilote, j.Pseudo); };
         }
 
         // ==================================================================
@@ -261,7 +265,14 @@ namespace LoupGarou.Ecran
             int mv = GUILayout.Toolbar(p.Options.ModeVote == ModeVote.Physique ? 0 : 1, new[] { "Vote physique", "Vote dans l'application" });
             p.Options.ModeVote = mv == 0 ? ModeVote.Physique : ModeVote.DansApplication;
             if (p.Options.ModeVote == ModeVote.DansApplication)
-                GUILayout.Label("Hors ligne, c'est vous qui saisissez le bulletin de chaque joueur.", petit);
+                GUILayout.Label("Chaque joueur vote en secret sur son téléphone. Vous saisissez le bulletin de ceux qui n'en ont pas.", petit);
+            if (p.Options.ModeVote == ModeVote.DansApplication)
+            {
+                GUILayout.Label("Abstention :");
+                p.Options.AbstentionPermise = GUILayout.Toolbar(p.Options.AbstentionPermise ? 0 : 1, new[] { "Permise", "Interdite" }) == 0;
+                GUILayout.Label("Nombre de voix, après le vote :");
+                p.Options.VoixVisibles = GUILayout.Toolbar(p.Options.VoixVisibles ? 1 : 0, new[] { "Visible par le MJ seul", "Montré aux joueurs" }) == 1;
+            }
             GUILayout.Label("En cas d'égalité au vote :");
             int me = GUILayout.Toolbar(p.Options.ModeEgalite == ModeEgalite.PersonneElimine ? 0 : 1, new[] { "Personne n'est éliminé", "Le maire tranche" });
             p.Options.ModeEgalite = me == 0 ? ModeEgalite.PersonneElimine : ModeEgalite.MaireTranche;
@@ -303,7 +314,7 @@ namespace LoupGarou.Ecran
         void RemplirPartieDEssai()
         {
             var variante = preparation.Variante;
-            preparation = new PreparationPartie { Variante = variante };
+            preparation = new PreparationPartie { Variante = variante, Options = preparation.Options };
             foreach (var n in new[] { "Alice", "Bruno", "Chloé", "David", "Emma", "Farid", "Gaëlle", "Hugo" })
                 preparation.AjouterJoueur(n);
             var c = CatalogueCartes.Toutes.ToDictionary(x => x.Id);
@@ -574,6 +585,8 @@ namespace LoupGarou.Ecran
         /// <summary>Quand les débats sont finis, le MJ affiche « Vote en cours » sur les téléphones.</summary>
         void DessinerAnnonceDuVote()
         {
+            // Dans l'application, c'est l'ouverture du vote qui l'annonce.
+            if (pilote.Partie.Options.ModeVote == ModeVote.DansApplication) return;
             if (!salleMJ.Ouverte || (pilote.EtapeDuJour != EtapeJour.Vote && pilote.EtapeDuJour != EtapeJour.ElectionMaire)) return;
             GUILayout.Space(8);
             if (GUILayout.Button(pilote.VoteAnnonce
@@ -620,26 +633,16 @@ namespace LoupGarou.Ecran
                 return;
             }
 
-            var election = pilote.OuvrirElection();
-            if (election == null) return;
-            if (urneAffichee != election || bulletinsTour != election.Tour) { NouvelleUrne(election); bulletinsTour = election.Tour; }
-            if (election.Tour == 2) GUILayout.Label("Revote entre les ex aequo. Si l'égalité persiste, le maire est tiré au sort.", encadre);
+            if (pilote.Election != null && pilote.Election.Tour == 2)
+                GUILayout.Label("Revote entre les ex aequo : " + string.Join(", ", pilote.Election.Candidats) +
+                                ". Si l'égalité persiste, le maire est tiré au sort.", encadre);
+            if (!DessinerUrne()) return;
 
-            DessinerUrne(election.Candidats, (votant, cible) => pilote.VoterElection(votant, cible));
-            if (GUILayout.Button("Valider l'élection", Theme.Principal, GUILayout.Height(44)))
-            {
-                pilote.ValiderElection();
-                bulletins.Clear();
-            }
-        }
-
-        int bulletinsTour;
-
-        void NouvelleUrne(object urne)
-        {
-            urneAffichee = urne;
-            bulletins.Clear();
-            selectionJour = null;
+            var tete = pilote.Election.EnTete();
+            if (tete.Count > 1)
+                GUILayout.Label("Égalité entre " + string.Join(", ", tete) +
+                                (pilote.Election.Tour == 1 ? " : on revotera entre eux." : " : le maire sera tiré au sort."));
+            if (GUILayout.Button("Valider l'élection", Theme.Principal, GUILayout.Height(44))) pilote.ValiderElection();
         }
 
         void DessinerVote()
@@ -665,51 +668,109 @@ namespace LoupGarou.Ecran
                 return;
             }
 
-            var vote = pilote.OuvrirVote();
-            if (vote == null) return;
-            if (urneAffichee != vote) NouvelleUrne(vote);
-            DessinerUrne(pilote.JoueursEnJeu, (votant, cible) => pilote.Voter(votant, cible));
+            if (p.MarqueCorbeau != null && p.MarqueCorbeau.EstEnJeu)
+                GUILayout.Label($"Les 2 voix du Corbeau contre {p.MarqueCorbeau} s'ajoutent toutes seules.", petit);
+            if (!DessinerUrne()) return;
 
-            var r = vote.Decompter();
-            if (r.Voix.Count > 0)
-            {
-                GUILayout.Label("Décompte (avec les 2 voix du Corbeau) : " +
-                                string.Join(", ", r.Voix.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}")), encadre);
-            }
+            var tete = pilote.VoteEnCours.EnTete();
             Joueur choixDuMaire = null;
-            if (r.Egalite && p.Options.ModeEgalite == ModeEgalite.MaireTranche)
+            if (tete.Count > 1 && p.Options.ModeEgalite == ModeEgalite.MaireTranche)
             {
                 GUILayout.Label($"Égalité : le maire ({p.Maire}) choisit parmi les ex aequo :");
-                selectionJour = ChoisirJoueur(selectionJour, r.EnTete);
+                selectionJour = ChoisirJoueur(selectionJour, tete);
                 choixDuMaire = selectionJour;
             }
-            else if (r.Egalite) GUILayout.Label("Égalité : personne ne sera éliminé.");
+            else if (tete.Count > 1) GUILayout.Label("Égalité : personne ne sera éliminé.");
+            else if (tete.Count == 1) GUILayout.Label($"Le village désigne {tete[0]}.");
 
             if (GUILayout.Button("Valider le résultat", Theme.Principal, GUILayout.Height(44)) && pilote.ValiderVote(choixDuMaire))
-            {
-                bulletins.Clear();
                 selectionJour = null;
-            }
         }
 
-        /// <summary>Le MJ saisit le bulletin de chaque votant, un par un.</summary>
-        void DessinerUrne(IReadOnlyList<Joueur> candidats, System.Func<Joueur, Joueur, bool> voter)
+        /// <summary>
+        /// Vote dans l'application : le MJ ouvre le vote, suit qui a voté, puis le clôt.
+        /// Renvoie vrai quand le vote est clos et que le résultat est à valider.
+        /// </summary>
+        bool DessinerUrne()
         {
-            var votants = pilote.Partie.JoueursEnJeu.Where(j => j.PeutVoter).ToList();
-            var votant = votants.FirstOrDefault(j => !bulletins.ContainsKey(j));
-            foreach (var kv in bulletins) GUILayout.Label($"{kv.Key} → {kv.Value}", petit);
+            if (urneAffichee != pilote.NumeroScrutin)
+            {
+                urneAffichee = pilote.NumeroScrutin;
+                votantSaisi = selectionJour = null;
+                detailVisible = revoteOuvert = false;
+            }
+            var urne = pilote.Urne;
+            bool aOuvrir = urne == null || (!pilote.UrneOuverte && !revoteOuvert && pilote.Election?.Tour == 2);
+            if (aOuvrir)
+            {
+                if (GUILayout.Button("Débats terminés : ouvrir le vote", Theme.Principal, GUILayout.Height(48)) && pilote.OuvrirUrne())
+                {
+                    // Ouvrir un premier vote change son numéro ; un revote garde le sien.
+                    urneAffichee = pilote.NumeroScrutin;
+                    votantSaisi = selectionJour = null;
+                    detailVisible = false;
+                    revoteOuvert = true;
+                }
+                return false;
+            }
 
-            if (votant == null)
+            int total = urne.Votants.Count;
+            var attendus = urne.EnAttente;
+            GUILayout.Label($"Bulletins : {total - attendus.Count} sur {total}", titre);
+            if (attendus.Count > 0) GUILayout.Label("On attend : " + string.Join(", ", attendus), encadre);
+
+            if (pilote.UrneOuverte)
             {
-                GUILayout.Label("Tous les bulletins sont saisis.");
+                DessinerSaisieDUnBulletin(urne);
+                GUILayout.Space(8);
+                if (GUILayout.Button(attendus.Count > 0 ? "Clore le vote sans attendre les autres" : "Tout le monde a voté : clore le vote",
+                        Theme.Principal, GUILayout.Height(48)))
+                {
+                    pilote.CloreUrne();
+                    votantSaisi = null;
+                }
+                return false;
             }
-            else
+
+            var voix = urne.CompterLesVoix();
+            GUILayout.Label((pilote.Partie.Options.VoixVisibles ? "Résultat, montré aux joueurs quand vous le validez : " : "Résultat, visible par vous seul : ") + (voix.Count == 0 ? "aucune voix"
+                : string.Join(", ", voix.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key.Place).Select(kv => $"{kv.Key} {kv.Value}"))), encadre);
+            if (urne.Abstentions.Count > 0) GUILayout.Label($"Abstentions : {urne.Abstentions.Count}", petit);
+            if (detailVisible)
+                foreach (var j in urne.Votants.Where(urne.AVote))
+                    GUILayout.Label($"{j} : {(urne.Bulletins.TryGetValue(j, out var cible) ? cible.ToString() : "s'abstient")}", petit);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(detailVisible ? "Cacher qui a voté quoi" : "Voir qui a voté quoi")) detailVisible = !detailVisible;
+            if (GUILayout.Button("Rouvrir le vote")) pilote.OuvrirUrne();
+            GUILayout.EndHorizontal();
+            return true;
+        }
+
+        /// <summary>Pour un joueur sans téléphone, ou dont le téléphone est déconnecté.</summary>
+        void DessinerSaisieDUnBulletin(Urne urne)
+        {
+            Section("Saisir un bulletin à la place d'un joueur");
+            if (votantSaisi != null && !urne.Votants.Contains(votantSaisi)) votantSaisi = null;
+            if (votantSaisi == null)
             {
-                GUILayout.Label($"Bulletin de {votant} :");
-                var cible = ChoisirJoueur(null, candidats);
-                if (cible != null && voter(votant, cible)) bulletins[votant] = cible;
+                GUILayout.Label("Pour un joueur sans téléphone. Les autres votent eux-mêmes.", petit);
+                votantSaisi = ChoisirJoueur(null, urne.Votants);
+                return;
             }
-            if (bulletins.Count > 0 && GUILayout.Button("Effacer les bulletins saisis")) bulletins.Clear();
+
+            GUILayout.Label($"Choix de {votantSaisi} :");
+            var cible = ChoisirJoueur(null, urne.CandidatsPour(votantSaisi));
+            bool termine = cible != null && pilote.SaisirBulletin(votantSaisi, cible);
+            GUILayout.BeginHorizontal();
+            if (urne.AbstentionPermise && GUILayout.Button("S'abstient")) termine = pilote.SaisirBulletin(votantSaisi, null);
+            if (urne.AVote(votantSaisi) && GUILayout.Button("Annuler son bulletin"))
+            {
+                pilote.RetirerBulletin(votantSaisi);
+                termine = true;
+            }
+            if (GUILayout.Button("Retour")) termine = true;
+            GUILayout.EndHorizontal();
+            if (termine) votantSaisi = null;
         }
 
         void DessinerFin()

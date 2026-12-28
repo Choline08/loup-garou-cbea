@@ -43,4 +43,4 @@ L'application remplit les notes toute seule, à partir du premier matin :
 - Les cartes se recachent toutes seules la nuit, et quand le téléphone se verrouille ou change
   d'application.
 - Après une coupure, le joueur retrouve ses cartes, cachées.
-- Le vote secret depuis les téléphones n'est pas encore fait : le MJ saisit toujours les bulletins.
+- Le vote secret depuis les téléphones est expliqué dans [etape-7-vote-secret.md](etape-7-vote-secret.md).

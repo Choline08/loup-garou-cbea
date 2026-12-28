@@ -32,6 +32,9 @@ namespace LoupGarou.Reseau
         /// </summary>
         public Func<JoueurSalon, EtatJoueur> EtatPour { get; set; }
 
+        /// <summary>Appelé quand le téléphone d'un joueur envoie son bulletin de vote.</summary>
+        public Action<JoueurSalon, BulletinJoueur> SurBulletin { get; set; }
+
         public string Code { get; private set; }
         public bool Ouverte => Code != null;
 
@@ -99,7 +102,15 @@ namespace LoupGarou.Reseau
 
         protected override void SurMessage(ulong expediteur, object message)
         {
-            if (!(message is DemandeEntree demande) || Salle == null) return;
+            if (Salle == null) return;
+            if (message is BulletinJoueur bulletin)
+            {
+                // Le votant est celui qui tient cette connexion, quoi que dise le message.
+                var votant = Salle.ParConnexion(expediteur);
+                if (votant != null) SurBulletin?.Invoke(votant, bulletin);
+                return;
+            }
+            if (!(message is DemandeEntree demande)) return;
             var reponse = Salle.Entrer(expediteur, demande.Jeton, demande.Pseudo);
             dernierEtat.Remove(expediteur);
             if (!reponse.Accepte)

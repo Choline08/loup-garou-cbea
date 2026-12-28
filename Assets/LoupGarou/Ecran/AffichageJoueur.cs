@@ -1,3 +1,4 @@
+using System;
 using LoupGarou.Salon;
 using UnityEngine;
 
@@ -13,7 +14,18 @@ namespace LoupGarou.Ecran
 
         readonly CartesEnMain main = new CartesEnMain();
         readonly AnimationsJoueur animations;
+        readonly BulletinEnMain bulletin = new BulletinEnMain();
         float finConfirmation;
+
+        /// <summary>Le joueur a quitté la liste des noms, sans voter, pour revoir ses cartes.</summary>
+        bool cartesPendantLeVote;
+        bool listeAffichee;
+
+        int numeroResultat;
+        bool resultatVisible;
+
+        /// <summary>Appelé quand le joueur confirme son vote : à envoyer au MJ.</summary>
+        public Action<BulletinJoueur> EnvoyerBulletin { get; set; }
 
         public AffichageJoueur() => animations = new AnimationsJoueur(main);
 
@@ -22,12 +34,30 @@ namespace LoupGarou.Ecran
         public void Actualiser(EtatJoueur etat, float secondes)
         {
             main.Actualiser(etat);
+            bulletin.Actualiser(etat);
+            if (!bulletin.DoitChoisir) cartesPendantLeVote = false;
+            // Quand la liste des noms s'ouvre, les cartes se recachent : elles ne doivent pas
+            // réapparaître face visible au moment où le joueur confirme.
+            bool liste = bulletin.DoitChoisir && !cartesPendantLeVote;
+            if (liste && !listeAffichee) main.ToutCacher();
+            listeAffichee = liste;
+
+            // Un nouveau résultat s'ouvre tout seul, une fois ; un bouton permet de le revoir.
+            var resultat = etat?.Resultat;
+            if (resultat == null) numeroResultat = 0;
+            else if (resultat.Numero != numeroResultat)
+            {
+                numeroResultat = resultat.Numero;
+                resultatVisible = true;
+                main.ToutCacher();
+            }
             animations.Avancer(secondes);
         }
 
         public void ToutCacher()
         {
             main.ToutCacher();
+            bulletin.Cacher();
             animations.RetournerSansAttendre();
         }
 
@@ -65,6 +95,30 @@ namespace LoupGarou.Ecran
             DessinCarte.Texte(bandeau, TexteDesVies(etat), 18, Theme.Creme, true);
             y += 32 + Ecart;
 
+            if (listeAffichee)
+            {
+                DessinerListe(new Rect(Marge, y, large, hauteur - y - Marge));
+                return false;
+            }
+            if (bulletin.Scrutin != null)
+            {
+                DessinerSuiviDuVote(new Rect(Marge, y, large, 48));
+                y += 48 + Ecart;
+            }
+
+            else if (etat.Resultat != null)
+            {
+                if (resultatVisible)
+                {
+                    if (Feuille(new Rect(Marge, y, large, hauteur - y - Marge), etat.Resultat.Titre,
+                            etat.Resultat.Lignes.Count > 0 ? string.Join("\n", etat.Resultat.Lignes) : "Aucune voix.", "Touche pour fermer"))
+                        resultatVisible = false;
+                    return false;
+                }
+                if (Bandeau(new Rect(Marge, y, large, 48), "Résultat du vote", "Voir")) resultatVisible = true;
+                y += 48 + Ecart;
+            }
+
             const float hauteurNotes = 64, hauteurQuitter = 40;
             float place = hauteur - y - hauteurNotes - hauteurQuitter - 2 * Ecart - Marge;
             if (main.NotesVisibles)
@@ -98,18 +152,103 @@ namespace LoupGarou.Ecran
             return confirmer;
         }
 
+        /// <summary>
+        /// Les noms remplacent les cartes. Tous les votants voient la même disposition ; le nom choisi
+        /// disparaît de l'écran dès que le vote est confirmé.
+        /// </summary>
+        void DessinerListe(Rect zone)
+        {
+            const float ecart = 8, bas = 40, valider = 60, question = 34, consigne = 24;
+            var scrutin = bulletin.Scrutin;
+            float y = zone.y;
+            DessinCarte.Titre(new Rect(zone.x, y, zone.width, question),
+                scrutin.EstElection ? "Qui sera maire ?" : "Qui veux-tu éliminer ?", 28, Theme.Noir);
+            y += question;
+            DessinCarte.Texte(new Rect(zone.x, y, zone.width, consigne), "Cache ton écran, puis touche un nom.", 17, Theme.Noir);
+            y += consigne + ecart;
+
+            // Pas de défilement : deux colonnes, ou trois si les noms sont trop serrés pour le doigt.
+            float place = zone.yMax - y - valider - bas - 2 * ecart, ligne = 0;
+            int colonnes = 1, lignes = 0;
+            while (colonnes < 3 && ligne < 36)
+            {
+                colonnes++;
+                lignes = (scrutin.Candidats.Count + colonnes - 1) / colonnes + (scrutin.AbstentionPermise ? 1 : 0);
+                ligne = Mathf.Min(56, (place - (lignes - 1) * ecart) / lignes);
+            }
+            float l = (zone.width - (colonnes - 1) * ecart) / colonnes;
+            for (int i = 0; i < scrutin.Candidats.Count; i++)
+                Choix(new Rect(zone.x + i % colonnes * (l + ecart), y + i / colonnes * (ligne + ecart), l, ligne),
+                    scrutin.Candidats[i], scrutin.Candidats[i]);
+            y += lignes * (ligne + ecart);
+            if (scrutin.AbstentionPermise) Choix(new Rect(zone.x, y - ligne - ecart, zone.width, ligne), "Je m'abstiens", "");
+
+            var actif = GUI.enabled;
+            GUI.enabled = bulletin.Selection != null;
+            if (GUI.Button(new Rect(zone.x, y, zone.width, valider), "Confirmer mon vote", new GUIStyle(Theme.Principal) { fontSize = 22 }))
+            {
+                var envoi = bulletin.Confirmer();
+                if (envoi != null) EnvoyerBulletin?.Invoke(envoi);
+            }
+            GUI.enabled = actif;
+
+            if (!GUI.Button(new Rect(zone.x, zone.yMax - bas, zone.width, bas),
+                    bulletin.Modifie ? "Garder mon vote précédent" : "Revoir mes cartes d'abord")) return;
+            if (bulletin.Modifie) bulletin.AnnulerModification();
+            else
+            {
+                bulletin.Cacher();
+                cartesPendantLeVote = true;
+            }
+        }
+
+        void Choix(Rect zone, string texte, string choix)
+        {
+            bool choisi = bulletin.Selection == choix;
+            var style = new GUIStyle(GUI.skin.button) { fontSize = 20, wordWrap = false, clipping = TextClipping.Clip };
+            style.padding = new RectOffset(4, 4, 0, 0);
+            var contenu = new GUIContent(texte);
+            while (style.fontSize > 10 && style.CalcSize(contenu).x > zone.width) style.fontSize--;
+            if (GUI.Toggle(zone, choisi, contenu, style) != choisi) bulletin.Selectionner(choix);
+        }
+
+        /// <summary>Une ligne au-dessus des cartes : elle ne montre jamais pour qui le joueur a voté.</summary>
+        void DessinerSuiviDuVote(Rect zone)
+        {
+            string texte = cartesPendantLeVote ? "Tu n'as pas encore voté" : bulletin.EnvoiEnCours ? "Envoi de ton vote…" : "Ton vote est enregistré";
+            if (!Bandeau(zone, texte, cartesPendantLeVote ? "Voter" : "Modifier")) return;
+            if (cartesPendantLeVote) cartesPendantLeVote = false;
+            else bulletin.Modifier();
+        }
+
+        /// <summary>Une ligne d'information avec un bouton à droite. Renvoie vrai si on le touche.</summary>
+        static bool Bandeau(Rect zone, string texte, string action)
+        {
+            const float bouton = 110;
+            DessinCarte.Fond(zone, Theme.Vert);
+            DessinCarte.Texte(new Rect(zone.x + 8, zone.y, zone.width - bouton - 20, zone.height), texte, 18, Theme.Creme, true);
+            return GUI.Button(new Rect(zone.xMax - bouton - 5, zone.y + 5, bouton, zone.height - 10), action);
+        }
+
         /// <summary>Les rappels remplacent les cartes à l'écran ; toucher la feuille la referme.</summary>
         void DessinerNotes(EtatJoueur etat, Rect feuille)
+        {
+            if (Feuille(feuille, "Mes notes",
+                    etat.Notes.Count > 0 ? string.Join("\n\n", etat.Notes) : "Rien à te rappeler pour l'instant.", "Touche pour cacher"))
+                main.ToucherNotes();
+        }
+
+        /// <summary>Une page de texte par-dessus les cartes. Renvoie vrai si on la touche.</summary>
+        static bool Feuille(Rect feuille, string titre, string texte, string consigne)
         {
             var encre = Theme.Noir;
             DessinCarte.Fond(feuille, Theme.Noir);
             DessinCarte.Fond(new Rect(feuille.x + 3, feuille.y + 3, feuille.width - 6, feuille.height - 6), Theme.Creme);
             float x = feuille.x + 14, large = feuille.width - 28;
-            DessinCarte.Titre(new Rect(x, feuille.y + 8, large, 36), "Mes notes", 28, Theme.Rouge);
-            DessinCarte.Texte(new Rect(x, feuille.y + 46, large, feuille.height - 86),
-                etat.Notes.Count > 0 ? string.Join("\n\n", etat.Notes) : "Rien à te rappeler pour l'instant.", 18, encre);
-            DessinCarte.Texte(new Rect(x, feuille.yMax - 36, large, 28), "Touche pour cacher", 14, encre);
-            if (GUI.Button(feuille, GUIContent.none, GUIStyle.none)) main.ToucherNotes();
+            DessinCarte.Titre(new Rect(x, feuille.y + 8, large, 36), titre, 28, Theme.Rouge);
+            DessinCarte.Texte(new Rect(x, feuille.y + 46, large, feuille.height - 86), texte, 18, encre);
+            DessinCarte.Texte(new Rect(x, feuille.yMax - 36, large, 28), consigne, 14, encre);
+            return GUI.Button(feuille, GUIContent.none, GUIStyle.none);
         }
 
         static string TexteDuMoment(EtatJoueur etat)
