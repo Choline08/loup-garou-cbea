@@ -64,6 +64,9 @@ namespace LoupGarou.Ecran
                 resultatVisible = true;
                 main.ToutCacher();
             }
+            if (etat != null)
+                foreach (var carte in etat.Cartes)
+                    if (carte.Perdue) Theme.PreparerGrise(carte.Id);
             animations.Avancer(secondes);
         }
 

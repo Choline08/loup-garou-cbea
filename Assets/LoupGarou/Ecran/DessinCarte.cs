@@ -43,37 +43,54 @@ namespace LoupGarou.Ecran
         /// </summary>
         static void GrandeFace(Rect cadre, CarteJoueur carte, float perte)
         {
+            // Une fois déchirée, la carte perdue devient entièrement grise.
+            float gris = Doux((perte - 0.6f) / 0.4f);
+            var papier = Color.Lerp(Theme.Creme, new Color(0.62f, 0.62f, 0.62f), gris);
+            var encre = Color.Lerp(Theme.Noir, new Color(0.27f, 0.27f, 0.27f), gris);
+
             float h = cadre.height, bord = h * 0.014f, dedans = cadre.width - 2 * bord;
-            Fond(cadre, Theme.Noir);
-            Fond(new Rect(cadre.x + bord, cadre.y + bord, dedans, h - 2 * bord), Theme.Creme);
+            Fond(cadre, encre);
+            Fond(new Rect(cadre.x + bord, cadre.y + bord, dedans, h - 2 * bord), papier);
             var image = new Rect(cadre.x + bord, cadre.y + bord, dedans, h * 0.6f);
             Image(image, carte.Id);
+            var grise = gris > 0 ? Theme.ImageGrise(carte.Id) : null;
+            if (grise != null)
+            {
+                var avant = GUI.color;
+                GUI.color = new Color(1, 1, 1, gris);
+                GUI.DrawTexture(image, grise, ScaleMode.ScaleAndCrop);
+                GUI.color = avant;
+            }
             var mention = new Rect(image.x, image.y, h * 0.2f, h * 0.065f);
-            Fond(mention, carte.Etiquette == "Pouvoir" ? Theme.Vert : Theme.Rouge);
-            Texte(mention, carte.Etiquette.ToUpperInvariant(), h * 0.05f, Theme.Creme, true);
+            Fond(mention, Theme.Griser(carte.Etiquette == "Pouvoir" ? Theme.Vert : Theme.Rouge, gris));
+            Texte(mention, carte.Etiquette.ToUpperInvariant(), h * 0.05f, Theme.Griser(Theme.Creme, gris), true);
 
             float x = cadre.x + h * 0.03f, large = cadre.width - h * 0.06f;
-            Titre(new Rect(x, image.yMax, large, h * 0.19f), carte.Nom, h * 0.18f, Theme.Noir);
-            Texte(new Rect(x, image.yMax + h * 0.19f, large, h * 0.18f), carte.Texte, h * 0.058f, Theme.Noir);
-            Dechirer(image, new Rect(cadre.x, image.center.y - h * 0.07f, cadre.width, h * 0.14f), h * 0.75f, perte);
+            Titre(new Rect(x, image.yMax, large, h * 0.19f), carte.Nom, h * 0.18f, encre);
+            Texte(new Rect(x, image.yMax + h * 0.19f, large, h * 0.18f), carte.Texte, h * 0.058f, encre);
+            Dechirer(image, new Rect(cadre.x, image.center.y - h * 0.07f, cadre.width, h * 0.14f), h * 0.75f, perte, gris);
         }
 
         /// <summary>L'image se déchire, puis le tampon « PERDUE » s'y pose (perte : 0 intacte, 1 déchirée).</summary>
-        static void Dechirer(Rect image, Rect marque, float l, float perte)
+        static void Dechirer(Rect image, Rect marque, float l, float perte, float gris)
         {
             if (perte <= 0) return;
 
-            Fond(image, new Color(0.08f, 0.07f, 0.06f, 0.6f * Doux(perte)));
+            Fond(image, new Color(0.07f, 0.07f, 0.07f, 0.45f * Doux(perte)));
             // L'image se déchire de haut en bas, et la fente s'élargit.
             float descente = Doux(perte / 0.7f), fente = l * 0.3f * (0.35f + 0.65f * Doux(perte));
+            // Le bord crème de la fente est refroidi pour paraître gris.
+            var teinte = GUI.color;
+            GUI.color = Color.Lerp(Color.white, new Color(0.7f, 0.73f, 0.84f), gris);
             GUI.DrawTextureWithTexCoords(new Rect(image.center.x - fente / 2, image.y, fente, image.height * descente),
                 Theme.Dechirure, new Rect(0, 1 - descente, 1, descente));
+            GUI.color = teinte;
 
             float tampon = Doux((perte - 0.6f) / 0.4f);
             if (tampon <= 0) return;
             var avant = Agrandir(marque.center, 1, 0.3f + 0.7f * tampon);
-            Fond(marque, Theme.Rouge);
-            Texte(marque, "PERDUE", l * 0.12f, Theme.Creme, true);
+            Fond(marque, new Color(0.2f, 0.2f, 0.2f));
+            Texte(marque, "PERDUE", l * 0.12f, new Color(0.88f, 0.88f, 0.88f), true);
             GUI.matrix = avant;
         }
 

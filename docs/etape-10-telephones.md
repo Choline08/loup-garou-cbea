@@ -9,7 +9,8 @@
   si l'iPhone est debout ou si sa rotation est verrouillée, le jeu se dessine donc lui-même couché, et il
   suffit de tourner le téléphone.
 - Les cartes occupent les trois quarts de l'écran, le panneau de droite un quart. Toucher une carte la
-  retourne sur place, sans changer sa taille. Retoucher la cache. Une carte perdue reste visible.
+  retourne sur place, sans changer sa taille. Retoucher la cache. Une carte perdue se déchire,
+  puis reste visible, entièrement grise.
 
 **MJ**
 
