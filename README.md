@@ -80,3 +80,10 @@ Le pas à pas est dans [docs/etape-5-visuels.md](docs/etape-5-visuels.md). `Them
 les polices et les boutons ; `DessinCarte` dessine les cartes. Les images et les polices (licence OFL)
 sont dans `Assets/LoupGarou/Ecran/Resources/LoupGarou/`. Les illustrations sont des dessins originaux :
 `Visuels/cartes.js` les décrit en SVG et `node Visuels/generer.js` les fabrique (paquet npm `playwright`).
+
+## Étape 6 : les animations
+
+`AnimationsJoueur` (dans `Assets/LoupGarou/Salon/`, C# pur, testé) dit où en est chaque animation du
+téléphone du joueur : retournement des cartes, tombée de la nuit, lever de lune, carte déchirée.
+`DessinCarte` et `Theme` les dessinent. Les durées sont les mêmes pour tous les joueurs.
+L'écran du MJ a seulement un fondu de 0,18 seconde. Guide : [docs/etape-6-animations.md](docs/etape-6-animations.md).

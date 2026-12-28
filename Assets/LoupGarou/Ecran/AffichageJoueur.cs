@@ -12,28 +12,48 @@ namespace LoupGarou.Ecran
         const float Marge = 16, Ecart = 14;
 
         readonly CartesEnMain main = new CartesEnMain();
+        readonly AnimationsJoueur animations;
         float finConfirmation;
+
+        public AffichageJoueur() => animations = new AnimationsJoueur(main);
 
         public bool EnPartie => main.Etat != null;
 
-        public void Actualiser(EtatJoueur etat) => main.Actualiser(etat);
+        public void Actualiser(EtatJoueur etat, float secondes)
+        {
+            main.Actualiser(etat);
+            animations.Avancer(secondes);
+        }
 
-        public void ToutCacher() => main.ToutCacher();
+        public void ToutCacher()
+        {
+            main.ToutCacher();
+            animations.RetournerSansAttendre();
+        }
 
         /// <summary>Dessine tout l'écran. Renvoie vrai si le joueur demande à quitter la salle.</summary>
         public bool Dessiner(float largeur, float hauteur)
         {
-            var etat = main.Etat;
-            if (etat.Moment == MomentPartie.Nuit)
-            {
-                // Décor sombre : les écrans ne doivent pas éclairer la pièce. Le même pour tous.
-                Theme.Decor(new Rect(0, 0, largeur, hauteur), "fond-nuit", Color.black, 0.4f);
-                var gris = new Color(0.62f, 0.59f, 0.5f);
-                DessinCarte.Titre(new Rect(Marge, hauteur * 0.35f, largeur - 2 * Marge, 60), "Le village dort", 42, gris);
-                DessinCarte.Texte(new Rect(Marge, hauteur * 0.35f + 64, largeur - 2 * Marge, 50), "Ferme les yeux et écoute le MJ.", 18, gris);
-                return false;
-            }
+            bool nuit = main.Etat.Moment == MomentPartie.Nuit;
+            bool quitter = false;
+            // Quand la nuit tombe, les cartes ont déjà disparu : seul le décor du jour s'efface.
+            if (nuit) Theme.Decor(new Rect(0, 0, largeur, hauteur), "fond-jour", Theme.Creme);
+            else quitter = DessinerJour(main.Etat, largeur, hauteur);
+            if (animations.Nuit > 0) DessinerNuit(largeur, hauteur, DessinCarte.Doux(animations.Nuit));
+            return quitter;
+        }
 
+        /// <summary>Décor sombre : les écrans ne doivent pas éclairer la pièce. Le même pour tous.</summary>
+        void DessinerNuit(float largeur, float hauteur, float opacite)
+        {
+            Theme.VillageLaNuit(new Rect(0, 0, largeur, hauteur), 0.4f, opacite, animations.Lune);
+            var gris = new Color(0.62f, 0.59f, 0.5f, opacite);
+            DessinCarte.Titre(new Rect(Marge, hauteur * 0.35f, largeur - 2 * Marge, 60), "Le village dort", 42, gris);
+            DessinCarte.Texte(new Rect(Marge, hauteur * 0.35f + 64, largeur - 2 * Marge, 50), "Ferme les yeux et écoute le MJ.", 18, gris);
+        }
+
+        bool DessinerJour(EtatJoueur etat, float largeur, float hauteur)
+        {
             Theme.Decor(new Rect(0, 0, largeur, hauteur), "fond-jour", Theme.Creme);
             float large = largeur - 2 * Marge, y = Marge;
             // Ce qui est écrit en haut est public : rien ici ne doit trahir le joueur.
@@ -61,8 +81,7 @@ namespace LoupGarou.Ecran
             {
                 var carte = etat.Cartes[i];
                 var cadre = new Rect(x + i * (l + Ecart), y, l, h);
-                if (main.EstVisible(i)) DessinCarte.Face(cadre, carte.Id, carte.Etiquette, carte.Nom, carte.Texte, carte.Perdue);
-                else DessinCarte.Dos(cadre, carte.Etiquette);
+                DessinCarte.Retournee(cadre, carte, animations.Face(i), animations.Perte(i));
                 if (GUI.Button(cadre, GUIContent.none, GUIStyle.none)) main.Toucher(i);
             }
             y += h + Ecart;

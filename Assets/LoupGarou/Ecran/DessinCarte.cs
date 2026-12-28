@@ -1,4 +1,5 @@
 using LoupGarou.Moteur;
+using LoupGarou.Salon;
 using UnityEngine;
 
 namespace LoupGarou.Ecran
@@ -17,7 +18,7 @@ namespace LoupGarou.Ecran
             GUI.color = avant;
         }
 
-        public static void Face(Rect cadre, string id, string etiquette, string nom, string texte, bool perdue = false)
+        public static void Face(Rect cadre, string id, string etiquette, string nom, string texte, float perte = 0)
         {
             float l = cadre.width, bord = l * 0.03f, dedans = l - 2 * bord;
             Fond(cadre, Theme.Noir);
@@ -34,12 +35,49 @@ namespace LoupGarou.Ecran
             Titre(new Rect(x, y, large, l * 0.17f), nom, l * 0.145f, Theme.Noir);
             y += l * 0.18f;
             Texte(new Rect(x, y, large, cadre.yMax - bord * 2 - y), texte, l * 0.085f, Theme.Noir);
-            if (!perdue) return;
+            if (perte <= 0) return;
 
-            Fond(image, new Color(0.08f, 0.07f, 0.06f, 0.6f));
+            Fond(image, new Color(0.08f, 0.07f, 0.06f, 0.6f * Doux(perte)));
+            // L'image se déchire de haut en bas, et la fente s'élargit.
+            float descente = Doux(perte / 0.7f), fente = l * 0.3f * (0.35f + 0.65f * Doux(perte));
+            GUI.DrawTextureWithTexCoords(new Rect(image.center.x - fente / 2, image.y, fente, image.height * descente),
+                Theme.Dechirure, new Rect(0, 1 - descente, 1, descente));
+
+            float tampon = Doux((perte - 0.6f) / 0.4f);
+            if (tampon <= 0) return;
             var marque = new Rect(cadre.x, image.center.y - l * 0.09f, l, l * 0.18f);
+            var avant = Agrandir(marque.center, 1, 0.3f + 0.7f * tampon);
             Fond(marque, Theme.Rouge);
             Texte(marque, "PERDUE", l * 0.12f, Theme.Creme, true);
+            GUI.matrix = avant;
+        }
+
+        /// <summary>
+        /// La carte d'un joueur pendant qu'elle se retourne (face : 0 de dos, 1 de face) puis,
+        /// si elle est perdue, pendant qu'elle se déchire (perte : 0 intacte, 1 déchirée).
+        /// </summary>
+        public static void Retournee(Rect cadre, CarteJoueur carte, float face, float perte)
+        {
+            // Au milieu du mouvement, la carte est vue par la tranche : on change alors de côté.
+            face = Doux(face);
+            float largeur = Mathf.Max(0.02f, Mathf.Abs(Mathf.Cos(face * Mathf.PI)));
+            if (perte > 0) cadre.x += Mathf.Sin(perte * 45) * (1 - perte) * cadre.width * 0.025f;
+            var avant = Agrandir(cadre.center, largeur, 1);
+            if (face > 0.5f) Face(cadre, carte.Id, carte.Etiquette, carte.Nom, carte.Texte, perte);
+            else Dos(cadre, carte.Etiquette);
+            GUI.matrix = avant;
+        }
+
+        /// <summary>Départ et arrivée en douceur, pour une valeur de 0 à 1.</summary>
+        public static float Doux(float t) => Mathf.SmoothStep(0, 1, t);
+
+        /// <summary>Étire ce qui sera dessiné ensuite autour d'un point. Renvoie la matrice à remettre après.</summary>
+        static Matrix4x4 Agrandir(Vector2 centre, float x, float y)
+        {
+            var avant = GUI.matrix;
+            GUI.matrix = avant * Matrix4x4.TRS(new Vector3(centre.x * (1 - x), centre.y * (1 - y), 0),
+                Quaternion.identity, new Vector3(x, y, 1));
+            return avant;
         }
 
         /// <summary>Le même dos pour tous les joueurs : il ne doit rien laisser deviner.</summary>
