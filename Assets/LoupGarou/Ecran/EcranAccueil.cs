@@ -32,7 +32,7 @@ namespace LoupGarou.Ecran
         {
             affichage.EnvoyerBulletin = b => { if (entree != null) entree.Voter(b); };
             affichage.EnvoyerVol = v => { if (entree != null) entree.Voler(v); };
-            if (Screen.dpi > 0) zoom = Mathf.Clamp(Screen.dpi / 150f, 1f, 3.5f);
+            zoom = PageWeb.Zoom();
             pseudo = PlayerPrefs.GetString(ClePseudo, "");
         }
 
@@ -42,7 +42,13 @@ namespace LoupGarou.Ecran
             if (enPause) affichage.ToutCacher();
         }
 
-        void Update() => affichage.Actualiser(entree != null ? entree.MaPartie : null, Time.unscaledDeltaTime);
+        void Update()
+        {
+            PageWeb.Actualiser();
+            PageWeb.GarderAllume(entree != null && entree.Etat != null);
+            if (PageWeb.VientDEtreCachee()) affichage.ToutCacher();
+            affichage.Actualiser(entree != null ? entree.MaPartie : null, Time.unscaledDeltaTime);
+        }
 
         void OnGUI()
         {
@@ -67,6 +73,7 @@ namespace LoupGarou.Ecran
             DessinCarte.Fond(new Rect(feuille.x + 3, feuille.y + 3, l - 6, h - 6), Theme.Creme);
             GUILayout.BeginArea(new Rect(feuille.x + 16, feuille.y + 16, l - 32, h - 32));
             defilement = GUILayout.BeginScrollView(defilement);
+            PageWeb.DebutZone(largeur, hauteur, new Vector2(feuille.x + 16, feuille.y + 16), defilement);
 
             if (entree == null) DessinerChoix();
             else if (entree.Etat != null) DessinerSalle(entree.Etat);
@@ -74,6 +81,7 @@ namespace LoupGarou.Ecran
             else DessinerEntree();
 
             GUILayout.EndScrollView();
+            PageWeb.FinZone();
             GUILayout.EndArea();
         }
 
@@ -139,9 +147,9 @@ namespace LoupGarou.Ecran
 
             GUILayout.Space(12);
             GUILayout.Label("Code donné par le MJ", texte);
-            code = GUILayout.TextField(code, 12, champ).ToUpperInvariant();
+            code = PageWeb.Champ("Code", code, 12, champ, majuscules: true).ToUpperInvariant();
             GUILayout.Label("Ton pseudo", texte);
-            pseudo = GUILayout.TextField(pseudo, SalleAttente.LongueurPseudoMax, champ);
+            pseudo = PageWeb.Champ("Pseudo", pseudo, SalleAttente.LongueurPseudoMax, champ);
             GUILayout.Space(12);
             if (GUILayout.Button("Rejoindre", principal))
             {

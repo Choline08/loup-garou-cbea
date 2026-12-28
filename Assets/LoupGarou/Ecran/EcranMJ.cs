@@ -53,13 +53,19 @@ namespace LoupGarou.Ecran
         void Start()
         {
             // Sur téléphone, on agrandit l'interface selon la densité de l'écran.
-            if (Screen.dpi > 0) zoom = Mathf.Clamp(Screen.dpi / 150f, 1f, 3.5f);
+            zoom = PageWeb.Zoom();
 
             salleMJ = gameObject.AddComponent<SalleMJ>();
             salleMJ.Salle = new SalleAttente(preparation);
             salleMJ.EtatPour = j => pilote == null ? null : EtatJoueur.Pour(pilote, j.Pseudo);
             salleMJ.SurBulletin = (j, bulletin) => { if (pilote != null) bulletin.Deposer(pilote, j.Pseudo); };
             salleMJ.SurChoixVoleur = (j, vol) => { if (pilote != null) vol.Deposer(pilote, j.Pseudo); };
+        }
+
+        void Update()
+        {
+            PageWeb.Actualiser();
+            PageWeb.GarderAllume(salleMJ.Ouverte);
         }
 
         // ==================================================================
@@ -90,6 +96,7 @@ namespace LoupGarou.Ecran
             GUILayout.BeginArea(new Rect(8, 8, largeur - 16, hauteur - 16));
             DessinerEnTete();
             defilement = GUILayout.BeginScrollView(defilement);
+            PageWeb.DebutZone(largeur, hauteur, new Vector2(8, 8), defilement);
 
             if (pilote == null) DessinerPreparation();
             else if (onglet == 1) DessinerJoueurs();
@@ -98,6 +105,7 @@ namespace LoupGarou.Ecran
             else DessinerDeroule();
 
             GUILayout.EndScrollView();
+            PageWeb.FinZone();
             if (Event.current.type == EventType.Repaint) DessinerFondu(GUILayoutUtility.GetLastRect());
             GUILayout.EndArea();
         }
@@ -185,7 +193,8 @@ namespace LoupGarou.Ecran
                 GUILayout.Label("Code à donner aux joueurs :");
                 GUILayout.Label(salleMJ.Code, new GUIStyle(titre) { fontSize = 40, alignment = TextAnchor.MiddleCenter });
                 bool vientDeCopier = Time.realtimeSinceStartup < finMessageCopie;
-                if (GUILayout.Button(vientDeCopier ? "Code copié" : "Copier le code", GUILayout.Height(44)))
+                // Un navigateur n'ouvre pas son presse-papiers à Unity.
+                if (!PageWeb.Active && GUILayout.Button(vientDeCopier ? "Code copié" : "Copier le code", GUILayout.Height(44)))
                 {
                     GUIUtility.systemCopyBuffer = salleMJ.Code;
                     finMessageCopie = Time.realtimeSinceStartup + 2f;
@@ -244,7 +253,7 @@ namespace LoupGarou.Ecran
                 GUILayout.EndHorizontal();
             }
             GUILayout.BeginHorizontal();
-            nouveauPseudo = GUILayout.TextField(nouveauPseudo, 20);
+            nouveauPseudo = PageWeb.Champ("Nouveau joueur", nouveauPseudo, 20, GUI.skin.textField);
             bool entree = Event.current.type == EventType.KeyDown &&
                           (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
             if (GUILayout.Button("Ajouter", GUILayout.Width(90)) || (entree && nouveauPseudo.Trim().Length > 0))
