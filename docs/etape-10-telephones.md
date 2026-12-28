@@ -8,12 +8,13 @@
 - Pendant la partie, tout s'affiche à l'horizontale. Safari ne permet pas à une page de tourner l'écran :
   si l'iPhone est debout ou si sa rotation est verrouillée, le jeu se dessine donc lui-même couché, et il
   suffit de tourner le téléphone.
-- Toucher une carte l'affiche en plein écran, même si elle est encore secrète. Retoucher la cache. Une carte
-  perdue s'ouvre aussi en grand. Une seule carte est ouverte à la fois.
+- Les cartes occupent les trois quarts de l'écran, le panneau de droite un quart. Toucher une carte la
+  retourne sur place, sans changer sa taille. Retoucher la cache. Une carte perdue reste visible.
 
 **MJ**
 
 - Textes et boutons plus grands. Le réglage **A− / A+** est dans le **Menu** et reste en mémoire.
+- Les onglets sont sur une bande rouge, pour ne pas les confondre avec les boutons des joueurs.
 - La préparation a trois onglets : **Joueurs**, **Cartes** et **Options**. Le bouton pour commencer, ou ce
   qui manque, reste visible en bas.
 - Les cartes sont des vignettes avec **−**, **+** et **(i)**. Le (i) ouvre le détail du rôle. Pendant la
@@ -36,7 +37,7 @@ Dans Unity, la fenêtre **Game** permet de choisir une taille d'écran debout ou
 Puis sur l'iPhone :
 
 1. Joueur : touche l'écran partout, longtemps, plusieurs fois. Rien ne doit se sélectionner.
-2. Joueur : ouvre une carte, téléphone couché, avec puis sans le verrouillage de la rotation.
+2. Joueur : retourne une carte, téléphone couché, avec puis sans le verrouillage de la rotation.
 3. MJ : dans **Cartes**, fais défiler la page en partant d'un bouton **+**. La quantité ne doit pas changer.
 4. MJ : pendant une partie, **Menu > Retour à l'accueil**, puis **Reprendre ma partie de MJ**. Les joueurs
    doivent être restés connectés.

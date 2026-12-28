@@ -215,13 +215,13 @@ namespace LoupGarou.Ecran
             if (pilote == null)
             {
                 int avant = ongletPreparation;
-                ongletPreparation = Grille(ongletPreparation, new[] { $"Joueurs ({preparation.Pseudos.Count})", "Cartes", "Options" }, 3);
+                ongletPreparation = Onglets(ongletPreparation, $"Joueurs ({preparation.Pseudos.Count})", "Cartes", "Options");
                 if (ongletPreparation != avant) defilement = Vector2.zero;
                 return;
             }
 
             int ancien = onglet;
-            onglet = Grille(onglet, new[] { "Déroulé", "Joueurs", "Journal" }, 3);
+            onglet = Onglets(onglet, "Déroulé", "Joueurs", "Journal");
             if (onglet != ancien) defilement = Vector2.zero;
             DessinerAlertesReseau();
 
@@ -327,6 +327,33 @@ namespace LoupGarou.Ecran
             if (accueil == null) accueil = gameObject.AddComponent<EcranAccueil>();
             accueil.enabled = true;
             enabled = false;
+        }
+
+        /// <summary>
+        /// La navigation entre les pages : des intercalaires sur une bande rouge, celui de la page ouverte
+        /// se fondant dans la page. Rien à voir avec les boutons brun et ocre qui désignent un joueur.
+        /// </summary>
+        static int Onglets(int actuel, params string[] noms)
+        {
+            const float hauteur = 56, trait = 5;
+            var bande = GUILayoutUtility.GetRect(10, hauteur + 8, GUILayout.ExpandWidth(true));
+            bande = new Rect(bande.x, bande.y + 4, bande.width, hauteur);
+            DessinCarte.Fond(bande, Theme.Rouge);
+            float l = bande.width / noms.Length;
+            for (int i = 0; i < noms.Length; i++)
+            {
+                var zone = new Rect(bande.x + i * l, bande.y, l, hauteur);
+                bool ouvert = i == actuel;
+                if (ouvert)
+                {
+                    DessinCarte.Fond(new Rect(zone.x + 4, zone.y + 4, l - 8, hauteur - 4), Theme.Noir);
+                    DessinCarte.Fond(new Rect(zone.x + 4, zone.y + 4, l - 8, trait), Theme.Orange);
+                }
+                else if (i > 0 && i - 1 != actuel) DessinCarte.Fond(new Rect(zone.x, zone.y + 14, 2, hauteur - 28), Theme.Creme);
+                DessinCarte.Titre(new Rect(zone.x + 7, zone.y + trait, l - 14, hauteur - trait), noms[i], 28, ouvert ? Theme.Orange : Theme.Creme);
+                if (GUI.Button(zone, GUIContent.none, GUIStyle.none)) actuel = i;
+            }
+            return actuel;
         }
 
         string TitreDuMoment()

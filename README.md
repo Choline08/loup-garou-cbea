@@ -112,6 +112,6 @@ Pas à pas : [docs/etape-9-iphone.md](docs/etape-9-iphone.md).
 
 ## Étape 10 : écrans adaptés aux téléphones
 
-L'écran du joueur se dessine toujours à l'horizontale (`AffichageJoueur`) et une carte touchée occupe tout
-l'écran (`DessinCarte.GrandeFace`). L'écran du MJ reste debout, en plus grand, avec un bouton (i) par rôle et un
+L'écran du joueur se dessine toujours à l'horizontale (`AffichageJoueur`) sur les trois quarts de
+l'écran pour les cartes, qui se retournent sur place (`DessinCarte.Retournee`). L'écran du MJ reste debout, en plus grand, avec un bouton (i) par rôle et un
 menu qui ramène à l'accueil sans fermer la salle. Guide : [docs/etape-10-telephones.md](docs/etape-10-telephones.md).

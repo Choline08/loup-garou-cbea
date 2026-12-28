@@ -232,23 +232,10 @@ public class CartesEnMainTests
     {
         main.Toucher(1);
         main.Actualiser(Etat(MomentPartie.Jour, pouvoirPerdu: true));
-        Assert.That((main.EstVisible(1), main.EnGrand), Is.EqualTo((true, (int?)null)));
+        Assert.That(main.EstVisible(1), Is.True);
         main.Toucher(1);
-        Assert.That((main.EstVisible(1), main.EnGrand), Is.EqualTo((true, (int?)1)));
+        Assert.That(main.EstVisible(1), Is.True);
         main.Actualiser(Etat(MomentPartie.Jour));
-        Assert.That((main.EstVisible(1), main.EnGrand), Is.EqualTo((false, (int?)null)));
-    }
-
-    [Test]
-    public void Une_seule_carte_est_en_plein_ecran_a_la_fois()
-    {
-        main.Toucher(0);
-        main.Toucher(1);
-        Assert.That((main.EstVisible(0), main.EstVisible(1), main.EnGrand), Is.EqualTo((false, true, (int?)1)));
-        // Un nouvel état sans changement de carte ne referme pas ce que le joueur montre.
-        main.Actualiser(Etat(MomentPartie.Jour));
-        Assert.That(main.EnGrand, Is.EqualTo(1));
-        main.Toucher(1);
-        Assert.That(main.EnGrand, Is.Null);
+        Assert.That(main.EstVisible(1), Is.False);
     }
 }

@@ -8,7 +8,7 @@ namespace LoupGarou.Ecran
 {
     /// <summary>
     /// L'écran du joueur pendant la partie, toujours à l'horizontale : ses cartes face cachée, qu'il touche
-    /// pour les révéler en plein écran et retouche pour les cacher. Dessiné par EcranAccueil : rien à ajouter dans la scène.
+    /// pour les retourner sur place et retouche pour les cacher. Dessiné par EcranAccueil : rien à ajouter dans la scène.
     /// </summary>
     sealed class AffichageJoueur
     {
@@ -17,7 +17,7 @@ namespace LoupGarou.Ecran
         /// <summary>Taille de l'écran en unités de l'interface : tout grandit avec le téléphone.</summary>
         const float Hauteur = 360, LargeurMin = 620;
 
-        /// <summary>Largeur minimale de la colonne de droite (moment, vies, boutons).</summary>
+        /// <summary>Largeur de la colonne de droite dans la liste de vote et le choix du Voleur.</summary>
         const float Colonne = 240;
 
         readonly CartesEnMain main = new CartesEnMain();
@@ -206,58 +206,45 @@ namespace LoupGarou.Ecran
                 return false;
             }
 
-            int grande = CarteEnGrand(etat);
-            if (grande >= 0)
-            {
-                DessinCarte.GrandeRetournee(ecran, etat.Cartes[grande], animations.Face(grande), animations.Perte(grande));
-                // Pendant que la carte se referme, un toucher de trop ne doit pas la rouvrir.
-                if (GUI.Button(ecran, GUIContent.none, GUIStyle.none) && main.EnGrand == grande) main.Toucher(grande);
-                return false;
-            }
+            // Trois quarts de l'écran pour les cartes, un quart pour le reste.
+            const float marge = 6, ecart = 8;
+            zone = new Rect(marge, marge, largeur - 2 * marge, hauteur - 2 * marge);
+            float x = largeur * 0.75f, large = zone.xMax - x, y = zone.y;
 
-            // Les cartes à gauche, sur toute la hauteur ; le reste dans une colonne à droite.
+            // Les cartes prennent toute la hauteur. Elles se retournent sur place, sans changer de taille.
             int n = etat.Cartes.Count;
-            float l = Mathf.Min((zone.width - Colonne - n * Ecart) / Mathf.Max(n, 1), zone.height * DessinCarte.Proportion);
-            float h = l / DessinCarte.Proportion;
+            float place = x - ecart - zone.x, h = zone.height;
+            float l = Mathf.Min((place - (n - 1) * ecart) / Mathf.Max(n, 1), h * 1.1f);
+            float gauche = zone.x + (place - n * l - (n - 1) * ecart) / 2;
             for (int i = 0; i < n; i++)
             {
-                var cadre = new Rect(zone.x + i * (l + Ecart), zone.center.y - h / 2, l, h);
+                var cadre = new Rect(gauche + i * (l + ecart), zone.y, l, h);
                 DessinCarte.Retournee(cadre, etat.Cartes[i], animations.Face(i), animations.Perte(i));
                 if (GUI.Button(cadre, GUIContent.none, GUIStyle.none)) main.Toucher(i);
             }
 
-            float x = zone.x + n * (l + Ecart), large = zone.xMax - x, y = zone.y;
             // Ce qui est écrit ici est public : rien ne doit trahir le joueur.
-            DessinCarte.Titre(new Rect(x, y, large, 84), TexteDuMoment(etat), 36,
+            DessinCarte.Titre(new Rect(x, y, large, 72), TexteDuMoment(etat), 30,
                 etat.Moment == MomentPartie.Vote ? Theme.Rouge : Theme.Noir);
-            y += 90;
-            var bandeau = new Rect(x, y, large, 40);
+            y += 72 + ecart;
+            var bandeau = new Rect(x, y, large, 54);
             DessinCarte.Fond(bandeau, Theme.Rouge);
-            DessinCarte.Texte(new Rect(x + 6, y, large - 12, 40), TexteDesVies(etat), 22, Theme.Creme, true);
-            y += 40 + Ecart;
-            if (bulletin.Scrutin != null) DessinerSuiviDuVote(new Rect(x, y, large, 54));
-            else if (etat.Resultat != null && Bandeau(new Rect(x, y, large, 54), "Résultat du vote", "Voir")) resultatVisible = true;
+            DessinCarte.Texte(new Rect(x + 4, y, large - 8, 54), TexteDesVies(etat), 20, Theme.Creme, true);
+            y += 54 + ecart;
+            if (bulletin.Scrutin != null) DessinerSuiviDuVote(new Rect(x, y, large, 84));
+            else if (etat.Resultat != null && Bandeau(new Rect(x, y, large, 84), "Résultat du vote", "Voir")) resultatVisible = true;
 
             // Ce bouton existe chez tous les joueurs, même sans note : le voir n'apprend rien aux voisins.
-            const float quitter = 40, notes = 68;
-            if (GUI.Button(new Rect(x, zone.yMax - quitter - Ecart - notes, large, notes), "Mes notes", new GUIStyle(Theme.Principal) { fontSize = 26 }))
+            const float quitter = 36, notes = 58;
+            if (GUI.Button(new Rect(x, zone.yMax - quitter - ecart - notes, large, notes), "Mes notes", new GUIStyle(Theme.Principal) { fontSize = 24 }))
                 main.ToucherNotes();
 
             // Deux touches pour quitter : un doigt posé par erreur ne doit pas faire sortir de la partie.
             bool confirmer = Time.realtimeSinceStartup < finConfirmation;
             if (!GUI.Button(new Rect(x, zone.yMax - quitter, large, quitter),
-                    confirmer ? "Touche encore pour quitter" : "Quitter la salle")) return false;
+                    confirmer ? "Touche encore" : "Quitter la salle", new GUIStyle(GUI.skin.button) { fontSize = 16 })) return false;
             finConfirmation = confirmer ? 0 : Time.realtimeSinceStartup + 3;
             return confirmer;
-        }
-
-        /// <summary>La carte à dessiner en plein écran, y compris pendant qu'elle se referme ; −1 s'il n'y en a pas.</summary>
-        int CarteEnGrand(EtatJoueur etat)
-        {
-            if (main.EnGrand is int ouverte) return ouverte;
-            for (int i = 0; i < etat.Cartes.Count; i++)
-                if (!etat.Cartes[i].Perdue && animations.Face(i) > 0) return i;
-            return -1;
         }
 
         /// <summary>
@@ -319,7 +306,7 @@ namespace LoupGarou.Ecran
             if (GUI.Toggle(zone, choisi, contenu, style) != choisi) bulletin.Selectionner(choix);
         }
 
-        /// <summary>Une ligne au-dessus des cartes : elle ne montre jamais pour qui le joueur a voté.</summary>
+        /// <summary>Dans le panneau de droite : elle ne montre jamais pour qui le joueur a voté.</summary>
         void DessinerSuiviDuVote(Rect zone)
         {
             string texte = cartesPendantLeVote ? "Tu n'as pas encore voté" : bulletin.EnvoiEnCours ? "Envoi de ton vote…" : "Ton vote est enregistré";
@@ -328,13 +315,13 @@ namespace LoupGarou.Ecran
             else bulletin.Modifier();
         }
 
-        /// <summary>Une ligne d'information avec un bouton à droite. Renvoie vrai si on le touche.</summary>
+        /// <summary>Une information avec un bouton dessous. Renvoie vrai si on le touche.</summary>
         static bool Bandeau(Rect zone, string texte, string action)
         {
-            const float bouton = 92;
+            const float bouton = 40;
             DessinCarte.Fond(zone, Theme.Vert);
-            DessinCarte.Texte(new Rect(zone.x + 8, zone.y, zone.width - bouton - 20, zone.height), texte, 20, Theme.Creme, true);
-            return GUI.Button(new Rect(zone.xMax - bouton - 5, zone.y + 5, bouton, zone.height - 10), action);
+            DessinCarte.Texte(new Rect(zone.x + 4, zone.y, zone.width - 8, zone.height - bouton - 5), texte, 18, Theme.Creme, true);
+            return GUI.Button(new Rect(zone.x + 5, zone.yMax - bouton - 5, zone.width - 10, bouton), action);
         }
 
         /// <summary>Les rappels remplacent les cartes à l'écran ; toucher la feuille la referme.</summary>
@@ -374,8 +361,8 @@ namespace LoupGarou.Ecran
         static string TexteDesVies(EtatJoueur etat)
         {
             string texte = etat.Vies == 0 ? "Tu n'as plus de vie" : etat.Vies == 1 ? "1 vie" : etat.Vies + " vies";
-            if (etat.EstMaire) texte += "  –  Maire du village";
-            if (etat.NeVotePlus) texte += "  –  Tu ne votes plus";
+            if (etat.EstMaire) texte += "\nMaire du village";
+            if (etat.NeVotePlus) texte += "\nTu ne votes plus";
             return texte;
         }
     }
