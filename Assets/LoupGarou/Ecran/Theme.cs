@@ -147,7 +147,10 @@ namespace LoupGarou.Ecran
         static void Etat(GUIStyleState etat, Texture2D fond, Color texte)
         {
             etat.background = fond;
+#if UNITY_EDITOR
+            // N'existe que dans l'éditeur : versions haute définition du fond d'origine, à retirer.
             etat.scaledBackgrounds = new Texture2D[0];
+#endif
             etat.textColor = texte;
         }
 
