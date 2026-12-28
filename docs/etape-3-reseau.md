@@ -88,6 +88,15 @@ ou un pare-feu bloque le relais : essaie avec le partage de connexion de ton té
 Pour m'aider à corriger, envoie-moi la dernière ligne affichée côté joueur, la ligne sous le code
 côté MJ, et les lignes rouges ou jaunes de la **Console**.
 
+### Erreur « AnalyticsContainer has been destroyed »
+
+Elle vient du paquet **Analytics** de Unity (statistiques d'utilisation), dont le jeu ne se sert pas.
+Il peut garder en mémoire un objet du lancement précédent et bloquer l'ouverture de la salle.
+
+1. Arrête le mode Play.
+2. Menu **Window > Package Management > Package Manager**, puis **In Project** à gauche.
+3. Clique sur **Analytics**, puis sur **Remove**, et attends la fin de la compilation.
+
 ### Ce que tu peux vérifier
 
 - Le pseudo apparaît dans la liste du MJ, avec « connecté ».

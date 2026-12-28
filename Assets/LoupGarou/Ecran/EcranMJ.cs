@@ -26,6 +26,7 @@ namespace LoupGarou.Ecran
         Vector2 defilement;
         float zoom = 1f;
         bool confirmerNouvellePartie;
+        float finMessageCopie;
 
         // Saisie de l'étape de nuit en cours
         string idEtapeDuChoix;
@@ -183,6 +184,12 @@ namespace LoupGarou.Ecran
             {
                 GUILayout.Label("Code à donner aux joueurs :");
                 GUILayout.Label(salleMJ.Code, new GUIStyle(titre) { fontSize = 40, alignment = TextAnchor.MiddleCenter });
+                bool vientDeCopier = Time.realtimeSinceStartup < finMessageCopie;
+                if (GUILayout.Button(vientDeCopier ? "Code copié" : "Copier le code", GUILayout.Height(44)))
+                {
+                    GUIUtility.systemCopyBuffer = salleMJ.Code;
+                    finMessageCopie = Time.realtimeSinceStartup + 2f;
+                }
                 if (salleMJ.RelaisInjoignable)
                     GUILayout.Label("Les joueurs ne peuvent pas entrer : cet appareil n'atteint pas le relais de Unity. " +
                                     "Un pare-feu ou le réseau le bloque peut-être. Essaie un autre réseau, par exemple un partage de connexion.", erreur);
