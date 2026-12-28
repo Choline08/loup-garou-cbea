@@ -180,6 +180,9 @@ namespace LoupGarou.Salon
             }
         }
 
+        /// <summary>Le joueur dont le téléphone utilise cette connexion, ou null.</summary>
+        public JoueurSalon ParConnexion(ulong connexion) => joueurs.FirstOrDefault(j => j.Connexion == connexion);
+
         public JoueurSalon Trouver(string pseudo) => joueurs.FirstOrDefault(j => MemePseudo(j.Pseudo, pseudo));
 
         /// <summary>Ce que l'on peut dire à tous les joueurs : les pseudos, et rien sur les cartes.</summary>

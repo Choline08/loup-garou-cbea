@@ -12,7 +12,7 @@ namespace LoupGarou.MJ
     public sealed class PreparationPartie
     {
         public Variante Variante { get; set; } = Variante.CBEA;
-        public OptionsPartie Options { get; } = new OptionsPartie();
+        public OptionsPartie Options { get; set; } = new OptionsPartie();
 
         /// <summary>Pseudos dans l'ordre où les joueurs sont assis (utile au Montreur d'ours).</summary>
         public List<string> Pseudos { get; } = new List<string>();
@@ -135,6 +135,12 @@ namespace LoupGarou.MJ
             return Distribution.CreerPartieClassique(Pseudos, CartesChoisies(c => true).ToList(), CopierOptions(), hasard);
         }
 
-        OptionsPartie CopierOptions() => new OptionsPartie { ModeVote = Options.ModeVote, ModeEgalite = Options.ModeEgalite };
+        OptionsPartie CopierOptions() => new OptionsPartie
+        {
+            ModeVote = Options.ModeVote,
+            ModeEgalite = Options.ModeEgalite,
+            AbstentionPermise = Options.AbstentionPermise,
+            VoixVisibles = Options.VoixVisibles,
+        };
     }
 }

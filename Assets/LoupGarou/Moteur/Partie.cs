@@ -12,6 +12,12 @@ namespace LoupGarou.Moteur
     {
         public ModeVote ModeVote { get; set; } = ModeVote.Physique;
         public ModeEgalite ModeEgalite { get; set; } = ModeEgalite.PersonneElimine;
+
+        /// <summary>Vote dans l'application : les joueurs ont un bouton « Je m'abstiens ».</summary>
+        public bool AbstentionPermise { get; set; } = true;
+
+        /// <summary>Vote dans l'application : une fois le résultat validé, les joueurs voient le nombre de voix.</summary>
+        public bool VoixVisibles { get; set; } = false;
     }
 
     /// <summary>Cartes données à un joueur avant le début de la partie.</summary>
@@ -352,11 +358,11 @@ namespace LoupGarou.Moteur
             }
         }
 
-        public void VoteSansElimination()
+        public void VoteSansElimination(string raison = "Égalité")
         {
             ExigerJour();
             NombreVotesEffectues++;
-            Noter("Égalité : personne n'est éliminé.");
+            Noter(raison + " : personne n'est éliminé.");
         }
 
         public void JugeBegueDemandeUnSecondVote()

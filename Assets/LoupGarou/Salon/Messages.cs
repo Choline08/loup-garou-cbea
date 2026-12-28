@@ -46,13 +46,14 @@ namespace LoupGarou.Salon
     public static class Messages
     {
         /// <summary>À augmenter à chaque changement de format.</summary>
-        public const byte Version = 2;
+        public const byte Version = 3;
 
         public const int TailleMax = 8192;
         const int ListeMax = 64;
-        const byte DrapeauMaire = 1, DrapeauNeVotePlus = 2;
+        const byte DrapeauMaire = 1, DrapeauNeVotePlus = 2, DrapeauScrutin = 4, DrapeauResultat = 8;
+        const byte DrapeauElection = 1, DrapeauAVote = 2, DrapeauAbstention = 4;
 
-        enum Genre : byte { Demande = 1, Etat = 2, Refus = 3, Joueur = 4 }
+        enum Genre : byte { Demande = 1, Etat = 2, Refus = 3, Joueur = 4, Bulletin = 5 }
 
         public static byte[] Ecrire(object message)
         {
@@ -80,7 +81,9 @@ namespace LoupGarou.Salon
                 case EtatJoueur j:
                     sortie.Write((byte)Genre.Joueur);
                     sortie.Write((byte)j.Moment);
-                    sortie.Write((byte)((j.EstMaire ? DrapeauMaire : 0) | (j.NeVotePlus ? DrapeauNeVotePlus : 0)));
+                    sortie.Write((byte)((j.EstMaire ? DrapeauMaire : 0) | (j.NeVotePlus ? DrapeauNeVotePlus : 0)
+                                        | (j.Scrutin != null ? DrapeauScrutin : 0)
+                                        | (j.Resultat != null ? DrapeauResultat : 0)));
                     sortie.Write((byte)j.Cartes.Count);
                     foreach (var c in j.Cartes)
                     {
@@ -92,6 +95,25 @@ namespace LoupGarou.Salon
                     }
                     sortie.Write((byte)j.Notes.Count);
                     foreach (var s in j.Notes) sortie.Write(s);
+                    if (j.Resultat != null)
+                    {
+                        sortie.Write(j.Resultat.Numero);
+                        sortie.Write(j.Resultat.Titre);
+                        sortie.Write((byte)j.Resultat.Lignes.Count);
+                        foreach (var l in j.Resultat.Lignes) sortie.Write(l);
+                    }
+                    if (j.Scrutin == null) break;
+                    sortie.Write(j.Scrutin.Numero);
+                    sortie.Write((byte)((j.Scrutin.EstElection ? DrapeauElection : 0) | (j.Scrutin.AVote ? DrapeauAVote : 0)
+                                        | (j.Scrutin.AbstentionPermise ? DrapeauAbstention : 0)));
+                    sortie.Write(j.Scrutin.Recus);
+                    sortie.Write((byte)j.Scrutin.Candidats.Count);
+                    foreach (var c in j.Scrutin.Candidats) sortie.Write(c);
+                    break;
+                case BulletinJoueur b:
+                    sortie.Write((byte)Genre.Bulletin);
+                    sortie.Write(b.Scrutin);
+                    sortie.Write(b.Choix);
                     break;
                 default:
                     throw new ArgumentException("Message inconnu.", nameof(message));
@@ -122,6 +144,8 @@ namespace LoupGarou.Salon
                         return new RefusEntree(entree.ReadString());
                     case Genre.Joueur:
                         return LireJoueur(entree);
+                    case Genre.Bulletin:
+                        return new BulletinJoueur(entree.ReadInt32(), entree.ReadString());
                     default:
                         return null;
                 }
@@ -149,8 +173,34 @@ namespace LoupGarou.Salon
             if (n > ListeMax) return null;
             var notes = new List<string>();
             for (int i = 0; i < n; i++) notes.Add(entree.ReadString());
+
+            ResultatJoueur resultat = null;
+            if ((drapeaux & DrapeauResultat) != 0)
+            {
+                int numero = entree.ReadInt32();
+                var titre = entree.ReadString();
+                n = entree.ReadByte();
+                if (n > ListeMax) return null;
+                var lignes = new List<string>();
+                for (int i = 0; i < n; i++) lignes.Add(entree.ReadString());
+                resultat = new ResultatJoueur(numero, titre, lignes);
+            }
+
+            ScrutinJoueur scrutin = null;
+            if ((drapeaux & DrapeauScrutin) != 0)
+            {
+                int numero = entree.ReadInt32();
+                byte vote = entree.ReadByte();
+                int recus = entree.ReadInt32();
+                n = entree.ReadByte();
+                if (n > ListeMax) return null;
+                var candidats = new List<string>();
+                for (int i = 0; i < n; i++) candidats.Add(entree.ReadString());
+                scrutin = new ScrutinJoueur(numero, (vote & DrapeauElection) != 0, candidats, (vote & DrapeauAVote) != 0, recus,
+                    (vote & DrapeauAbstention) != 0);
+            }
             return new EtatJoueur(moment, cartes, notes,
-                (drapeaux & DrapeauMaire) != 0, (drapeaux & DrapeauNeVotePlus) != 0);
+                (drapeaux & DrapeauMaire) != 0, (drapeaux & DrapeauNeVotePlus) != 0, scrutin, resultat);
         }
     }
 }

@@ -51,16 +51,25 @@ namespace LoupGarou.Salon
         public bool EstMaire { get; }
         public bool NeVotePlus { get; }
 
+        /// <summary>Le vote ouvert dans l'application, ou null si ce joueur n'a pas à voter.</summary>
+        public ScrutinJoueur Scrutin { get; }
+
+        /// <summary>Le nombre de voix du dernier vote, si cette partie le montre, ou null.</summary>
+        public ResultatJoueur Resultat { get; }
+
         public int Vies => Cartes.Count(c => !c.Perdue);
 
         public EtatJoueur(MomentPartie moment, IEnumerable<CarteJoueur> cartes = null, IEnumerable<string> notes = null,
-            bool estMaire = false, bool neVotePlus = false)
+            bool estMaire = false, bool neVotePlus = false, ScrutinJoueur scrutin = null,
+            ResultatJoueur resultat = null)
         {
             Moment = moment;
             Cartes = (cartes ?? Enumerable.Empty<CarteJoueur>()).ToList();
             Notes = (notes ?? Enumerable.Empty<string>()).ToList();
             EstMaire = estMaire;
             NeVotePlus = neVotePlus;
+            Scrutin = scrutin;
+            Resultat = resultat;
         }
 
         /// <summary>
@@ -83,7 +92,8 @@ namespace LoupGarou.Salon
 
             // Les liens se découvrent pendant la première nuit : rien à dire à la distribution.
             var notes = moment == MomentPartie.Distribution ? new List<string>() : NotesDe(partie, joueur);
-            return new EtatJoueur(moment, cartes, notes, partie.Maire == joueur, !joueur.PeutVoter);
+            return new EtatJoueur(moment, cartes, notes, partie.Maire == joueur, !joueur.PeutVoter,
+                ScrutinJoueur.Pour(pilote, joueur), ResultatJoueur.Pour(pilote));
         }
 
         static MomentPartie MomentDe(PiloteMJ pilote)
