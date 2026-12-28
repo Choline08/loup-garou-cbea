@@ -83,10 +83,19 @@ adresses qu'un jeu peut joindre. Si la liaison bloque quand même :
 6. **Visibility & access** : choisis **Restricted** et mets un **mot de passe**.
 7. Enregistre, puis refais la partie 5 avec cette adresse.
 
+## Mettre à jour le jeu publié
+
+1. Refais la partie 2 avec le nouveau ZIP, puis attends la fin de la compilation dans Unity.
+2. **File > Build Profiles**, profil **Web - Mobile - Release**, puis **Build And Run** dans le même
+   dossier `BuildWeb`. Sans cette étape, Unity Play recevrait l'ancienne version.
+3. Vérifie le changement dans la page qui s'ouvre sur ton PC.
+4. Clique sur **Publish to Play**, choisis **Update existing game** et ton jeu, puis **Publish**.
+   L'adresse reste la même.
+5. Vérifie que la visibilité est toujours **Unlisted** avec ton mot de passe, puis enregistre.
+6. Sur chaque téléphone, ferme l'onglet du jeu et rouvre l'adresse.
+
 ## Bon à savoir
 
-- À chaque nouvelle version du code, refais les parties 2 et 3, puis **Publish to Play** en choisissant
-  **Update existing game** : l'adresse reste la même.
 - Si Safari recharge la page et oublie le téléphone, le MJ clique sur **Autoriser un autre téléphone**
   à côté du pseudo, puis le joueur entre de nouveau avec le même pseudo.
 - Le bouton **Copier le code** n'existe pas dans la version Web : le MJ dicte le code.

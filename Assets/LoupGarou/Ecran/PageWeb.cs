@@ -42,9 +42,8 @@ namespace LoupGarou.Ecran
 #endif
 
         static readonly Dictionary<string, int> champs = new Dictionary<string, int>();
-        static Rect zoneVisible = new Rect(0, 0, 1, 1);
-        static Vector2 origine, unite;
-        static float largeurEcran, hauteurEcran;
+        static Rect pageDefilante;
+        static Vector2 ecran, coinZone, defilementZone;
         static int masquagesVus;
         static bool allume;
 
@@ -73,20 +72,21 @@ namespace LoupGarou.Ecran
             return true;
         }
 
-        /// <summary>À appeler au début de OnGUI, juste après le réglage de GUI.matrix.</summary>
-        public static void Debut(float largeur, float hauteur)
+        /// <summary>
+        /// À appeler dans OnGUI juste après BeginScrollView : taille de l'écran, coin de la zone
+        /// (BeginArea) et défilement, tous en unités de l'interface.
+        /// </summary>
+        public static void DebutZone(float largeur, float hauteur, Vector2 coin, Vector2 defilement)
         {
-            if (!Active || Event.current.type != EventType.Repaint) return;
-            largeurEcran = largeur;
-            hauteurEcran = hauteur;
-            origine = GUIUtility.GUIToScreenPoint(Vector2.zero);
-            unite = GUIUtility.GUIToScreenPoint(Vector2.one) - origine;
+            ecran = new Vector2(largeur, hauteur);
+            coinZone = coin;
+            defilementZone = defilement;
         }
 
-        /// <summary>À appeler juste après EndScrollView : un champ sorti de la zone par défilement ne se touche plus.</summary>
-        public static void ZoneDefilante()
+        /// <summary>À appeler juste après EndScrollView, pour retenir où la page défilante est posée.</summary>
+        public static void FinZone()
         {
-            if (Active && Event.current.type == EventType.Repaint) zoneVisible = Fraction(GUILayoutUtility.GetLastRect());
+            if (Active && Event.current.type == EventType.Repaint) pageDefilante = GUILayoutUtility.GetLastRect();
         }
 
         /// <summary>À appeler dans Update : retire les champs qui ne sont plus à l'écran.</summary>
@@ -109,21 +109,22 @@ namespace LoupGarou.Ecran
             if (Event.current.type != EventType.Repaint) return valeur;
             style.Draw(place, valeur, false, false, false, false);
 
-            var f = Fraction(place);
-            const float marge = 0.002f;
-            if (f.yMin < zoneVisible.yMin - marge || f.yMax > zoneVisible.yMax + marge) return valeur;
+            var r = SurEcran(place, coinZone, pageDefilante.position, defilementZone);
+            // Un champ sorti de la page par défilement ne se touche plus.
+            const float marge = 1f;
+            float haut = coinZone.y + pageDefilante.yMin, bas = coinZone.y + pageDefilante.yMax;
+            if (r.yMin < haut - marge || r.yMax > bas + marge) return valeur;
             champs[nom] = Time.frameCount;
-            return LG_ChampPlacer(nom, valeur, max, majuscules ? 1 : 0, f.x, f.y, f.width, f.height) == 1
+            return LG_ChampPlacer(nom, valeur, max, majuscules ? 1 : 0,
+                    r.x / ecran.x, r.y / ecran.y, r.width / ecran.x, r.height / ecran.y) == 1
                 ? LG_ChampLire(nom) : valeur;
         }
 
-        /// <summary>Un rectangle de l'interface, en fractions de l'écran.</summary>
-        static Rect Fraction(Rect r)
-        {
-            var a = GUIUtility.GUIToScreenPoint(r.min) - origine;
-            var b = GUIUtility.GUIToScreenPoint(r.max) - origine;
-            return Rect.MinMaxRect(a.x / unite.x / largeurEcran, a.y / unite.y / hauteurEcran,
-                                   b.x / unite.x / largeurEcran, b.y / unite.y / hauteurEcran);
-        }
+        /// <summary>
+        /// Place d'un champ sur l'écran, en unités de l'interface. On l'additionne nous-mêmes :
+        /// avec GUIUtility.GUIToScreenPoint, les champs réagissaient au-dessus de leur dessin (iPhone et PC).
+        /// </summary>
+        internal static Rect SurEcran(Rect place, Vector2 coin, Vector2 page, Vector2 defilement) =>
+            new Rect(coin + page - defilement + place.position, place.size);
     }
 }

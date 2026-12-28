@@ -77,7 +77,6 @@ namespace LoupGarou.Ecran
             PreparerStyles();
             GUI.matrix = Matrix4x4.Scale(new Vector3(zoom, zoom, 1f));
             float largeur = Screen.width / zoom, hauteur = Screen.height / zoom;
-            PageWeb.Debut(largeur, hauteur);
 
             // Sur téléphone, glisser le doigt fait défiler la page.
             if (Application.isMobilePlatform && Event.current.type == EventType.MouseDrag)
@@ -97,6 +96,7 @@ namespace LoupGarou.Ecran
             GUILayout.BeginArea(new Rect(8, 8, largeur - 16, hauteur - 16));
             DessinerEnTete();
             defilement = GUILayout.BeginScrollView(defilement);
+            PageWeb.DebutZone(largeur, hauteur, new Vector2(8, 8), defilement);
 
             if (pilote == null) DessinerPreparation();
             else if (onglet == 1) DessinerJoueurs();
@@ -105,7 +105,7 @@ namespace LoupGarou.Ecran
             else DessinerDeroule();
 
             GUILayout.EndScrollView();
-            PageWeb.ZoneDefilante();
+            PageWeb.FinZone();
             if (Event.current.type == EventType.Repaint) DessinerFondu(GUILayoutUtility.GetLastRect());
             GUILayout.EndArea();
         }

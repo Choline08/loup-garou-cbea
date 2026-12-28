@@ -56,7 +56,6 @@ namespace LoupGarou.Ecran
             PreparerStyles();
             GUI.matrix = Matrix4x4.Scale(new Vector3(zoom, zoom, 1f));
             float largeur = Screen.width / zoom, hauteur = Screen.height / zoom;
-            PageWeb.Debut(largeur, hauteur);
             if (affichage.EnPartie)
             {
                 if (affichage.Dessiner(largeur, hauteur)) entree.Quitter();
@@ -74,6 +73,7 @@ namespace LoupGarou.Ecran
             DessinCarte.Fond(new Rect(feuille.x + 3, feuille.y + 3, l - 6, h - 6), Theme.Creme);
             GUILayout.BeginArea(new Rect(feuille.x + 16, feuille.y + 16, l - 32, h - 32));
             defilement = GUILayout.BeginScrollView(defilement);
+            PageWeb.DebutZone(largeur, hauteur, new Vector2(feuille.x + 16, feuille.y + 16), defilement);
 
             if (entree == null) DessinerChoix();
             else if (entree.Etat != null) DessinerSalle(entree.Etat);
@@ -81,7 +81,7 @@ namespace LoupGarou.Ecran
             else DessinerEntree();
 
             GUILayout.EndScrollView();
-            PageWeb.ZoneDefilante();
+            PageWeb.FinZone();
             GUILayout.EndArea();
         }
 
