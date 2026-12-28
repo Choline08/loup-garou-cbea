@@ -64,8 +64,8 @@ Si quelque chose bloque, envoie une capture de l'iPhone et la dernière ligne af
 
 ### Si le joueur reste bloqué sur « Liaison avec l'appareil du MJ… »
 
-Unity Play impose ses propres règles sur les adresses qu'un jeu peut joindre, et d'autres créateurs y
-ont eu des connexions refusées. Nous ne savons pas encore si le relais du jeu est accepté.
+Lors de notre contrôle du 28 décembre 2026, les pages de jeu de Unity Play ne limitaient pas les
+adresses qu'un jeu peut joindre. Si la liaison bloque quand même :
 
 1. Garde Unity en **▶ Play** avec la salle ouverte.
 2. Sur le PC, ouvre la page Unity Play du jeu et essaie d'entrer comme joueur. Si ça bloque aussi,
