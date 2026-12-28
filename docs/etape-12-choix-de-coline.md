@@ -7,6 +7,9 @@
 - L'Ange gagne s'il est désigné au premier vote, même si sa carte Idiot lui évite de perdre une carte.
 - Avec l'option « Personne n'est éliminé » en cas d'égalité, il n'y a plus de maire ni d'élection.
 
+- CBEA : si les loups et la potion de mort visent le même joueur, il perd ses deux vies la même nuit. La protection
+  du Salvateur annule toujours les deux attaques. Si la Sorcière sauve d'abord ce joueur, il ne perd qu'une carte.
+
 **Écran du MJ**
 
 - En bas du **Déroulé**, un bouton **Annuler la dernière action** dit ce qu'il va défaire. Il faut le toucher deux

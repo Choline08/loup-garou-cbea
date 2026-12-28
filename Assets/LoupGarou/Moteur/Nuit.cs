@@ -28,7 +28,7 @@ namespace LoupGarou.Moteur
     /// <summary>Ce que l'application propose au MJ au réveil du village.</summary>
     public sealed class ResultatAube
     {
-        /// <summary>Joueurs qui perdent une carte à cause des attaques de la nuit (une seule chacun).</summary>
+        /// <summary>Joueurs attaqués pendant la nuit : une carte perdue chacun. Un joueur y figure deux fois s'il en perd deux.</summary>
         public List<Joueur> PerdentUneCarte { get; } = new List<Joueur>();
         public bool OursGrogne { get; internal set; }
     }
@@ -221,7 +221,8 @@ namespace LoupGarou.Moteur
 
         /// <summary>
         /// Calcule les pertes de la nuit sans les appliquer, pour que le MJ les vérifie.
-        /// Une seule carte perdue par joueur. La protection annule l'attaque des loups et la
+        /// Une carte perdue par joueur, sauf en CBEA quand la Sorcière empoisonne la victime des loups :
+        /// elle perd alors ses deux vies (règle de Coline). La protection annule l'attaque des loups et la
         /// potion de mort (pas le tir du Chasseur, qui a lieu le jour, ni la chaîne des amoureux).
         /// </summary>
         public ResultatAube CalculerAube()
@@ -232,13 +233,13 @@ namespace LoupGarou.Moteur
             if (CibleSorciere != null) attaques.Add(CibleSorciere);
 
             var resultat = new ResultatAube();
-            foreach (var j in attaques.Distinct())
+            foreach (var j in partie.Variante == Variante.CBEA ? attaques : attaques.Distinct())
                 if (j != Protege) resultat.PerdentUneCarte.Add(j);
             return resultat;
         }
 
         /// <summary>
-        /// Applique l'aube. Le MJ peut passer une liste corrigée à la main ;
+        /// Applique l'aube. Le MJ peut passer une liste corrigée à la main (un joueur deux fois : deux cartes) ;
         /// sinon on applique le calcul de <see cref="CalculerAube"/>.
         /// </summary>
         public ResultatAube ConfirmerAube(IEnumerable<Joueur> pertesCorrigees = null)
@@ -247,7 +248,7 @@ namespace LoupGarou.Moteur
             if (pertesCorrigees != null)
             {
                 resultat.PerdentUneCarte.Clear();
-                resultat.PerdentUneCarte.AddRange(pertesCorrigees.Distinct());
+                resultat.PerdentUneCarte.AddRange(pertesCorrigees);
             }
 
             if (SorciereSauve) partie.PotionVieUtilisee = true;
@@ -255,7 +256,7 @@ namespace LoupGarou.Moteur
             partie.DernierProtege = Protege;
             partie.DerniereCibleGourgandine = CibleGourgandine;
 
-            // La limite d'une carte par nuit vaut pour les attaques, pas pour les chaînes (amoureux).
+            // Les chaînes (amoureux) s'ajoutent aux pertes dues aux attaques.
             foreach (var j in resultat.PerdentUneCarte)
                 partie.PerdreUneCarte(j, "attaque de la nuit");
 

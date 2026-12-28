@@ -597,7 +597,9 @@ namespace LoupGarou.MJ
             {
                 var aime = Partie.AmoureuxDe(j);
                 string pourquoi;
-                if (cibles.Contains(j))
+                if (nouvelles[j].Count > 1 && cibles.Count(c => c == j) > 1)
+                    pourquoi = "deux attaques dans la nuit";
+                else if (cibles.Contains(j))
                     pourquoi = nouvelles[j].Count > 1 && aime != null && !aime.EstEnJeu
                         ? $"{cause}, puis son amoureux {aime} est éliminé"
                         : cause;

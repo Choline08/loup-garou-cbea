@@ -46,8 +46,8 @@ namespace LoupGarou.Ecran
         string idEtapeDuChoix;
         ChoixEtape choix = new ChoixEtape();
 
-        // Aube : joueurs cochés comme perdant une carte
-        HashSet<Joueur> pertesAube = new HashSet<Joueur>();
+        // Aube : joueurs qui perdent une carte, deux fois dans la liste pour ceux qui en perdent deux
+        List<Joueur> pertesAube = new List<Joueur>();
 
         // Jour
         Joueur selectionJour;
@@ -681,7 +681,7 @@ namespace LoupGarou.Ecran
                 GUILayout.Label(pilote.Consigne(null), encadre);
                 DessinerEffetsDeLaNuit();
                 if (BoutonPrincipal("Calculer le réveil du village") && pilote.CalculerAube())
-                    pertesAube = new HashSet<Joueur>(pilote.AubeProposee.PerdentUneCarte);
+                    pertesAube = new List<Joueur>(pilote.AubeProposee.PerdentUneCarte);
                 return;
             }
 
@@ -850,20 +850,25 @@ namespace LoupGarou.Ecran
             FinEncart();
 
             DebutEncart(Theme.FondMatin, "Avant de réveiller le village", "Vérifie les pertes de la nuit");
-            GUILayout.Label("Touche les joueurs attaqués qui perdent une carte (en couleur : perd une carte). " +
+            bool cbea = pilote.Partie.Variante == Variante.CBEA;
+            GUILayout.Label("Touche les joueurs attaqués qui perdent une carte (en couleur). " +
+                            (cbea ? "Touche encore pour deux cartes, puis encore pour aucune. " : "") +
                             "Les amoureux sont ajoutés automatiquement à la confirmation.", petit);
             foreach (var j in pilote.JoueursEnJeu)
             {
-                bool coche = pertesAube.Contains(j);
+                int pertes = Mathf.Min(pertesAube.Count(x => x == j), j.CartesRestantes);
                 var aime = pilote.Partie.AmoureuxDe(j);
-                string chaine = aime != null && aime.EstEnJeu ? $" ; son amoureux {aime} sera touché aussi" : "";
+                string chaine = aime != null && aime.EstEnJeu ? pertes < j.CartesRestantes ? $" ; son amoureux {aime} sera touché aussi" : $" ; son amoureux {aime} sera éliminé aussi" : "";
+                string texte = pertes == 0 ? j.Pseudo
+                    : pertes == 1 ? $"{j} perd {j.ProchaineCarteAPerdre.Definition.Nom}{chaine}"
+                    : $"{j} perd ses deux cartes{chaine}";
                 GUILayout.BeginHorizontal();
                 Vignette(j.ProchaineCarteAPerdre.Definition, 60);
-                bool nouveau = GUILayout.Toggle(coche, coche ? $"{j} perd {j.ProchaineCarteAPerdre.Definition.Nom}{chaine}" : j.Pseudo,
-                    GUI.skin.button, GUILayout.MinHeight(60));
+                bool touche = GUILayout.Toggle(pertes > 0, texte, GUI.skin.button, GUILayout.MinHeight(60)) != pertes > 0;
                 GUILayout.EndHorizontal();
-                if (nouveau && !coche) pertesAube.Add(j);
-                if (!nouveau && coche) pertesAube.Remove(j);
+                if (!touche) continue;
+                if (pertes < j.CartesRestantes) pertesAube.Add(j);
+                else pertesAube.RemoveAll(x => x == j);
             }
             FinEncart();
             if (BoutonPrincipal("Confirmer : le village se réveille"))
@@ -1025,7 +1030,7 @@ namespace LoupGarou.Ecran
             idEtapeDuChoix = null;
             selectionJour = votantSaisi = null;
             urneAffichee = 0;
-            if (pilote.AubeProposee != null) pertesAube = new HashSet<Joueur>(pilote.AubeProposee.PerdentUneCarte);
+            if (pilote.AubeProposee != null) pertesAube = new List<Joueur>(pilote.AubeProposee.PerdentUneCarte);
         }
 
         /// <summary>Quand les débats sont finis, le MJ affiche « Vote en cours » sur les téléphones.</summary>

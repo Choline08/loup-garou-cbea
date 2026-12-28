@@ -189,6 +189,30 @@ public class PiloteMJTests
         Assert.That(p.AubeProposee.PerdentUneCarte, Is.EqualTo(new[] { a.Chloe }));
     }
 
+    [Test]
+    public void Loups_et_potion_de_mort_le_MJ_voit_deux_pertes_annonce_sans_cause_et_peut_annuler()
+    {
+        var (a, p) = Nouvelle();
+        PasserJusquA(p, IdsCartes.LoupGarou);
+        p.ValiderEtape(new ChoixEtape { Joueur1 = a.David });
+        PasserJusquA(p, IdsCartes.Sorciere);
+        p.ValiderEtape(new ChoixEtape { Joueur1 = a.David });
+        PasserJusquA(p, null!);
+        p.CalculerAube();
+        Assert.That(p.AubeProposee.PerdentUneCarte, Is.EqualTo(new[] { a.David, a.David }));
+
+        p.ConfirmerAube();
+        Assert.That(a.David.EstEnJeu, Is.False);
+        var matin = p.AnnoncesDuJour.Single();
+        Assert.That(matin.Lignes[0], Is.EqualTo("David perd ses cartes Voyante et Villageois. David est éliminé."));
+        Assert.That(matin.PourLeMJ[0], Is.EqualTo("David perd Voyante et Villageois : deux attaques dans la nuit."));
+
+        p.Annuler();
+        Assert.That(a.David.CartesRestantes, Is.EqualTo(2));
+        p.ConfirmerAube(new[] { a.David }); // le MJ peut ramener la perte à une carte
+        Assert.That(a.David.CartesRestantes, Is.EqualTo(1));
+    }
+
     static void NuitVide(PiloteMJ p)
     {
         PasserJusquA(p, null!);

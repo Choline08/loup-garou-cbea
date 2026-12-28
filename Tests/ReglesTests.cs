@@ -81,11 +81,35 @@ public class ViesTests
 public class NuitTests
 {
     [Test]
-    public void FAQ_attaque_par_les_loups_et_la_Sorciere_une_seule_carte_perdue()
+    public void Loups_et_potion_de_mort_sur_le_meme_joueur_deux_vies_perdues()
     {
+        // Règle de Coline (28/12), qui remplace la réponse de la FAQ (une seule carte).
         var a = new Aide();
         a.Nuit(n => { n.LoupsChoisissent(a.David); n.SorciereUtilisePotionDeMort(a.David); });
+        Assert.That(a.David.EstEnJeu, Is.False);
+        Assert.That(a.Partie.JoueursEnJeu.Sum(j => j.CartesRestantes), Is.EqualTo(14));
+    }
+
+    [Test]
+    public void Victime_des_loups_sauvee_puis_empoisonnee_une_seule_carte_perdue()
+    {
+        var a = new Aide();
+        a.Nuit(n =>
+        {
+            n.LoupsChoisissent(a.David);
+            n.SorciereUtilisePotionDeVie();
+            n.SorciereUtilisePotionDeMort(a.David);
+        });
         Assert.That(a.David.CartesRestantes, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void Le_Chasseur_attaque_par_les_loups_et_la_Sorciere_tire_quand_meme_une_fois()
+    {
+        var a = new Aide();
+        a.Nuit(n => { n.LoupsChoisissent(a.Emma); n.SorciereUtilisePotionDeMort(a.Emma); });
+        Assert.That(a.Emma.EstEnJeu, Is.False);
+        Assert.That(a.Partie.DecisionsEnAttente.Select(d => d.Type), Is.EqualTo(new[] { TypeDecision.ChasseurDoitTirer }));
     }
 
     [Test]
