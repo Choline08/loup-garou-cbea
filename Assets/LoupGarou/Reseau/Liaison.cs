@@ -53,6 +53,11 @@ namespace LoupGarou.Reseau
 
             var objet = new GameObject("Réseau");
             Transport = objet.AddComponent<UnityTransport>();
+#if UNITY_WEBGL
+            // Un navigateur ne parle au relais qu'en WebSocket. Vaut aussi dans l'éditeur quand la
+            // plateforme choisie est Web : les services Unity y préparent la même liaison.
+            Transport.UseWebSockets = true;
+#endif
             Reseau = objet.AddComponent<NetworkManager>();
             // Ni scène ni objet partagé : l'application n'échange que ses propres messages.
             Reseau.NetworkConfig = new NetworkConfig { NetworkTransport = Transport, EnableSceneManagement = false };

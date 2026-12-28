@@ -102,3 +102,10 @@ La première nuit, le MJ envoie au Voleur les cartes hors jeu, le Voleur en choi
 le MJ valide l'échange. C'est la seule exception à « la nuit, rien d'autre que « c'est la nuit » » : les autres
 joueurs ne reçoivent rien. `PiloteMJ` garde le choix en attente et `VoleurJoueur.cs` (dans `Salon/`) définit ce
 qui circule. Tests : `Tests/VoleurSurTelephoneTests.cs`. Guide : [docs/etape-8-voleur.md](docs/etape-8-voleur.md).
+
+## Étape 9 : essayer sur iPhone
+
+Une version Web s'ouvre dans Safari, sans Mac ni compte développeur Apple. `Ecran/PageWeb.cs` et
+`Plugins/WebGL/LoupGarouWeb.jslib` gèrent ce que Unity ne fait pas seul dans un navigateur : clavier,
+taille de l'interface, écran allumé, cartes recachées quand la page est masquée.
+Pas à pas : [docs/etape-9-iphone.md](docs/etape-9-iphone.md).
