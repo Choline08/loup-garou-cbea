@@ -35,6 +35,58 @@ namespace LoupGarou.Ecran
             Titre(new Rect(x, y, large, l * 0.17f), nom, l * 0.145f, Theme.Noir);
             y += l * 0.18f;
             Texte(new Rect(x, y, large, cadre.yMax - bord * 2 - y), texte, l * 0.085f, Theme.Noir);
+            Dechirer(image, new Rect(cadre.x, image.center.y - l * 0.09f, l, l * 0.18f), l, perte);
+        }
+
+        /// <summary>
+        /// La carte en plein écran, sur un téléphone à l'horizontale : l'image à gauche, le nom en très gros
+        /// à droite, pour être lue de l'autre côté de la table.
+        /// </summary>
+        public static void GrandeFace(Rect cadre, string id, string etiquette, string nom, string texte, string consigne, float perte = 0)
+        {
+            float h = cadre.height, cote = Mathf.Min(h, cadre.width * 0.5f);
+            Fond(cadre, Theme.Creme);
+            var image = new Rect(cadre.x, cadre.y, cote, h);
+            Fond(image, Theme.Noir);
+            Image(image, id);
+            Fond(new Rect(image.xMax, cadre.y, h * 0.015f, h), Theme.Noir);
+
+            var droite = new Rect(image.xMax + h * 0.015f, cadre.y, cadre.xMax - image.xMax - h * 0.015f, h);
+            var bandeau = new Rect(droite.x, droite.y, droite.width, h * 0.15f);
+            Fond(bandeau, etiquette == "Pouvoir" ? Theme.Vert : Theme.Rouge);
+            Texte(bandeau, etiquette.ToUpperInvariant(), h * 0.09f, Theme.Creme, true);
+
+            float x = droite.x + h * 0.04f, large = droite.width - h * 0.08f;
+            Titre(new Rect(x, cadre.y + h * 0.17f, large, h * 0.42f), nom, h * 0.3f, Theme.Noir);
+            Texte(new Rect(x, cadre.y + h * 0.6f, large, h * 0.28f), texte, h * 0.075f, Theme.Noir);
+            Texte(new Rect(x, cadre.y + h * 0.89f, large, h * 0.09f), consigne, h * 0.05f, Theme.Rouge, true);
+            Dechirer(image, new Rect(image.x, image.center.y - h * 0.1f, cote, h * 0.2f), cote, perte);
+        }
+
+        /// <summary>Le dos de la carte en plein écran, vu pendant qu'elle se retourne.</summary>
+        static void GrandDos(Rect cadre, string etiquette)
+        {
+            float cote = Mathf.Min(cadre.height, cadre.width * 0.5f);
+            Fond(cadre, Theme.Noir);
+            Image(new Rect(cadre.x, cadre.center.y - cote / 2, cote, cote), "dos");
+            Titre(new Rect(cadre.x + cote, cadre.y, cadre.width - cote, cadre.height), etiquette, cadre.height * 0.25f, Theme.Creme);
+        }
+
+        /// <summary>La carte en plein écran pendant qu'elle se retourne (face : 0 de dos, 1 de face).</summary>
+        public static void GrandeRetournee(Rect cadre, CarteJoueur carte, float face, float perte)
+        {
+            face = Doux(face);
+            var avant = Agrandir(cadre.center, Mathf.Max(0.02f, Mathf.Abs(Mathf.Cos(face * Mathf.PI))), 1);
+            if (face > 0.5f)
+                GrandeFace(cadre, carte.Id, carte.Etiquette, carte.Nom, carte.Texte,
+                    carte.Perdue ? "Touche pour revenir" : "Touche pour cacher", perte);
+            else GrandDos(cadre, carte.Etiquette);
+            GUI.matrix = avant;
+        }
+
+        /// <summary>L'image se déchire, puis le tampon « PERDUE » s'y pose (perte : 0 intacte, 1 déchirée).</summary>
+        static void Dechirer(Rect image, Rect marque, float l, float perte)
+        {
             if (perte <= 0) return;
 
             Fond(image, new Color(0.08f, 0.07f, 0.06f, 0.6f * Doux(perte)));
@@ -45,7 +97,6 @@ namespace LoupGarou.Ecran
 
             float tampon = Doux((perte - 0.6f) / 0.4f);
             if (tampon <= 0) return;
-            var marque = new Rect(cadre.x, image.center.y - l * 0.09f, l, l * 0.18f);
             var avant = Agrandir(marque.center, 1, 0.3f + 0.7f * tampon);
             Fond(marque, Theme.Rouge);
             Texte(marque, "PERDUE", l * 0.12f, Theme.Creme, true);
@@ -102,7 +153,7 @@ namespace LoupGarou.Ecran
         /// <summary>La petite image d'une carte dans une ligne de l'écran du MJ.</summary>
         public static void Vignette(DefinitionCarte carte, float cote, bool perdue = false)
         {
-            var zone = GUILayoutUtility.GetRect(cote, cote, GUILayout.Width(cote), GUILayout.Height(cote));
+            var zone = GUILayoutUtility.GetRect(cote, cote, new GUIStyle { margin = new RectOffset(3, 3, 3, 3) }, GUILayout.Width(cote), GUILayout.Height(cote));
             if (carte == null) return;
             Image(zone, carte.Id);
             if (!perdue) return;

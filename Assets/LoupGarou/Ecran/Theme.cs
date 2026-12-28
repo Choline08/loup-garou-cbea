@@ -15,13 +15,13 @@ namespace LoupGarou.Ecran
         public static readonly Color Rouge = new Color32(0x8f, 0x2a, 0x31, 0xff);
         public static readonly Color Ocre = new Color32(0xdb, 0xa2, 0x3a, 0xff);
         public static readonly Color Vert = new Color32(0x22, 0x60, 0x5c, 0xff);
-        static readonly Color Brun = new Color32(0x3a, 0x2e, 0x28, 0xff);
+        public static readonly Color Brun = new Color32(0x3a, 0x2e, 0x28, 0xff);
         static readonly Color BrunClair = new Color32(0x55, 0x43, 0x38, 0xff);
 
         static readonly Dictionary<string, Texture2D> images = new Dictionary<string, Texture2D>();
         static GUISkin peau;
         static GUIStyle principal;
-        static Texture2D dechirure;
+        static Texture2D dechirure, rond;
 
         public static Font PoliceTitre { get; private set; }
         public static Font PoliceTexte { get; private set; }
@@ -134,6 +134,24 @@ namespace LoupGarou.Ecran
                 });
                 dechirure.filterMode = FilterMode.Bilinear;
                 return dechirure;
+            }
+        }
+
+        /// <summary>Un disque ocre au bord crème, pour le bouton (i).</summary>
+        public static Texture2D Rond
+        {
+            get
+            {
+                if (rond != null) return rond;
+                rond = Dessiner(96, 96, (x, y) =>
+                {
+                    float r = Mathf.Sqrt((x - 47.5f) * (x - 47.5f) + (y - 47.5f) * (y - 47.5f));
+                    var c = r < 41 ? Ocre : Creme;
+                    c.a = Mathf.Clamp01(47.5f - r);
+                    return c;
+                });
+                rond.filterMode = FilterMode.Bilinear;
+                return rond;
             }
         }
 

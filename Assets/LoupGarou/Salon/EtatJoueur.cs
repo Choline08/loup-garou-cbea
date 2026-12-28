@@ -154,12 +154,13 @@ namespace LoupGarou.Salon
     }
 
     /// <summary>
-    /// Sur le téléphone du joueur : quelles cartes sont retournées. Tout est caché au départ ;
-    /// toucher révèle, retoucher cache.
+    /// Sur le téléphone du joueur : quelle carte est montrée en plein écran. Tout est caché au départ ;
+    /// toucher une carte la révèle en grand, retoucher la referme. Une seule carte à la fois.
     /// </summary>
     public sealed class CartesEnMain
     {
-        readonly HashSet<int> revelees = new HashSet<int>();
+        /// <summary>La carte affichée en plein écran, ou null.</summary>
+        public int? EnGrand { get; private set; }
 
         /// <summary>Les informations privées se cachent et se révèlent comme une carte.</summary>
         public bool NotesVisibles { get; private set; }
@@ -170,26 +171,30 @@ namespace LoupGarou.Salon
         public void Actualiser(EtatJoueur etat)
         {
             if (ReferenceEquals(etat, Etat)) return;
+            var avant = Etat;
             Etat = etat;
             if (etat == null || etat.Moment == MomentPartie.Nuit) ToutCacher();
-            // Si le MJ rend une carte perdue, elle doit revenir face cachée.
-            else revelees.RemoveWhere(i => i >= etat.Cartes.Count || etat.Cartes[i].Perdue);
+            // Carte perdue, rendue ou échangée pendant qu'elle est en grand : on la referme.
+            // Une carte rendue par le MJ doit revenir face cachée.
+            else if (EnGrand is int i && (i >= etat.Cartes.Count || etat.Cartes[i].Perdue != avant.Cartes[i].Perdue
+                                          || etat.Cartes[i].Id != avant.Cartes[i].Id)) EnGrand = null;
         }
 
+        /// <summary>Une carte déjà perdue s'ouvre aussi en grand, pour la montrer à la table.</summary>
         public void Toucher(int carte)
         {
-            if (Etat == null || carte < 0 || carte >= Etat.Cartes.Count || Etat.Cartes[carte].Perdue) return;
-            if (!revelees.Remove(carte)) revelees.Add(carte);
+            if (Etat == null || carte < 0 || carte >= Etat.Cartes.Count) return;
+            EnGrand = EnGrand == carte ? (int?)null : carte;
         }
 
         public void ToucherNotes() => NotesVisibles = !NotesVisibles;
 
         public bool EstVisible(int carte) => Etat != null && carte >= 0 && carte < Etat.Cartes.Count
-                                             && (Etat.Cartes[carte].Perdue || revelees.Contains(carte));
+                                             && (Etat.Cartes[carte].Perdue || EnGrand == carte);
 
         public void ToutCacher()
         {
-            revelees.Clear();
+            EnGrand = null;
             NotesVisibles = false;
         }
     }

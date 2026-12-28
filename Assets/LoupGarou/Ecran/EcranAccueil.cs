@@ -18,6 +18,8 @@ namespace LoupGarou.Ecran
         readonly AffichageJoueur affichage = new AffichageJoueur();
         string code = "", pseudo = "";
         float zoom = 1f;
+        bool demanderFermeture, fermeture;
+        readonly GlisserDuDoigt doigt = new GlisserDuDoigt();
         Vector2 defilement;
         GUIStyle titre, texte, principal, bouton, champ, erreur;
 
@@ -45,7 +47,15 @@ namespace LoupGarou.Ecran
         void Update()
         {
             PageWeb.Actualiser();
-            PageWeb.GarderAllume(entree != null && entree.Etat != null);
+            PageWeb.GarderAllume((entree != null && entree.Etat != null) || (ecranMJ != null && ecranMJ.SalleOuverte));
+            // Le MJ devient joueur : on attend que sa salle soit fermée avant de se connecter ailleurs.
+            if (fermeture && ecranMJ.Abandonner())
+            {
+                fermeture = false;
+                Destroy(ecranMJ);
+                ecranMJ = null;
+                entree = gameObject.AddComponent<EntreeJoueur>();
+            }
             if (PageWeb.VientDEtreCachee()) affichage.ToutCacher();
             affichage.Actualiser(entree != null ? entree.MaPartie : null, Time.unscaledDeltaTime);
         }
@@ -53,32 +63,37 @@ namespace LoupGarou.Ecran
         void OnGUI()
         {
             Theme.Appliquer();
+            if (affichage.EnPartie)
+            {
+                if (affichage.Dessiner()) entree.Quitter();
+                return;
+            }
             PreparerStyles();
             GUI.matrix = Matrix4x4.Scale(new Vector3(zoom, zoom, 1f));
             float largeur = Screen.width / zoom, hauteur = Screen.height / zoom;
-            if (affichage.EnPartie)
-            {
-                if (affichage.Dessiner(largeur, hauteur)) entree.Quitter();
-                return;
-            }
+            defilement.y -= doigt.Deplacement();
 
             Theme.Decor(new Rect(0, 0, largeur, hauteur), "fond-accueil", Theme.Rouge);
-            float haut = DessinerEnseigne(largeur, hauteur);
+            // Téléphone à l'horizontale : le titre à gauche, la feuille à droite.
+            bool couche = largeur > hauteur && hauteur < 500;
+            float haut = DessinerEnseigne(couche ? largeur * 0.42f : largeur, hauteur, couche);
 
             // Le contenu est posé sur une feuille, comme les pages du recueil.
-            float l = Mathf.Min(largeur - 32, 480);
-            float h = entree == null ? Mathf.Min(176, hauteur - haut - 16) : hauteur - haut - 16;
-            var feuille = new Rect((largeur - l) / 2, haut, l, h);
+            float l = couche ? largeur * 0.58f - 16 : Mathf.Min(largeur - 32, 480);
+            float h = entree == null ? Mathf.Min(HauteurChoix, hauteur - haut - 16) : hauteur - haut - (couche ? 8 : 16);
+            var feuille = new Rect(couche ? largeur * 0.42f : (largeur - l) / 2, haut, l, h);
+            float bord = couche ? 10 : 16;
+            if (couche && entree == null) feuille.y = Mathf.Max(8, (hauteur - h) / 2);
             DessinCarte.Fond(feuille, Theme.Noir);
             DessinCarte.Fond(new Rect(feuille.x + 3, feuille.y + 3, l - 6, h - 6), Theme.Creme);
-            GUILayout.BeginArea(new Rect(feuille.x + 16, feuille.y + 16, l - 32, h - 32));
+            GUILayout.BeginArea(new Rect(feuille.x + bord, feuille.y + bord, l - 2 * bord, h - 2 * bord));
             defilement = GUILayout.BeginScrollView(defilement);
-            PageWeb.DebutZone(largeur, hauteur, new Vector2(feuille.x + 16, feuille.y + 16), defilement);
+            PageWeb.DebutZone(largeur, hauteur, new Vector2(feuille.x + bord, feuille.y + bord), defilement);
 
             if (entree == null) DessinerChoix();
             else if (entree.Etat != null) DessinerSalle(entree.Etat);
             else if (entree.EnCours) DessinerAttente();
-            else DessinerEntree();
+            else DessinerEntree(couche);
 
             GUILayout.EndScrollView();
             PageWeb.FinZone();
@@ -99,23 +114,40 @@ namespace LoupGarou.Ecran
             Theme.Couleur(erreur, Theme.Ocre);
         }
 
+        /// <summary>Le MJ est revenu à l'accueil sans fermer sa partie ou sa salle.</summary>
+        bool PartieEnAttente => ecranMJ != null && ecranMJ.EnCours;
+
+        /// <summary>Hauteur de la feuille sur l'écran « Joueur ou MJ ».</summary>
+        float HauteurChoix => demanderFermeture || PartieEnAttente ? 268 : 184;
+
         /// <summary>
         /// Le titre en haut de l'écran, ou l'image Resources/LoupGarou/logo si elle existe.
         /// Renvoie la hauteur où commence le contenu.
         /// </summary>
-        float DessinerEnseigne(float largeur, float hauteur)
+        float DessinerEnseigne(float largeur, float hauteur, bool couche)
         {
             bool accueil = entree == null;
             var logo = accueil ? Theme.Image("logo") : null;
             if (logo != null)
             {
-                float cote = Mathf.Min(largeur - 32, hauteur - 176 - 48);
+                if (couche)
+                {
+                    GUI.DrawTexture(new Rect(16, 16, largeur - 32, hauteur - 32), logo, ScaleMode.ScaleToFit);
+                    return 8;
+                }
+                float cote = Mathf.Min(largeur - 32, hauteur - HauteurChoix - 48);
                 if (cote > 80)
                 {
-                    float y = Mathf.Max(16, (hauteur - 176 - 32 - cote) / 2);
+                    float y = Mathf.Max(16, (hauteur - HauteurChoix - 32 - cote) / 2);
                     GUI.DrawTexture(new Rect((largeur - cote) / 2, y, cote, cote), logo, ScaleMode.ScaleToFit);
                     return y + cote + 16;
                 }
+            }
+            if (couche)
+            {
+                DessinCarte.Titre(new Rect(16, hauteur / 2 - 60, largeur - 32, 70), "Loup-Garou", 54, Theme.Creme);
+                DessinCarte.Texte(new Rect(16, hauteur / 2 + 14, largeur - 32, 28), "V A R I A N T E   C B E A", 20, Theme.Ocre, true);
+                return 8;
             }
             float haut = accueil ? Mathf.Max(16, hauteur * 0.26f) : 16;
             float taille = accueil ? 62 : 38;
@@ -128,17 +160,50 @@ namespace LoupGarou.Ecran
 
         void DessinerChoix()
         {
-            if (GUILayout.Button("Je suis un joueur", principal)) entree = gameObject.AddComponent<EntreeJoueur>();
-            GUILayout.Space(12);
-            if (GUILayout.Button("Je suis le MJ", bouton))
+            if (fermeture)
             {
-                if (ecranMJ == null) ecranMJ = gameObject.AddComponent<EcranMJ>();
-                ecranMJ.enabled = true;
-                enabled = false;
+                GUILayout.Label("Fermeture de la salle…", titre);
+                return;
             }
+            if (demanderFermeture)
+            {
+                GUILayout.Label("Devenir joueur ? Ta partie de MJ sera abandonnée et sa salle fermée pour tout le monde.", texte);
+                GUILayout.Space(8);
+                if (GUILayout.Button("Non, garder ma partie", principal)) demanderFermeture = false;
+                GUILayout.Space(8);
+                if (GUILayout.Button("Oui, abandonner", bouton))
+                {
+                    demanderFermeture = false;
+                    fermeture = true;
+                }
+                return;
+            }
+            bool attente = PartieEnAttente;
+            if (attente)
+            {
+                GUILayout.Label("Ta partie de MJ est gardée. Si la salle est ouverte, les joueurs y restent connectés.", texte);
+                GUILayout.Space(8);
+                if (GUILayout.Button("Reprendre ma partie de MJ", principal)) OuvrirEcranMJ();
+                GUILayout.Space(12);
+            }
+            if (GUILayout.Button("Je suis un joueur", attente ? bouton : principal))
+            {
+                if (attente) demanderFermeture = true;
+                else entree = gameObject.AddComponent<EntreeJoueur>();
+            }
+            if (attente) return;
+            GUILayout.Space(12);
+            if (GUILayout.Button("Je suis le MJ", bouton)) OuvrirEcranMJ();
         }
 
-        void DessinerEntree()
+        void OuvrirEcranMJ()
+        {
+            if (ecranMJ == null) ecranMJ = gameObject.AddComponent<EcranMJ>();
+            ecranMJ.enabled = true;
+            enabled = false;
+        }
+
+        void DessinerEntree(bool couche)
         {
             GUILayout.Label("Rejoindre une partie", titre);
             if (entree.Erreur != null) GUILayout.Label(entree.Erreur, erreur);
@@ -151,6 +216,8 @@ namespace LoupGarou.Ecran
             GUILayout.Label("Ton pseudo", texte);
             pseudo = PageWeb.Champ("Pseudo", pseudo, SalleAttente.LongueurPseudoMax, champ);
             GUILayout.Space(12);
+            // À l'horizontale, la place manque en hauteur : les deux boutons sont côte à côte.
+            if (couche) GUILayout.BeginHorizontal();
             if (GUILayout.Button("Rejoindre", principal))
             {
                 PlayerPrefs.SetString(ClePseudo, pseudo);
@@ -162,6 +229,7 @@ namespace LoupGarou.Ecran
                 Destroy(entree);
                 entree = null;
             }
+            if (couche) GUILayout.EndHorizontal();
         }
 
         void DessinerAttente()
@@ -178,7 +246,7 @@ namespace LoupGarou.Ecran
             GUILayout.Label($"Bienvenue {etat.TonPseudo}", titre);
             GUILayout.Label(etat.PartieLancee
                 ? "La partie commence. Tes cartes arrivent…"
-                : "Tu es dans la salle. Le MJ va bientôt lancer la partie.", texte);
+                : "Tu es dans la salle. Le MJ va bientôt lancer la partie. Les cartes s'affichent à l'horizontale : tourne ton téléphone.", texte);
             GUILayout.Space(12);
             GUILayout.Label($"Joueurs ({etat.Pseudos.Count})", titre);
             foreach (var p in etat.Pseudos) GUILayout.Label("• " + p, texte);
