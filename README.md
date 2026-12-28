@@ -73,7 +73,7 @@ aucune carte ne quitte l'appareil du MJ.
 Le pas à pas est dans [docs/etape-4-ecran-joueur.md](docs/etape-4-ecran-joueur.md). `EtatJoueur`
 décide de ce qu'un joueur a le droit de voir (ses cartes, ses vies, ses notes) et `CartesEnMain` de ce
 qui est retourné sur son écran ; les deux sont testés dans `Tests/EtatJoueurTests.cs`. `SalleMJ` envoie
-à chacun son propre état, et rien d'autre que « c'est la nuit » pendant la nuit.
+à chacun son propre état, et rien d'autre que « c'est la nuit » pendant la nuit (sauf au Voleur, voir l'étape 8).
 
 ## Étape 5 : les visuels
 
@@ -95,3 +95,10 @@ Chaque joueur vote sur son téléphone ; le MJ ouvre le vote, le clôt et valide
 garde les bulletins, `PiloteMJ` les reçoit et `VoteJoueur.cs` (dans `Salon/`) définit ce qui circule. Le
 votant est reconnu par sa connexion, jamais par le contenu du message. Tests : `Tests/VoteSecretTests.cs`.
 Guide : [docs/etape-7-vote-secret.md](docs/etape-7-vote-secret.md).
+
+## Étape 8 : le Voleur choisit sur son téléphone
+
+La première nuit, le MJ envoie au Voleur les cartes hors jeu, le Voleur en choisit une (ou garde la sienne) et
+le MJ valide l'échange. C'est la seule exception à « la nuit, rien d'autre que « c'est la nuit » » : les autres
+joueurs ne reçoivent rien. `PiloteMJ` garde le choix en attente et `VoleurJoueur.cs` (dans `Salon/`) définit ce
+qui circule. Tests : `Tests/VoleurSurTelephoneTests.cs`. Guide : [docs/etape-8-voleur.md](docs/etape-8-voleur.md).

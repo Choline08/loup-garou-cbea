@@ -59,6 +59,14 @@ namespace LoupGarou.MJ
         public bool Sauver { get; set; }
     }
 
+    /// <summary>Ce que le Voleur a choisi sur son téléphone, avant la validation du MJ.</summary>
+    public sealed class ChoixVoleur
+    {
+        /// <summary>La carte à prendre, ou null s'il garde la sienne.</summary>
+        public DefinitionCarte Carte { get; }
+        internal ChoixVoleur(DefinitionCarte carte) { Carte = carte; }
+    }
+
     /// <summary>
     /// Guide le MJ pas à pas pendant une partie hors ligne : ordre de réveil, saisie des choix,
     /// aube, décisions du jour, élection du maire, votes et victoire.
@@ -140,6 +148,8 @@ namespace LoupGarou.MJ
                 JoueurRegarde = null;
                 AubeProposee = null;
                 DernierResultat = null;
+                voleurAppele = false;
+                ChoixDuVoleur = null;
                 Phase = Phase.Nuit;
             });
         }
@@ -232,6 +242,56 @@ namespace LoupGarou.MJ
         public IReadOnlyList<DefinitionCarte> CartesPourLeVoleur =>
             Partie.CartesHorsJeu.Where(c => Partie.Variante == Variante.Classique || c.Type == TypeCarte.Pouvoir)
                 .Distinct().ToList();
+
+        // --- Le Voleur choisit sur son téléphone, le MJ valide
+
+        bool voleurAppele;
+
+        /// <summary>
+        /// Le joueur qui doit choisir sur son téléphone, ou null. Il n'y en a un qu'entre le moment où le
+        /// MJ envoie les cartes et celui où il valide l'échange.
+        /// </summary>
+        public Joueur VoleurQuiChoisit => voleurAppele && EstTourDuVoleur ? Partie.JoueurAvecCarte(IdsCartes.Voleur) : null;
+
+        /// <summary>Le choix reçu du téléphone, que le MJ doit encore valider (null sinon).</summary>
+        public ChoixVoleur ChoixDuVoleur { get; private set; }
+
+        bool EstTourDuVoleur => DistributionTerminee && Phase == Phase.Nuit
+                                && Saisie(EtapeCourante) == TypeSaisie.CarteHorsJeu;
+
+        /// <summary>
+        /// Le Voleur est réveillé : ses cartes au choix s'affichent sur son téléphone, et pas avant, car
+        /// un écran qui s'allume pendant que le village s'endort le trahirait. Sert aussi à le faire rechoisir.
+        /// </summary>
+        public bool FaireChoisirLeVoleur()
+        {
+            if (!EstTourDuVoleur) { Erreur = "Ce n'est pas le tour du Voleur."; return false; }
+            if (CartesPourLeVoleur.Count == 0) { Erreur = "Aucune carte hors jeu ne peut être prise."; return false; }
+            Erreur = null;
+            ChoixDuVoleur = null;
+            voleurAppele = true;
+            return true;
+        }
+
+        /// <summary>
+        /// Choix envoyé par le téléphone de ce joueur (carte null = il garde la sienne). Rien n'est échangé
+        /// avant la validation du MJ. Un choix refusé est ignoré ; un choix reçu ne change plus, sauf si le
+        /// MJ fait rechoisir le Voleur.
+        /// </summary>
+        public bool RecevoirChoixDuVoleur(Joueur joueur, DefinitionCarte carte)
+        {
+            if (joueur == null || joueur != VoleurQuiChoisit || ChoixDuVoleur != null) return false;
+            if (carte != null && !CartesPourLeVoleur.Contains(carte)) return false;
+            ChoixDuVoleur = new ChoixVoleur(carte);
+            return true;
+        }
+
+        /// <summary>Le MJ accepte le choix reçu : l'échange a lieu et l'on passe au rôle suivant.</summary>
+        public bool ValiderChoixDuVoleur()
+        {
+            if (VoleurQuiChoisit == null || ChoixDuVoleur == null) { Erreur = "Le Voleur n'a pas encore choisi."; return false; }
+            return ValiderEtape(new ChoixEtape { Carte = ChoixDuVoleur.Carte });
+        }
 
         /// <summary>
         /// Applique le choix du MJ pour le rôle réveillé. Renvoie faux (avec <see cref="Erreur"/>)

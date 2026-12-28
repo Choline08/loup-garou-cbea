@@ -32,11 +32,17 @@ namespace LoupGarou.Salon
             Texte = texte ?? "";
             Perdue = perdue;
         }
+
+        internal static CarteJoueur De(DefinitionCarte c, Variante variante, bool perdue = false) => new CarteJoueur(
+            c.Id,
+            variante == Variante.Classique ? "Carte" : c.Type == TypeCarte.Race ? "Race" : "Pouvoir",
+            c.Nom, c.Texte, perdue);
     }
 
     /// <summary>
     /// Envoyé par le MJ à un seul joueur : ses propres cartes et ses informations privées.
-    /// La nuit, le message ne contient rien d'autre que « c'est la nuit ».
+    /// La nuit, le message ne contient rien d'autre que « c'est la nuit », sauf pour le Voleur
+    /// pendant qu'il choisit sa carte.
     /// </summary>
     public sealed class EtatJoueur
     {
@@ -57,11 +63,14 @@ namespace LoupGarou.Salon
         /// <summary>Le nombre de voix du dernier vote, si cette partie le montre, ou null.</summary>
         public ResultatJoueur Resultat { get; }
 
+        /// <summary>Les cartes que le Voleur peut prendre. Null pour tous les autres, et hors de son tour.</summary>
+        public OffreVoleur Offre { get; }
+
         public int Vies => Cartes.Count(c => !c.Perdue);
 
         public EtatJoueur(MomentPartie moment, IEnumerable<CarteJoueur> cartes = null, IEnumerable<string> notes = null,
             bool estMaire = false, bool neVotePlus = false, ScrutinJoueur scrutin = null,
-            ResultatJoueur resultat = null)
+            ResultatJoueur resultat = null, OffreVoleur offre = null)
         {
             Moment = moment;
             Cartes = (cartes ?? Enumerable.Empty<CarteJoueur>()).ToList();
@@ -70,6 +79,7 @@ namespace LoupGarou.Salon
             NeVotePlus = neVotePlus;
             Scrutin = scrutin;
             Resultat = resultat;
+            Offre = offre;
         }
 
         /// <summary>
@@ -82,13 +92,11 @@ namespace LoupGarou.Salon
             if (joueur == null) return null;
 
             var moment = MomentDe(pilote);
-            if (moment == MomentPartie.Nuit) return new EtatJoueur(moment);
+            if (moment == MomentPartie.Nuit) return new EtatJoueur(moment, offre: OffreVoleur.Pour(pilote, joueur));
 
             // Les cartes se perdent dans l'ordre Pouvoir puis Race ; à l'écran, la Race vient en premier.
-            var cartes = joueur.Cartes.OrderBy(c => c.Definition.Type).Select(c => new CarteJoueur(
-                c.Definition.Id,
-                partie.Variante == Variante.Classique ? "Carte" : c.Definition.Type == TypeCarte.Race ? "Race" : "Pouvoir",
-                c.Definition.Nom, c.Definition.Texte, c.Perdue));
+            var cartes = joueur.Cartes.OrderBy(c => c.Definition.Type)
+                .Select(c => CarteJoueur.De(c.Definition, partie.Variante, c.Perdue));
 
             // Les liens se découvrent pendant la première nuit : rien à dire à la distribution.
             var notes = moment == MomentPartie.Distribution ? new List<string>() : NotesDe(partie, joueur);

@@ -15,6 +15,7 @@ namespace LoupGarou.Ecran
         readonly CartesEnMain main = new CartesEnMain();
         readonly AnimationsJoueur animations;
         readonly BulletinEnMain bulletin = new BulletinEnMain();
+        readonly VolEnMain vol = new VolEnMain();
         float finConfirmation;
 
         /// <summary>Le joueur a quitté la liste des noms, sans voter, pour revoir ses cartes.</summary>
@@ -27,6 +28,9 @@ namespace LoupGarou.Ecran
         /// <summary>Appelé quand le joueur confirme son vote : à envoyer au MJ.</summary>
         public Action<BulletinJoueur> EnvoyerBulletin { get; set; }
 
+        /// <summary>Appelé quand le Voleur confirme son choix : à envoyer au MJ.</summary>
+        public Action<ChoixVoleurJoueur> EnvoyerVol { get; set; }
+
         public AffichageJoueur() => animations = new AnimationsJoueur(main);
 
         public bool EnPartie => main.Etat != null;
@@ -35,6 +39,7 @@ namespace LoupGarou.Ecran
         {
             main.Actualiser(etat);
             bulletin.Actualiser(etat);
+            vol.Actualiser(etat);
             if (!bulletin.DoitChoisir) cartesPendantLeVote = false;
             // Quand la liste des noms s'ouvre, les cartes se recachent : elles ne doivent pas
             // réapparaître face visible au moment où le joueur confirme.
@@ -58,6 +63,7 @@ namespace LoupGarou.Ecran
         {
             main.ToutCacher();
             bulletin.Cacher();
+            vol.Cacher();
             animations.RetournerSansAttendre();
         }
 
@@ -73,13 +79,79 @@ namespace LoupGarou.Ecran
             return quitter;
         }
 
-        /// <summary>Décor sombre : les écrans ne doivent pas éclairer la pièce. Le même pour tous.</summary>
+        /// <summary>
+        /// Décor sombre : les écrans ne doivent pas éclairer la pièce. Le même pour tous, sauf pour le
+        /// Voleur quand le MJ l'a réveillé.
+        /// </summary>
         void DessinerNuit(float largeur, float hauteur, float opacite)
         {
             Theme.VillageLaNuit(new Rect(0, 0, largeur, hauteur), 0.4f, opacite, animations.Lune);
             var gris = new Color(0.62f, 0.59f, 0.5f, opacite);
+            if (vol.Offre != null && animations.Nuit >= 1)
+            {
+                DessinerVol(new Rect(Marge, Marge, largeur - 2 * Marge, hauteur - 2 * Marge), gris);
+                return;
+            }
             DessinCarte.Titre(new Rect(Marge, hauteur * 0.35f, largeur - 2 * Marge, 60), "Le village dort", 42, gris);
             DessinCarte.Texte(new Rect(Marge, hauteur * 0.35f + 64, largeur - 2 * Marge, 50), "Ferme les yeux et écoute le MJ.", 18, gris);
+        }
+
+        /// <summary>Le Voleur choisit parmi les cartes hors jeu. Tout reste sombre, sauf la carte sélectionnée.</summary>
+        void DessinerVol(Rect zone, Color gris)
+        {
+            const float ecart = 10, bouton = 54;
+            if (!vol.DoitChoisir)
+            {
+                DessinCarte.Titre(new Rect(zone.x, zone.y + zone.height * 0.35f, zone.width, 60),
+                    vol.Offre.Recu ? "Le MJ a ton choix" : "Envoi de ton choix…", 38, gris);
+                DessinCarte.Texte(new Rect(zone.x, zone.y + zone.height * 0.35f + 64, zone.width, 50),
+                    "Ferme les yeux et écoute le MJ.", 18, gris);
+                return;
+            }
+
+            float y = zone.y;
+            DessinCarte.Titre(new Rect(zone.x, y, zone.width, 44), "Quelle carte veux-tu voler ?", 32, gris);
+            y += 44;
+            DessinCarte.Texte(new Rect(zone.x, y, zone.width, 26), "Touche une carte, puis confirme.", 17, gris);
+            y += 26 + ecart;
+
+            // Pas de défilement : on prend le nombre de colonnes qui donne les plus grandes cartes.
+            int n = vol.Offre.Cartes.Count, colonnes = 1;
+            float place = zone.yMax - y - 2 * (bouton + ecart), l = 0;
+            for (int c = 1; c <= n; c++)
+            {
+                int rangs = (n + c - 1) / c;
+                float essai = Mathf.Min((zone.width - (c - 1) * ecart) / c, (place - (rangs - 1) * ecart) / rangs * DessinCarte.Proportion, 420);
+                if (essai <= l) continue;
+                l = essai;
+                colonnes = c;
+            }
+            float h = l / DessinCarte.Proportion, gauche = zone.x + (zone.width - colonnes * l - (colonnes - 1) * ecart) / 2;
+            for (int i = 0; i < n; i++)
+            {
+                var carte = vol.Offre.Cartes[i];
+                var cadre = new Rect(gauche + i % colonnes * (l + ecart), y + i / colonnes * (h + ecart), l, h);
+                bool choisie = vol.Selection == carte.Id;
+                if (choisie) DessinCarte.Fond(new Rect(cadre.x - 4, cadre.y - 4, l + 8, h + 8), Theme.Orange);
+                DessinCarte.Face(cadre, carte.Id, carte.Etiquette, carte.Nom, carte.Texte);
+                if (!choisie) DessinCarte.Fond(cadre, new Color(0, 0, 0, 0.4f));
+                if (GUI.Button(cadre, GUIContent.none, GUIStyle.none)) vol.Selectionner(carte.Id);
+            }
+
+            y = zone.yMax - 2 * bouton - ecart;
+            bool garde = vol.Selection == "";
+            if (GUI.Toggle(new Rect(zone.x, y, zone.width, bouton), garde, "Garder ma carte Voleur",
+                    new GUIStyle(GUI.skin.button) { fontSize = 20 }) != garde) vol.Selectionner("");
+
+            var actif = GUI.enabled;
+            GUI.enabled = vol.Selection != null;
+            if (GUI.Button(new Rect(zone.x, zone.yMax - bouton, zone.width, bouton), "Confirmer mon choix",
+                    new GUIStyle(Theme.Principal) { fontSize = 22 }))
+            {
+                var envoi = vol.Confirmer();
+                if (envoi != null) EnvoyerVol?.Invoke(envoi);
+            }
+            GUI.enabled = actif;
         }
 
         bool DessinerJour(EtatJoueur etat, float largeur, float hauteur)

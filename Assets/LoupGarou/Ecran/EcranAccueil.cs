@@ -31,6 +31,7 @@ namespace LoupGarou.Ecran
         void Start()
         {
             affichage.EnvoyerBulletin = b => { if (entree != null) entree.Voter(b); };
+            affichage.EnvoyerVol = v => { if (entree != null) entree.Voler(v); };
             if (Screen.dpi > 0) zoom = Mathf.Clamp(Screen.dpi / 150f, 1f, 3.5f);
             pseudo = PlayerPrefs.GetString(ClePseudo, "");
         }
