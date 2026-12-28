@@ -181,7 +181,7 @@ public class NuitTests
     [Test]
     public void Le_Corbeau_ajoute_deux_voix_au_vote_du_lendemain()
     {
-        var a = new Aide(new OptionsPartie { ModeVote = ModeVote.DansApplication });
+        var a = new Aide(new OptionsPartie { ModeVote = ModeVote.DansApplication, ModeEgalite = ModeEgalite.MaireTranche });
         a.Nuit(n => n.CorbeauDesigne(a.David));
         a.Partie.ElireMaire(a.Chloe);
         var vote = a.Partie.CommencerVote();
@@ -522,7 +522,7 @@ public class VoteTests
     [Test]
     public void L_Idiot_du_village_vote_ne_perd_aucune_carte_mais_ne_vote_plus_et_ne_peut_plus_etre_maire()
     {
-        var a = new Aide(new OptionsPartie { ModeVote = ModeVote.DansApplication });
+        var a = new Aide(new OptionsPartie { ModeVote = ModeVote.DansApplication, ModeEgalite = ModeEgalite.MaireTranche });
         a.AllerAuPremierVote(a.Chloe);
         a.Partie.EliminerParVote(a.Gaelle);
         Assert.That(a.Gaelle.CartesRestantes, Is.EqualTo(2));
@@ -557,7 +557,7 @@ public class VoteTests
     [Test]
     public void L_Ange_gagne_s_il_perd_une_carte_au_premier_vote()
     {
-        var p = new Partie(Variante.CBEA, new OptionsPartie(), new[]
+        var p = new Partie(Variante.CBEA, new OptionsPartie { ModeEgalite = ModeEgalite.MaireTranche }, new[]
         {
             new AttributionJoueur("Ange", C.Ange, C.Voyante),
             new AttributionJoueur("B", C.LoupGarou, C.Salvateur),

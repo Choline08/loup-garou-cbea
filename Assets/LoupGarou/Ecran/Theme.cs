@@ -15,6 +15,10 @@ namespace LoupGarou.Ecran
         public static readonly Color Rouge = new Color32(0x8f, 0x2a, 0x31, 0xff);
         public static readonly Color Ocre = new Color32(0xdb, 0xa2, 0x3a, 0xff);
         public static readonly Color Vert = new Color32(0x22, 0x60, 0x5c, 0xff);
+        /// <summary>Les fonds des trois encarts du matin, chez le MJ : la nuit, ce qui se révèle, la journée.</summary>
+        public static readonly Color FondNuit = new Color32(0x1d, 0x26, 0x44, 0xff);
+        public static readonly Color FondMatin = new Color32(0x5a, 0x3a, 0x12, 0xff);
+        public static readonly Color FondJour = new Color32(0x1c, 0x3d, 0x37, 0xff);
         public static readonly Color Brun = new Color32(0x3a, 0x2e, 0x28, 0xff);
         static readonly Color BrunClair = new Color32(0x55, 0x43, 0x38, 0xff);
 
@@ -22,6 +26,7 @@ namespace LoupGarou.Ecran
         static readonly Dictionary<string, Texture2D> grises = new Dictionary<string, Texture2D>();
         static GUISkin peau;
         static GUIStyle principal;
+        static readonly Dictionary<Color, Texture2D> unis = new Dictionary<Color, Texture2D>();
         static Texture2D dechirure, rond;
 
         public static Font PoliceTitre { get; private set; }
@@ -40,6 +45,7 @@ namespace LoupGarou.Ecran
         {
             images.Clear();
             grises.Clear();
+            unis.Clear();
             peau = null;
         }
 
@@ -279,6 +285,14 @@ namespace LoupGarou.Ecran
             etat.scaledBackgrounds = new Texture2D[0];
 #endif
             etat.textColor = texte;
+        }
+
+        /// <summary>Un fond d'une seule couleur, pour un encart dont la hauteur suit son contenu.</summary>
+        public static Texture2D Uni(Color couleur)
+        {
+            if (!unis.TryGetValue(couleur, out var fond) || fond == null)
+                unis[couleur] = fond = Dessiner(4, 4, (x, y) => couleur);
+            return fond;
         }
 
         /// <summary>Un rectangle plein avec un bord de 2 points, étirable.</summary>

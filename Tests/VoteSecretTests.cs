@@ -11,7 +11,7 @@ public class VoteSecretTests
     PiloteMJ p = null!;
 
     [SetUp]
-    public void Preparer() => Commencer(ModeEgalite.PersonneElimine);
+    public void Preparer() => Commencer(ModeEgalite.MaireTranche);
 
     void Commencer(ModeEgalite egalite, Action<Nuit>? nuit = null)
     {
@@ -23,7 +23,7 @@ public class VoteSecretTests
         p.ConfirmerAube();
     }
 
-    void ElireChloe() => Assert.That(p.ElireMaire(a.Chloe), Is.True);
+    void ElireChloe() => Assert.That(!a.Partie.AvecMaire || p.ElireMaire(a.Chloe), Is.True);
 
     EtatJoueur Vue(Joueur j) => EtatJoueur.Pour(p, j.Pseudo);
 
@@ -158,6 +158,11 @@ public class VoteSecretTests
     public void Les_elimines_et_l_Idiot_deja_vote_ne_votent_pas()
     {
         ElireChloe();
+        // Gaëlle est aussi l'Ange : elle ne doit pas être désignée au premier vote.
+        p.EliminerParVote(a.Farid);
+        p.PasserALaNuit();
+        p.CalculerAube();
+        p.ConfirmerAube();
         p.EliminerParVote(a.Gaelle);
         p.PasserALaNuit();
         p.CalculerAube();
@@ -199,7 +204,7 @@ public class VoteSecretTests
     [Test]
     public void Un_bulletin_en_retard_ne_compte_pas_au_second_vote_du_Juge_begue()
     {
-        var c = new Aide(new OptionsPartie { ModeVote = ModeVote.DansApplication }, CatalogueCartes.JugeBegue);
+        var c = new Aide(new OptionsPartie { ModeVote = ModeVote.DansApplication, ModeEgalite = ModeEgalite.MaireTranche }, CatalogueCartes.JugeBegue);
         a = c;
         p = new PiloteMJ(a.Partie);
         p.CalculerAube();

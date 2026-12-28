@@ -1,0 +1,40 @@
+# Étape 12 : annuler, encarts du matin et vraie fin de partie
+
+## Ce qui change
+
+**Règles**
+
+- L'Ange gagne s'il est désigné au premier vote, même si sa carte Idiot lui évite de perdre une carte.
+- Avec l'option « Personne n'est éliminé » en cas d'égalité, il n'y a plus de maire ni d'élection.
+
+**Écran du MJ**
+
+- En bas du **Déroulé**, un bouton **Annuler la dernière action** dit ce qu'il va défaire. Il faut le toucher deux
+  fois. On peut remonter action par action, jusqu'au début de la partie.
+- Au lever du jour, trois encarts : bleu pour ce qui s'est passé la nuit (pour toi seul), ocre pour ce que tu
+  révèles au village, vert pour la journée. Les deux premiers se replient quand la journée avance ; touche leur
+  titre pour les rouvrir.
+- Le texte à dire au village ne donne plus la cause des pertes. La cause est dans l'encart bleu, ou sur une ligne
+  « Pour toi seul ».
+- À la fin, toutes les cartes sont affichées, avec un bouton **Montrer la fin aux joueurs**.
+- L'application te dit « tu » partout.
+
+**Écran du joueur**
+
+- Une pastille **!** apparaît sur **Mes notes** après chaque annonce, chez tous les joueurs en même temps.
+- Quand le MJ montre la fin, le vainqueur et les cartes de tout le monde s'affichent.
+
+## Mettre à jour
+
+1. Dans Unity, arrête le mode **Play**.
+2. Décompresse le ZIP, copie son dossier `LoupGarou` dans le dossier `Assets` de ton projet et réponds
+   **Remplacer les fichiers**. Ne supprime pas l'ancien dossier.
+3. Reviens dans Unity et attends la fin de l'importation.
+4. Publie de nouveau la version Web : le MJ et les joueurs doivent avoir la même version.
+
+## Vérifier, sans téléphone
+
+1. Lance **Play**, choisis **Je suis le MJ**, puis **Options** et **Remplir avec une partie d'essai**.
+2. Dans **Options**, laisse **Personne n'est éliminé**, puis distribue et joue la première nuit.
+3. Au réveil, regarde les trois encarts. Aucun maire n'est demandé.
+4. Valide un vote, puis touche deux fois **Annuler la dernière action** : la carte est rendue et le vote est à refaire.

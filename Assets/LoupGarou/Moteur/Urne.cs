@@ -71,6 +71,16 @@ namespace LoupGarou.Moteur
 
         protected void Vider() => choix.Clear();
 
+        protected System.Action CopierBulletins()
+        {
+            var copie = new Dictionary<Joueur, Joueur>(choix);
+            return () =>
+            {
+                choix.Clear();
+                foreach (var b in copie) choix[b.Key] = b.Value;
+            };
+        }
+
         static void ExigerVotant(Joueur votant)
         {
             if (!votant.EstEnJeu || !votant.PeutVoter) throw new RegleException($"{votant} ne peut pas voter.");

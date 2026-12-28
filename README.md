@@ -121,3 +121,10 @@ menu qui ramène à l'accueil sans fermer la salle. Guide : [docs/etape-10-telep
 Images de cartes en 1024 pixels et importation réglée par `Assets/LoupGarou/Editor/ReglagesDesCartes.cs` (copies
 réduites pour les vignettes, format ASTC pour la version Web). Guide :
 [docs/etape-11-cartes-nettes.md](docs/etape-11-cartes-nettes.md).
+
+## Étape 12 : annuler, encarts du matin et fin de partie
+
+`PiloteMJ.Annuler` défait les actions du MJ une par une ; `Moteur/Memoire.cs` retient l'état de la partie et
+`Tests/AnnulerTests.cs` vérifie, sur des parties au hasard, que tout revient. Tout nouveau champ modifiable doit être
+ajouté à `Memoriser`. `Salon/FinPartie.cs` montre toutes les cartes aux joueurs quand le MJ le décide.
+Guide : [docs/etape-12-choix-de-coline.md](docs/etape-12-choix-de-coline.md).
