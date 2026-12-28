@@ -1,21 +1,13 @@
+using LoupGarou.Moteur;
 using UnityEngine;
 
 namespace LoupGarou.Ecran
 {
-    /// <summary>
-    /// Dessin provisoire d'une carte (nom, type, texte), commun au MJ et aux joueurs.
-    /// Les vraies images viendront à l'étape « visuels ».
-    /// </summary>
+    /// <summary>Dessin d'une carte (image, type, nom, texte), commun au MJ et aux joueurs.</summary>
     static class DessinCarte
     {
         /// <summary>Largeur d'une carte divisée par sa hauteur.</summary>
-        public const float Proportion = 0.7f;
-
-        static readonly Color Papier = new Color(0.97f, 0.94f, 0.86f);
-        static readonly Color Encre = new Color(0.15f, 0.12f, 0.1f);
-        static readonly Color Bleu = new Color(0.25f, 0.35f, 0.6f);
-        static readonly Color Mauve = new Color(0.55f, 0.3f, 0.5f);
-        static readonly Color Nuit = new Color(0.13f, 0.15f, 0.27f);
+        public const float Proportion = 0.6f;
 
         public static void Fond(Rect zone, Color couleur)
         {
@@ -25,46 +17,80 @@ namespace LoupGarou.Ecran
             GUI.color = avant;
         }
 
-        public static void Face(Rect cadre, string etiquette, string nom, string texte, bool perdue = false)
+        public static void Face(Rect cadre, string id, string etiquette, string nom, string texte, bool perdue = false)
         {
-            float l = cadre.width, h = cadre.height, bord = l * 0.035f, marge = l * 0.08f;
-            Fond(cadre, etiquette == "Pouvoir" ? Mauve : Bleu);
-            Fond(new Rect(cadre.x + bord, cadre.y + bord, l - 2 * bord, h - 2 * bord), Papier);
+            float l = cadre.width, bord = l * 0.03f, dedans = l - 2 * bord;
+            Fond(cadre, Theme.Noir);
+            Fond(new Rect(cadre.x + bord, cadre.y + bord, dedans, cadre.height - 2 * bord), Theme.Creme);
 
-            float x = cadre.x + marge, large = l - 2 * marge;
-            Texte(new Rect(x, cadre.y + h * 0.07f, large, h * 0.1f), etiquette.ToUpperInvariant(), l / 14, Encre);
-            Texte(new Rect(x, cadre.y + h * 0.19f, large, h * 0.28f), nom, l / 7, Encre, true);
-            Texte(new Rect(x, cadre.y + h * 0.49f, large, h * (perdue ? 0.33f : 0.44f)), texte, l / 13, Encre);
+            var bandeau = new Rect(cadre.x + bord, cadre.y + bord, dedans, l * 0.12f);
+            Fond(bandeau, etiquette == "Pouvoir" ? Theme.Vert : Theme.Rouge);
+            Texte(bandeau, etiquette.ToUpperInvariant(), l * 0.075f, Theme.Creme, true);
+
+            var image = new Rect(bandeau.x, bandeau.yMax, dedans, dedans * 0.86f);
+            Image(image, id);
+
+            float x = cadre.x + l * 0.07f, large = l * 0.86f, y = image.yMax + l * 0.02f;
+            Titre(new Rect(x, y, large, l * 0.17f), nom, l * 0.145f, Theme.Noir);
+            y += l * 0.18f;
+            Texte(new Rect(x, y, large, cadre.yMax - bord * 2 - y), texte, l * 0.085f, Theme.Noir);
             if (!perdue) return;
-            var bandeau = new Rect(cadre.x, cadre.y + h * 0.84f, l, h * 0.1f);
-            Fond(bandeau, new Color(0.65f, 0.15f, 0.15f));
-            Texte(bandeau, "PERDUE", l / 13, Color.white, true);
+
+            Fond(image, new Color(0.08f, 0.07f, 0.06f, 0.6f));
+            var marque = new Rect(cadre.x, image.center.y - l * 0.09f, l, l * 0.18f);
+            Fond(marque, Theme.Rouge);
+            Texte(marque, "PERDUE", l * 0.12f, Theme.Creme, true);
         }
 
         /// <summary>Le même dos pour tous les joueurs : il ne doit rien laisser deviner.</summary>
         public static void Dos(Rect cadre, string etiquette)
         {
-            float l = cadre.width, h = cadre.height, bord = Mathf.Min(l, h) * 0.05f;
-            Fond(cadre, Papier);
-            Fond(new Rect(cadre.x + bord, cadre.y + bord, l - 2 * bord, h - 2 * bord), Nuit);
-            var dedans = new Rect(cadre.x + 2 * bord, cadre.y, l - 4 * bord, h);
-            float taille = Mathf.Min(l / 9, h / 4);
-            Texte(new Rect(dedans.x, cadre.y + h * 0.15f, dedans.width, h * 0.4f), etiquette, taille, Color.white, true);
-            Texte(new Rect(dedans.x, cadre.y + h * 0.55f, dedans.width, h * 0.3f), "Touche pour voir", taille * 0.7f, Color.white);
+            float l = cadre.width;
+            Fond(cadre, Theme.Noir);
+            float cote = l * 0.98f;
+            Image(new Rect(cadre.x + (l - cote) / 2, cadre.y + l * 0.08f, cote, cote), "dos");
+            float y = cadre.y + l * 1.12f;
+            Titre(new Rect(cadre.x + l * 0.06f, y, l * 0.88f, l * 0.22f), etiquette, l * 0.17f, Theme.Creme);
+            Texte(new Rect(cadre.x + l * 0.06f, y + l * 0.24f, l * 0.88f, l * 0.16f), "Touche pour voir", l * 0.095f, Theme.Ocre);
         }
 
+        /// <summary>L'image seule d'une carte. Rien si elle manque : le nom et le texte suffisent pour jouer.</summary>
+        public static void Image(Rect zone, string id)
+        {
+            var image = Theme.ImageCarte(id);
+            if (image != null) GUI.DrawTexture(zone, image, ScaleMode.ScaleAndCrop);
+        }
+
+        /// <summary>La petite image d'une carte dans une ligne de l'écran du MJ.</summary>
+        public static void Vignette(DefinitionCarte carte, float cote, bool perdue = false)
+        {
+            var zone = GUILayoutUtility.GetRect(cote, cote, GUILayout.Width(cote), GUILayout.Height(cote));
+            if (carte == null) return;
+            Image(zone, carte.Id);
+            if (!perdue) return;
+            Fond(zone, new Color(0.08f, 0.07f, 0.06f, 0.75f));
+            Fond(new Rect(zone.x, zone.center.y - 2, zone.width, 4), Theme.Orange);
+        }
+
+        public static void Titre(Rect zone, string texte, float taille, Color couleur) =>
+            Ecrire(zone, texte, taille, couleur, Theme.PoliceTitre);
+
         /// <summary>Texte centré, dont la taille diminue si besoin pour tenir dans la zone.</summary>
-        public static void Texte(Rect zone, string texte, float taille, Color couleur, bool gras = false)
+        public static void Texte(Rect zone, string texte, float taille, Color couleur, bool gras = false) =>
+            Ecrire(zone, texte, taille, couleur, gras ? Theme.PoliceGrasse : Theme.PoliceTexte);
+
+        static void Ecrire(Rect zone, string texte, float taille, Color couleur, Font police)
         {
             var style = new GUIStyle(GUI.skin.label)
             {
+                font = police,
                 alignment = TextAnchor.MiddleCenter,
                 wordWrap = true,
-                fontStyle = gras ? FontStyle.Bold : FontStyle.Normal,
                 fontSize = Mathf.Max(8, Mathf.RoundToInt(taille)),
+                margin = new RectOffset(0, 0, 0, 0),
                 padding = new RectOffset(0, 0, 0, 0),
             };
-            style.normal.textColor = style.hover.textColor = couleur;
+            Theme.Couleur(style, couleur);
             var contenu = new GUIContent(texte);
             while (style.fontSize > 8 && (style.CalcHeight(contenu, zone.width) > zone.height || MotTropLong(style, texte, zone.width)))
                 style.fontSize--;

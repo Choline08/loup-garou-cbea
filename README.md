@@ -55,8 +55,7 @@ maire, élection du maire, votes (physique ou saisis bulletin par bulletin), Jug
 victoire et corrections à la main. Il est testé dans `Tests/PiloteMJTests.cs`.
 
 `EcranMJ` (dans `Assets/LoupGarou/Ecran/`) affiche ce pilote avec l'interface immédiate de Unity
-(OnGUI) : aucun réglage dans l'éditeur, il suffit de l'ajouter à un objet de la scène. Cette
-interface provisoire sera remplacée à l'étape « visuels » ; le pilote, lui, restera.
+(OnGUI) : aucun réglage dans l'éditeur, il suffit de l'ajouter à un objet de la scène.
 
 ## Étape 3 : le réseau
 
@@ -74,3 +73,10 @@ Le pas à pas est dans [docs/etape-4-ecran-joueur.md](docs/etape-4-ecran-joueur.
 décide de ce qu'un joueur a le droit de voir (ses cartes, ses vies, ses notes) et `CartesEnMain` de ce
 qui est retourné sur son écran ; les deux sont testés dans `Tests/EtatJoueurTests.cs`. `SalleMJ` envoie
 à chacun son propre état, et rien d'autre que « c'est la nuit » pendant la nuit.
+
+## Étape 5 : les visuels
+
+Le pas à pas est dans [docs/etape-5-visuels.md](docs/etape-5-visuels.md). `Theme` contient les couleurs,
+les polices et les boutons ; `DessinCarte` dessine les cartes. Les images et les polices (licence OFL)
+sont dans `Assets/LoupGarou/Ecran/Resources/LoupGarou/`. Les illustrations sont des dessins originaux :
+`Visuels/cartes.js` les décrit en SVG et `node Visuels/generer.js` les fabrique (paquet npm `playwright`).
