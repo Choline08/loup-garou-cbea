@@ -69,6 +69,12 @@ namespace LoupGarou.Reseau
                         default:
                             return $"La connexion a échoué ({s.Error}). Réessaie.";
                     }
+                case ServicesInitializationException _ when Application.isEditor && e.ToString().Contains("Unity.Services.Analytics"):
+                    // Analytics garde un objet détruit d'un Play à l'autre quand Unity ne recharge pas le code.
+                    return "Le paquet Analytics de Unity empêche la connexion. Il ne sert pas au jeu : retire-le dans " +
+                           "Window > Package Management > Package Manager, puis relance Play.";
+                case ServicesInitializationException _:
+                    return "Les services Unity n'ont pas démarré. Ferme l'application, rouvre-la, puis réessaie.";
                 case AuthenticationException _:
                 case RequestFailedException _:
                     return "Impossible de joindre les services Unity. Vérifie la connexion Internet, puis réessaie.";
