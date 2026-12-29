@@ -36,9 +36,14 @@ const images = {
   'nuages': couche(0, 256, 640, 320, nuages),
   'village-nuit': couche(0, 1024, 1024, 1024, village('#2b2320', '#6b3a1c')),
   'fond-accueil': [1024, 2048, svg(1024, 2048, r(-20, -20, 1064, 2088, R) + lune + [[760, 240, 24], [640, 560, 15], [880, 640, 18], [120, 880, 14], [820, 1040, 14]].map((a) => etoile(...a, C)).join('') + village(N, J), 2.4, 0.35)],
-  'Cartes/dos': [512, 512, svg(400, 400, D.dos())],
+  // Le dos et le maire s'affichent toujours : ils sont deux fois plus fins que les autres cartes,
+  // qui ne servent que si le dossier CartesPerso n'est pas copié.
+  'Cartes/dos': [1024, 1024, svg(400, 400, D.dos())],
 };
-for (const [id, [fond, dessin]] of Object.entries(D.cartes)) images['Cartes/' + id] = [512, 512, svg(400, 400, r(-20, -20, 440, 440, fond) + dessin())];
+for (const [id, [fond, dessin]] of Object.entries(D.cartes)) {
+  const cote = id === 'maire' ? 1024 : 512;
+  images['Cartes/' + id] = [cote, cote, svg(400, 400, r(-20, -20, 440, 440, fond) + dessin())];
+}
 
 (async () => {
   const nav = await chromium.launch(), page = await nav.newPage();

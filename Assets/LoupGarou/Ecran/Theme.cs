@@ -90,7 +90,8 @@ namespace LoupGarou.Ecran
                 points[i] = new Color32(g, g, g, p.a);
             }
             grise.SetPixels32(points);
-            grise.Apply();
+            // L'image part sur la carte graphique, sans garder de double en mémoire.
+            grise.Apply(false, true);
             grises[id] = grise;
         }
 
