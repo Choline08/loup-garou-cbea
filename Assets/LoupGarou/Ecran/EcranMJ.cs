@@ -481,7 +481,7 @@ namespace LoupGarou.Ecran
             var p = preparation;
             DessinerSalle();
             Section("Joueurs");
-            GUILayout.Label("Dans l'ordre où ils sont assis.", petit);
+            GUILayout.Label("Dans l'ordre où ils sont assis, dans le sens des aiguilles d'une montre (vu du dessus).", petit);
             int deplacer = -1, sens = 0, retirer = -1;
             for (int i = 0; i < p.Pseudos.Count; i++)
             {
@@ -513,6 +513,8 @@ namespace LoupGarou.Ecran
         void DessinerChoixDesCartes()
         {
             var p = preparation;
+            // Dès le choix des cartes ; quand tout est prêt, le bas de l'écran le redit.
+            if (p.AvertissementInfecte != null && !p.PeutLancer) GUILayout.Label("Attention : " + p.AvertissementInfecte, encadre);
             int v = Grille(p.Variante == Variante.CBEA ? 0 : 1, new[] { "CBEA\nRace + Pouvoir", "Classique\nune carte" }, 2);
             p.Variante = v == 0 ? Variante.CBEA : Variante.Classique;
 
@@ -655,6 +657,8 @@ namespace LoupGarou.Ecran
             if (sansTelephone.Count > 0)
                 GUILayout.Label("Montre leurs cartes, en secret, à : " + string.Join(", ", sansTelephone) + ".");
             GUILayout.Label("Les cartes restent visibles dans l'onglet Joueurs.", petit);
+            var connu = pilote.Partie.JoueurAvecCarte(IdsCartes.VillageoisVillageois);
+            if (connu != null) GUILayout.Label($"Annonce à tous : {connu} est Villageois-villageois. Les téléphones l'affichent aussi.", encadre);
             foreach (var j in pilote.Partie.Joueurs)
             {
                 GUILayout.BeginHorizontal(peau.box);
@@ -743,6 +747,14 @@ namespace LoupGarou.Ecran
                         }
                         if (BoutonPrincipal("Valider l'échange") && choix.Carte != null) pilote.ValiderEtape(choix);
                         if (Bouton("Le Voleur garde sa carte")) pilote.PasserEtape();
+                        break;
+                    case TypeSaisie.Camp:
+                        if (Bouton("Simple villageois")) pilote.ValiderEtape(new ChoixEtape());
+                        if (Bouton("Loup-Garou")) pilote.ValiderEtape(new ChoixEtape { DevenirLoup = true });
+                        break;
+                    case TypeSaisie.Infection:
+                        if (Bouton($"Infecter {pilote.Nuit.VictimeLoups}")) pilote.ValiderEtape(new ChoixEtape { Infecter = true });
+                        if (Bouton("Ne pas infecter")) pilote.PasserEtape();
                         break;
                     case TypeSaisie.Sorciere:
                         DessinerSorciere();
@@ -846,6 +858,8 @@ namespace LoupGarou.Ecran
             var lignes = new List<(DefinitionCarte Role, string Texte)>();
             if (n.CibleGourgandine != null) lignes.Add((CatalogueCartes.Gourgandine, $"Pouvoir bloqué : {n.CibleGourgandine}"));
             if (n.VictimeLoups != null) lignes.Add((CatalogueCartes.LoupGarou, $"Victime des loups : {n.VictimeLoups}"));
+            if (pilote.Partie.LoupBlesse != null) lignes.Add((CatalogueCartes.Chevalier, $"Épée rouillée : {pilote.Partie.LoupBlesse} perdra une carte au réveil"));
+            if (n.Infection) lignes.Add((CatalogueCartes.InfectePereDesLoups, $"Infection de {n.VictimeLoups}, au lieu de l'éliminer"));
             if (n.Protege != null) lignes.Add((CatalogueCartes.Salvateur, $"Protection : {n.Protege}"));
             if (n.SorciereSauve) lignes.Add((CatalogueCartes.Sorciere, "La victime des loups est sauvée"));
             if (n.CibleSorciere != null) lignes.Add((CatalogueCartes.Sorciere, $"Potion de mort : {n.CibleSorciere}"));
@@ -866,6 +880,8 @@ namespace LoupGarou.Ecran
             GUILayout.Label("Touche les joueurs attaqués qui perdent une carte (en couleur). " +
                             (cbea ? "Touche encore pour deux cartes, puis encore pour aucune. " : "") +
                             "Les amoureux sont sélectionnés ensemble.", petit);
+            if (pilote.AubeProposee.Infecte != null)
+                GUILayout.Label($"{pilote.AubeProposee.Infecte} est infecté : aucune carte perdue à cause des loups, mais ce joueur devient Loup-Garou.", encadre);
             foreach (var j in pilote.JoueursEnJeu)
             {
                 int pertes = pertesAube.Perdues(j);
@@ -1248,7 +1264,8 @@ namespace LoupGarou.Ecran
                 GUILayout.BeginHorizontal(peau.box);
                 foreach (var c in j.Cartes.OrderBy(c => c.Definition.Type)) Vignette(c.Definition, 60);
                 GUILayout.Label($"{j.Pseudo}{(j.EstEnJeu ? "" : " (éliminé)")}\n{string.Join(", ", j.Cartes.OrderBy(c => c.Definition.Type).Select(c => c.Definition.Nom))}" +
-                                (j.EstDevenuLoup ? ", devenu loup" : ""));
+                                (j.ChoisitLoup == null ? "" : j.ChoisitLoup == true ? ", a choisi les loups" : ", a choisi le village") +
+                                (pilote.Partie.VictimeInfectee == j ? ", infecté" : j.EstDevenuLoup ? ", devenu loup" : ""));
                 GUILayout.EndHorizontal();
             }
             if (Bouton("Continuer quand même (pour corriger une erreur)")) pilote.ContinuerMalgreLaVictoire();
@@ -1280,7 +1297,10 @@ namespace LoupGarou.Ecran
                 if (aime != null) marques.Add($"amoureux de {aime}");
                 if (p.EnfantSauvage == j) marques.Add($"mentor : {p.Mentor}");
                 if (p.Mentor == j) marques.Add($"mentor de {p.EnfantSauvage}");
-                if (j.EstDevenuLoup) marques.Add("devenu loup");
+                if (j.ChoisitLoup != null) marques.Add(j.ChoisitLoup == true ? "a choisi les loups" : "a choisi le village");
+                if (p.LoupBlesse == j) marques.Add("blessé par le Chevalier");
+                if (p.VictimeInfectee == j) marques.Add("infecté, devenu loup");
+                else if (j.EstDevenuLoup) marques.Add("devenu loup");
                 if (!j.PeutVoter) marques.Add("ne vote plus");
 
                 GUILayout.BeginHorizontal();
@@ -1317,6 +1337,8 @@ namespace LoupGarou.Ecran
             GUILayout.Label($"Potion de vie : {(p.PotionVieUtilisee ? "utilisée" : "disponible")}\n" +
                             $"Potion de mort : {(p.PotionMortUtilisee ? "utilisée" : "disponible")}");
             GUILayout.Label($"Juge bègue : {(p.JugeBegueAUtiliseSonPouvoir ? "pouvoir utilisé" : "pouvoir disponible")}");
+            if (p.Joueurs.Any(j => j.Cartes.Any(c => c.Definition.Id == IdsCartes.InfectePereDesLoups)))
+                GUILayout.Label($"Infection : {(p.InfectionUtilisee ? "utilisée" : "disponible")}");
             if (p.DernierProtege != null) GUILayout.Label($"Dernier protégé du Salvateur : {p.DernierProtege}");
             if (p.DerniereCibleGourgandine != null) GUILayout.Label($"Dernière cible de la Gourgandine : {p.DerniereCibleGourgandine}");
             if (p.MarqueCorbeau != null) GUILayout.Label($"Marque du Corbeau pour ce vote : {p.MarqueCorbeau}");

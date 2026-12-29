@@ -24,6 +24,9 @@ namespace LoupGarou.Salon
         /// <summary>Une carte perdue est face visible pour tout le monde.</summary>
         public bool Perdue { get; }
 
+        /// <summary>Le Villageois-villageois a deux faces identiques : sa carte n'est jamais de dos.</summary>
+        public bool ToujoursVisible => Id == IdsCartes.VillageoisVillageois;
+
         public CarteJoueur(string id, string etiquette, string nom, string texte, bool perdue)
         {
             Id = id ?? "";
@@ -54,6 +57,9 @@ namespace LoupGarou.Salon
         /// <summary>Amoureux, mentor, sœur, potions utilisées… : des phrases prêtes à afficher, connues de ce joueur seul.</summary>
         public IReadOnlyList<string> Notes { get; }
 
+        /// <summary>« Bruno est Villageois-villageois », le même texte pour tous. Vide si personne ne l'est.</summary>
+        public string Connu { get; }
+
         public bool EstMaire { get; }
         public bool NeVotePlus { get; }
 
@@ -79,7 +85,8 @@ namespace LoupGarou.Salon
 
         public EtatJoueur(MomentPartie moment, IEnumerable<CarteJoueur> cartes = null, IEnumerable<string> notes = null,
             bool estMaire = false, bool neVotePlus = false, ScrutinJoueur scrutin = null,
-            ResultatJoueur resultat = null, OffreVoleur offre = null, int annonce = 0, FinPartie fin = null)
+            ResultatJoueur resultat = null, OffreVoleur offre = null, int annonce = 0, FinPartie fin = null,
+            string connu = null)
         {
             Moment = moment;
             Cartes = (cartes ?? Enumerable.Empty<CarteJoueur>()).ToList();
@@ -91,6 +98,7 @@ namespace LoupGarou.Salon
             Offre = offre;
             Annonce = annonce;
             Fin = fin;
+            Connu = connu ?? "";
         }
 
         /// <summary>
@@ -112,7 +120,14 @@ namespace LoupGarou.Salon
             // Les liens se découvrent pendant la première nuit : rien à dire à la distribution.
             var notes = moment == MomentPartie.Distribution ? new List<string>() : NotesDe(partie, joueur);
             return new EtatJoueur(moment, cartes, notes, partie.Maire == joueur, !joueur.PeutVoter,
-                ScrutinJoueur.Pour(pilote, joueur), ResultatJoueur.Pour(pilote), annonce: pilote.NumeroAnnonce, fin: FinPartie.Pour(pilote));
+                ScrutinJoueur.Pour(pilote, joueur), ResultatJoueur.Pour(pilote), annonce: pilote.NumeroAnnonce, fin: FinPartie.Pour(pilote),
+                connu: ConnuDeTous(partie));
+        }
+
+        static string ConnuDeTous(Partie partie)
+        {
+            var j = partie.JoueurAvecCarte(IdsCartes.VillageoisVillageois);
+            return j == null ? null : $"{j} est Villageois-villageois";
         }
 
         static MomentPartie MomentDe(PiloteMJ pilote)
@@ -139,8 +154,15 @@ namespace LoupGarou.Salon
             if (partie.EnfantSauvage == joueur && partie.Mentor != null)
             {
                 notes.Add($"Ton mentor : {partie.Mentor}.");
-                if (joueur.EstDevenuLoup) notes.Add("Ton mentor est éliminé : tu fais maintenant partie des Loups-Garous.");
+                if (joueur.EstDevenuLoup && partie.VictimeInfectee != joueur) notes.Add("Ton mentor est éliminé : tu fais maintenant partie des Loups-Garous.");
             }
+
+            if (joueur.ChoisitLoup != null)
+                notes.Add(joueur.ChoisitLoup == true ? "Tu as choisi d'être un Loup-Garou." : "Tu as choisi d'être un simple villageois.");
+            if (partie.VictimeInfectee == joueur)
+                notes.Add("Tu as été infecté : tu fais maintenant partie des Loups-Garous et tu gagnes avec eux.");
+            if (joueur.AEncore(IdsCartes.InfectePereDesLoups))
+                notes.Add($"Infection : {(partie.InfectionUtilisee ? "déjà utilisée" : "encore disponible")}.");
 
             // Rappels de pouvoir : seulement tant que le joueur a encore la carte.
             if (joueur.AEncore(IdsCartes.Sorciere))
@@ -208,7 +230,7 @@ namespace LoupGarou.Salon
         }
 
         public bool EstVisible(int carte) => Etat != null && carte >= 0 && carte < Etat.Cartes.Count
-                                             && (Etat.Cartes[carte].Perdue || revelees.Contains(carte));
+                                             && (Etat.Cartes[carte].Perdue || Etat.Cartes[carte].ToujoursVisible || revelees.Contains(carte));
 
         public void ToutCacher()
         {

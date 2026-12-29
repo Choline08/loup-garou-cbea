@@ -263,12 +263,20 @@ namespace LoupGarou.Ecran
             DessinCarte.Fond(bandeau, Theme.Rouge);
             DessinCarte.Texte(new Rect(x + 4, y, large - 8, 54), TexteDesVies(etat), 20, Theme.Creme, true);
             y += 54 + ecart;
-            if (bulletin.Scrutin != null) DessinerSuiviDuVote(new Rect(x, y, large, 84));
+            // La seule carte connue de tous dès le début. Le bandeau du vote lui laisse la place.
+            float suivi = 84;
+            if (etat.Connu.Length > 0)
+            {
+                suivi = 56;
+                DessinCarte.Fond(new Rect(x, y + suivi + 4, large, 30), Theme.Noir);
+                DessinCarte.Texte(new Rect(x + 4, y + suivi + 4, large - 8, 30), etat.Connu, 17, Theme.Creme, true);
+            }
+            if (bulletin.Scrutin != null) DessinerSuiviDuVote(new Rect(x, y, large, suivi));
             else if (etat.Fin != null)
             {
-                if (Bandeau(new Rect(x, y, large, 84), "Toutes les cartes", "Voir")) finVisible = true;
+                if (Bandeau(new Rect(x, y, large, suivi), "Toutes les cartes", "Voir")) finVisible = true;
             }
-            else if (etat.Resultat != null && Bandeau(new Rect(x, y, large, 84), "Résultat du vote", "Voir")) resultatVisible = true;
+            else if (etat.Resultat != null && Bandeau(new Rect(x, y, large, suivi), "Résultat du vote", "Voir")) resultatVisible = true;
 
             // Ce bouton existe chez tous les joueurs, même sans note : le voir n'apprend rien aux voisins.
             const float quitter = 36, notes = 58;
@@ -395,7 +403,7 @@ namespace LoupGarou.Ecran
         /// <summary>Une information avec un bouton dessous. Renvoie vrai si on le touche.</summary>
         static bool Bandeau(Rect zone, string texte, string action)
         {
-            const float bouton = 40;
+            float bouton = Mathf.Min(40, zone.height - 27);
             DessinCarte.Fond(zone, Theme.Vert);
             DessinCarte.Texte(new Rect(zone.x + 4, zone.y, zone.width - 8, zone.height - bouton - 5), texte, 18, Theme.Creme, true);
             return GUI.Button(new Rect(zone.x + 5, zone.yMax - bouton - 5, zone.width - 10, bouton), action);

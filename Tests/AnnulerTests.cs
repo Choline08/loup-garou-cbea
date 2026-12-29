@@ -75,6 +75,7 @@ public class AnnulerTests
                 p.ValiderEtape(new ChoixEtape
                 {
                     Joueur1 = Un(r, enJeu), Joueur2 = Un(r, enJeu), Sauver = r.Next(2) == 0,
+                    DevenirLoup = r.Next(2) == 0, Infecter = r.Next(2) == 0,
                     Carte = p.CartesPourLeVoleur.Count == 0 ? null : Un(r, p.CartesPourLeVoleur),
                 });
                 break;
@@ -105,6 +106,7 @@ public class AnnulerTests
         {
             var r = new Random(graine);
             var races = new[] { C.LoupGarou, C.LoupGarou, C.Villageois, C.Villageois, C.Soeur, C.Soeur, C.Ange, C.EnfantSauvage };
+            if (graine % 2 == 1) races = new[] { C.InfectePereDesLoups, C.ChienLoup, C.VillageoisVillageois, C.Villageois, C.Soeur, C.Soeur, C.Ange, C.EnfantSauvage };
             var pouvoirs = C.Toutes.Where(c => c.Type == TypeCarte.Pouvoir).ToList();
             var partie = Distribution.CreerPartieCBEA(races.Select((_, i) => "J" + i).ToList(), races, pouvoirs, new OptionsPartie
             {
@@ -133,7 +135,7 @@ public class AnnulerTests
             }
         }
         // Le hasard a bien essayé les actions importantes.
-        Assert.That(libelles, Is.SupersetOf(new[] { "Cupidon", "Voleur", "Loup-garou", "Sorcière", "réveil", "ouverture", "résultat", "tir", "carte", "fin", "second" }));
+        Assert.That(libelles, Is.SupersetOf(new[] { "Cupidon", "Voleur", "Loup-garou", "Sorcière", "réveil", "ouverture", "résultat", "tir", "carte", "fin", "second", "Chien-loup", "Infecte" }));
     }
 
     static int Compter(PiloteMJ p) =>

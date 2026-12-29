@@ -8,7 +8,7 @@ namespace LoupGarou.Moteur
         public int Id { get; }
         public string Pseudo { get; }
 
-        /// <summary>Place autour du cercle (0, 1, 2…), utilisée par le Montreur d'ours.</summary>
+        /// <summary>Place autour du cercle (0, 1, 2…), dans le sens des aiguilles d'une montre : le joueur à gauche de n est n + 1.</summary>
         public int Place { get; }
 
         /// <summary>
@@ -24,8 +24,11 @@ namespace LoupGarou.Moteur
         /// <summary>Faux après un vote contre l'Idiot du village.</summary>
         public bool PeutEtreMaire { get; internal set; } = true;
 
-        /// <summary>Vrai quand l'Enfant sauvage est devenu loup.</summary>
+        /// <summary>Vrai pour l'Enfant sauvage devenu loup et pour un joueur infecté.</summary>
         public bool EstDevenuLoup { get; internal set; }
+
+        /// <summary>Chien-loup : vrai s'il a choisi d'être un loup, faux un villageois, null pas encore choisi.</summary>
+        public bool? ChoisitLoup { get; internal set; }
 
         internal Joueur(int id, string pseudo, int place, List<Carte> cartes)
         {
@@ -48,7 +51,10 @@ namespace LoupGarou.Moteur
         public bool AEncore(string idCarte) => cartes.Any(c => !c.Perdue && c.Definition.Id == idCarte);
 
         public bool EstLoup =>
-            EstEnJeu && (EstDevenuLoup || (Race != null && Race.Definition.Id == IdsCartes.LoupGarou));
+            EstEnJeu && (EstDevenuLoup || ARace(IdsCartes.LoupGarou) || ARace(IdsCartes.InfectePereDesLoups)
+                         || (ARace(IdsCartes.ChienLoup) && ChoisitLoup == true));
+
+        bool ARace(string id) => Race != null && Race.Definition.Id == id;
 
         public override string ToString() => Pseudo;
     }

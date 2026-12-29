@@ -46,7 +46,7 @@ namespace LoupGarou.Salon
     public static class Messages
     {
         /// <summary>À augmenter à chaque changement de format.</summary>
-        public const byte Version = 5;
+        public const byte Version = 6;
 
         public const int TailleMax = 8192;
         const int ListeMax = 64;
@@ -87,6 +87,7 @@ namespace LoupGarou.Salon
                                         | (j.Offre != null ? DrapeauOffre : 0)
                                         | (j.Fin != null ? DrapeauFin : 0)));
                     sortie.Write(j.Annonce);
+                    sortie.Write(j.Connu);
                     EcrireCartes(sortie, j.Cartes);
                     sortie.Write((byte)j.Notes.Count);
                     foreach (var s in j.Notes) sortie.Write(s);
@@ -204,6 +205,7 @@ namespace LoupGarou.Salon
             if (moment > MomentPartie.Fin) return null;
             byte drapeaux = entree.ReadByte();
             int annonce = entree.ReadInt32();
+            var connu = entree.ReadString();
 
             var cartes = LireCartes(entree);
             if (cartes == null) return null;
@@ -266,7 +268,7 @@ namespace LoupGarou.Salon
                     (vote & DrapeauAbstention) != 0);
             }
             return new EtatJoueur(moment, cartes, notes,
-                (drapeaux & DrapeauMaire) != 0, (drapeaux & DrapeauNeVotePlus) != 0, scrutin, resultat, offre, annonce, fin);
+                (drapeaux & DrapeauMaire) != 0, (drapeaux & DrapeauNeVotePlus) != 0, scrutin, resultat, offre, annonce, fin, connu);
         }
     }
 }

@@ -28,6 +28,10 @@ namespace LoupGarou.MJ
         DeuxJoueurs,
         CarteHorsJeu,
         Sorciere,
+        /// <summary>Chien-loup : villageois ou loup.</summary>
+        Camp,
+        /// <summary>Infecte père des loups : infecter la victime, ou non.</summary>
+        Infection,
     }
 
     /// <summary>Le décompte d'un vote validé, sans dire qui a voté pour qui.</summary>
@@ -57,6 +61,10 @@ namespace LoupGarou.MJ
         public DefinitionCarte Carte { get; set; }
         /// <summary>Sorcière : utilise la potion de vie sur la victime des loups.</summary>
         public bool Sauver { get; set; }
+        /// <summary>Chien-loup : il choisit d'être un loup (sinon, un simple villageois).</summary>
+        public bool DevenirLoup { get; set; }
+        /// <summary>Infecte père des loups : infecte la victime au lieu de l'éliminer.</summary>
+        public bool Infecter { get; set; }
     }
 
     /// <summary>Ce que le Voleur a choisi sur son téléphone, avant la validation du MJ.</summary>
@@ -283,6 +291,8 @@ namespace LoupGarou.MJ
                 case IdsCartes.Cupidon: return TypeSaisie.DeuxJoueurs;
                 case IdsCartes.Voleur: return TypeSaisie.CarteHorsJeu;
                 case IdsCartes.Sorciere: return TypeSaisie.Sorciere;
+                case IdsCartes.ChienLoup: return TypeSaisie.Camp;
+                case IdsCartes.InfectePereDesLoups: return TypeSaisie.Infection;
                 case IdsCartes.EnfantSauvage:
                 case IdsCartes.Gourgandine:
                 case IdsCartes.Voyante:
@@ -311,6 +321,12 @@ namespace LoupGarou.MJ
                     return Partie.Variante == Variante.CBEA
                         ? $"Le Voleur ({noms}) peut échanger sa carte Pouvoir avec une carte Pouvoir hors jeu."
                         : $"Le Voleur ({noms}) peut échanger sa carte avec une carte hors jeu.";
+                case IdsCartes.ChienLoup:
+                    return $"Le Chien-loup ({noms}) t'indique en secret s'il veut être un simple villageois ou un Loup-Garou. " +
+                           "S'il choisit les loups, il se réveille avec eux dès cette nuit.";
+                case IdsCartes.InfectePereDesLoups:
+                    return $"Les loups gardent les yeux ouverts. L'Infecte père des loups ({noms}) t'indique s'il infecte {Nuit.VictimeLoups} " +
+                           "au lieu de l'éliminer (une seule fois dans la partie).";
                 case IdsCartes.EnfantSauvage:
                     return $"L'Enfant sauvage ({noms}) choisit son mentor.";
                 case IdsCartes.Gourgandine:
@@ -329,6 +345,7 @@ namespace LoupGarou.MJ
                     var victime = Nuit.VictimeLoups;
                     return $"La Sorcière ({noms}) se réveille. " +
                            (victime != null ? $"Montre-lui la victime des loups : {victime}. " : "Les loups n'ont désigné personne. ") +
+                           (Nuit.Infection ? "Ne lui parle pas de l'infection. " : "") +
                            $"Potion de vie : {(Partie.PotionVieUtilisee ? "déjà utilisée" : "disponible")}. " +
                            $"Potion de mort : {(Partie.PotionMortUtilisee ? "déjà utilisée" : "disponible")}.";
                 case IdsCartes.Corbeau:
@@ -429,6 +446,12 @@ namespace LoupGarou.MJ
                     case TypeSaisie.CarteHorsJeu:
                         if (choix.Carte != null) Nuit.VoleurEchange(choix.Carte);
                         break;
+                    case TypeSaisie.Camp:
+                        Nuit.ChienLoupChoisit(choix.DevenirLoup);
+                        break;
+                    case TypeSaisie.Infection:
+                        if (choix.Infecter) Nuit.InfecterLaVictime();
+                        break;
                     case TypeSaisie.Sorciere:
                         // On vérifie les deux potions avant d'en appliquer une.
                         if (choix.Sauver && Partie.PotionVieUtilisee) throw new RegleException("La potion de vie a déjà été utilisée.");
@@ -447,6 +470,8 @@ namespace LoupGarou.MJ
         static string LibelleDuChoix(EtapeReveil e, ChoixEtape choix)
         {
             var details = new List<string>();
+            if (e.Role.Id == IdsCartes.ChienLoup) details.Add(choix.DevenirLoup ? "loup" : "villageois");
+            if (choix.Infecter) details.Add("infection");
             if (choix.Carte != null) details.Add(choix.Carte.Nom);
             if (choix.Sauver) details.Add("potion de vie");
             if (choix.Joueur1 != null) details.Add(e.Role.Id == IdsCartes.Sorciere ? $"potion de mort sur {choix.Joueur1}" : choix.Joueur1.Pseudo);
@@ -527,6 +552,8 @@ namespace LoupGarou.MJ
             return Agir("réveil du village", () =>
             {
                 var avant = Instantane();
+                bool infection = Nuit.Infection;
+                var blesse = Partie.LoupBlesse;
                 var r = Nuit.ConfirmerAube(liste);
                 OursAGrogne = r.OursGrogne;
                 PertesDeLAube = liste;
@@ -541,6 +568,18 @@ namespace LoupGarou.MJ
                     annonce.Lignes.Add(OursAGrogne ? "L'ours grogne !" : "L'ours ne grogne pas.");
                 if (Partie.MarqueCorbeau != null && Partie.MarqueCorbeau.EstEnJeu)
                     annonce.Lignes.Add($"Le Corbeau a désigné {Partie.MarqueCorbeau} : deux voix contre lui au vote.");
+                // Redit au premier matin : en classique, le Voleur a pu prendre cette carte pendant la nuit.
+                var connu = Partie.JoueurAvecCarte(IdsCartes.VillageoisVillageois);
+                if (Partie.NumeroNuit == 1 && connu != null)
+                    annonce.Lignes.Add($"{connu} est Villageois-villageois : sa carte est visible de tous.");
+                if (blesse != null && liste.Contains(blesse))
+                    annonce.PourLeMJ.Add($"L'épée rouillée du Chevalier a fait perdre une carte à {blesse}.");
+                if (Partie.LoupBlesse != null)
+                    annonce.PourLeMJ.Add($"Le Chevalier a blessé {Partie.LoupBlesse}, premier loup à sa gauche : une carte perdue au prochain réveil.");
+                if (infection)
+                    annonce.PourLeMJ.Add(r.Infecte != null && r.Infecte.EstDevenuLoup
+                        ? $"{r.Infecte} est infecté et devient Loup-Garou. Avant la nuit, laisse à tous le temps d'ouvrir « Mes notes »."
+                        : "L'infection a échoué : l'Infecte père des loups ne pourra plus infecter.");
                 VerifierVictoire();
             });
         }
@@ -616,7 +655,7 @@ namespace LoupGarou.MJ
                 if (toutesLesCauses || pourquoi != cause) a.PourLeMJ.Add($"{j} perd {noms} : {pourquoi}.");
             }
             var enfant = Partie.EnfantSauvage;
-            if (enfant != null && enfant.EstEnJeu && enfant.EstDevenuLoup && Partie.Mentor != null
+            if (enfant != null && enfant.EstEnJeu && enfant.EstDevenuLoup && enfant != Partie.VictimeInfectee && Partie.Mentor != null
                 && !Partie.Mentor.EstEnJeu && nouvelles[Partie.Mentor].Count > 0)
                 a.PourLeMJ.Add($"{enfant} (Enfant sauvage) devient Loup-Garou. Avant la nuit, laisse à tous le temps d'ouvrir « Mes notes ».");
             if (a.Lignes.Count == 0 && siRien != null) a.Lignes.Add(siRien);

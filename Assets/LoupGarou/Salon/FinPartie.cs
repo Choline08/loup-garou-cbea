@@ -54,7 +54,9 @@ namespace LoupGarou.Salon
         static string Mention(Partie partie, Joueur j)
         {
             var m = new List<string>();
-            if (j.EstDevenuLoup) m.Add("devenu loup");
+            if (j.ChoisitLoup != null) m.Add(j.ChoisitLoup == true ? "a choisi les loups" : "a choisi le village");
+            if (partie.VictimeInfectee == j) m.Add("infecté");
+            else if (j.EstDevenuLoup) m.Add("devenu loup");
             var aime = partie.AmoureuxDe(j);
             if (aime != null) m.Add($"en couple avec {aime}");
             return string.Join(", ", m);
