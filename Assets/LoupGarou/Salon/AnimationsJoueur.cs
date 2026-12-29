@@ -72,10 +72,11 @@ namespace LoupGarou.Salon
             for (int i = 0; i < ids.Length; i++)
             {
                 var carte = etat.Cartes[i];
-                if (nouvelles) faces[i] = pertes[i] = carte.Perdue ? 1 : 0;
+                if (nouvelles) pertes[i] = carte.Perdue ? 1 : 0;
                 // Une autre carte a pris la place : ne pas montrer sa face pendant qu'elle se retourne.
                 else if (ids[i] != carte.Id) faces[i] = pertes[i] = 0;
                 ids[i] = carte.Id;
+                if (carte.ToujoursVisible || (nouvelles && carte.Perdue)) faces[i] = 1;
 
                 if (!carte.Perdue) pertes[i] = 0;
                 else if (Nuit > 0) continue; // la perte se joue une fois le jour levé

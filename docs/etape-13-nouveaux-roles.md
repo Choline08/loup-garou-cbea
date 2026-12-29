@@ -6,7 +6,7 @@ Règles validées par Coline le 29 décembre 2026.
 | --- | --- | --- |
 | Chevalier à l'épée rouillée | Pouvoir | Si les loups lui font perdre sa carte Chevalier, le premier loup encore en jeu à sa gauche perd une carte au réveil suivant (en classique, il meurt). |
 | Chien-loup | Race | La 1re nuit, avant les loups, il indique au MJ s'il est villageois ou loup. |
-| Villageois-villageois | Race | Sa Race est affichée sur tous les téléphones dès la distribution. Elle reste une vie. |
+| Villageois-villageois | Race | Sa Race est affichée sur tous les téléphones dès la distribution. Sur le sien, cette carte n'est jamais de dos. Elle reste une vie. |
 | Infecte père des loups | Race | Une fois par partie, juste après le choix des loups, il peut infecter la victime au lieu de l'éliminer. |
 
 ## Les cas particuliers

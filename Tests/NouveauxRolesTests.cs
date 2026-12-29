@@ -236,6 +236,34 @@ public class NouveauxRolesTests
     }
 
     [Test]
+    public void La_carte_Villageois_villageois_n_est_jamais_de_dos_chez_son_proprietaire()
+    {
+        var p = new PiloteMJ(AvecChienLoup());
+        var main = new CartesEnMain();
+        var animations = new AnimationsJoueur(main);
+        void Verifier(string moment)
+        {
+            main.Actualiser(EtatJoueur.Pour(p, "Chloé"));
+            animations.Avancer(0.01f);
+            Assert.That(main.EstVisible(0), Is.True, moment);
+            Assert.That(animations.Face(0), Is.EqualTo(1), moment);
+            Assert.That(main.EstVisible(1), Is.False, "le Pouvoir reste caché");
+            Assert.That(animations.Face(1), Is.EqualTo(0), "le Pouvoir reste caché");
+        }
+        Verifier("dès la distribution");
+        main.Toucher(0);
+        Verifier("après un appui");
+        main.ToutCacher();
+        animations.RetournerSansAttendre();
+        Verifier("quand le téléphone cache tout");
+        p.TerminerDistribution();
+        main.Actualiser(EtatJoueur.Pour(p, "Chloé"));
+        animations.Avancer(0.01f);
+        FinirLaNuit(p);
+        Verifier("au réveil");
+    }
+
+    [Test]
     public void Sans_Villageois_villageois_rien_n_est_affiche() =>
         Assert.That(EtatJoueur.Pour(new PiloteMJ(AvecInfecte()), "Alice").Connu, Is.Empty);
 

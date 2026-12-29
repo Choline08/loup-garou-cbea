@@ -24,6 +24,9 @@ namespace LoupGarou.Salon
         /// <summary>Une carte perdue est face visible pour tout le monde.</summary>
         public bool Perdue { get; }
 
+        /// <summary>Le Villageois-villageois a deux faces identiques : sa carte n'est jamais de dos.</summary>
+        public bool ToujoursVisible => Id == IdsCartes.VillageoisVillageois;
+
         public CarteJoueur(string id, string etiquette, string nom, string texte, bool perdue)
         {
             Id = id ?? "";
@@ -227,7 +230,7 @@ namespace LoupGarou.Salon
         }
 
         public bool EstVisible(int carte) => Etat != null && carte >= 0 && carte < Etat.Cartes.Count
-                                             && (Etat.Cartes[carte].Perdue || revelees.Contains(carte));
+                                             && (Etat.Cartes[carte].Perdue || Etat.Cartes[carte].ToujoursVisible || revelees.Contains(carte));
 
         public void ToutCacher()
         {
