@@ -62,6 +62,7 @@ namespace LoupGarou.Ecran
 
         void OnGUI()
         {
+            ToucherUnique.Filtrer();
             Theme.Appliquer();
             if (affichage.EnPartie)
             {

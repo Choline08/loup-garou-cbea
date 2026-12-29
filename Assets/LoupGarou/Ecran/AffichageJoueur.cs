@@ -24,7 +24,6 @@ namespace LoupGarou.Ecran
         readonly AnimationsJoueur animations;
         readonly BulletinEnMain bulletin = new BulletinEnMain();
         readonly VolEnMain vol = new VolEnMain();
-        readonly AntiRebond rebond = new AntiRebond();
         float finConfirmation;
 
         /// <summary>
@@ -107,7 +106,6 @@ namespace LoupGarou.Ecran
         /// </summary>
         public bool Dessiner()
         {
-            EcarterLesDoubles();
             float l = Screen.width, h = Screen.height;
             bool debout = h > l;
             float echelle = Mathf.Min(Mathf.Min(l, h) / Hauteur, Mathf.Max(l, h) / LargeurMin);
@@ -118,16 +116,6 @@ namespace LoupGarou.Ecran
             bool quitter = Dessiner(Mathf.Max(l, h) / echelle, Mathf.Min(l, h) / echelle);
             GUI.matrix = avant;
             return quitter;
-        }
-
-        /// <summary>À appeler avant de changer GUI.matrix : la distance se mesure en points de l'écran.</summary>
-        void EcarterLesDoubles()
-        {
-            var e = Event.current;
-            float t = Time.realtimeSinceStartup;
-            var doigt = e.mousePosition;
-            if (e.type == EventType.MouseDown && !rebond.Poser(t, doigt.x, doigt.y, Mathf.Min(Screen.width, Screen.height) * 0.06f)
-                || e.type == EventType.MouseUp && !rebond.Lever(t, doigt.x, doigt.y)) e.Use();
         }
 
         bool Dessiner(float largeur, float hauteur)

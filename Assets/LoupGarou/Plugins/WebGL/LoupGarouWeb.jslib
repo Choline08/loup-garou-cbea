@@ -92,6 +92,8 @@ mergeInto(LibraryManager.library, {
 
   LG_Densite: function () { return window.devicePixelRatio || 1; },
 
+  LG_Tactile: function () { return navigator.maxTouchPoints > 0 || 'ontouchstart' in window ? 1 : 0; },
+
   LG_Masquages: function () { return LG.masquages; },
 
   LG_GarderAllume: function (oui) {

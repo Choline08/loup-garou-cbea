@@ -16,6 +16,7 @@ namespace LoupGarou.Ecran
 
         [DllImport("__Internal")] static extern void LG_Demarrer();
         [DllImport("__Internal")] static extern float LG_Densite();
+        [DllImport("__Internal")] static extern int LG_Tactile();
         [DllImport("__Internal")] static extern int LG_Masquages();
         [DllImport("__Internal")] static extern void LG_GarderAllume(int oui);
         [DllImport("__Internal")] static extern int LG_ChampPlacer(string nom, string valeur, int max, int majuscules,
@@ -34,6 +35,7 @@ namespace LoupGarou.Ecran
         public static bool Active => false;
 
         static float LG_Densite() => 1f;
+        static int LG_Tactile() => 0;
         static int LG_Masquages() => 0;
         static void LG_GarderAllume(int oui) { }
         static int LG_ChampPlacer(string nom, string valeur, int max, int majuscules, float x, float y, float l, float h) => 0;
@@ -52,6 +54,9 @@ namespace LoupGarou.Ecran
         /// passeraient devant elle.
         /// </summary>
         public static bool ChampsCaches { get; set; }
+
+        /// <summary>Vrai dans le navigateur d'un appareil à écran tactile (iPhone, iPad, Android).</summary>
+        public static bool Tactile { get; } = LG_Tactile() == 1;
 
         /// <summary>Agrandissement de l'interface selon la densité de l'écran.</summary>
         public static float Zoom()

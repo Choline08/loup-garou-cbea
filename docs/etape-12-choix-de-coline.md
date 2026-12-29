@@ -6,9 +6,10 @@
 
 - L'Ange gagne s'il est désigné au premier vote, même si sa carte Idiot lui évite de perdre une carte.
 - Avec l'option « Personne n'est éliminé » en cas d'égalité, il n'y a plus de maire ni d'élection.
-
 - CBEA : si les loups et la potion de mort visent le même joueur, il perd ses deux vies la même nuit. La protection
   du Salvateur annule toujours les deux attaques. Si la Sorcière sauve d'abord ce joueur, il ne perd qu'une carte.
+- Juge bègue : il est appelé en dernier la première nuit, pour montrer son signe au MJ. S'il le refait pendant un vote,
+  touche **Le Juge bègue a fait son signe**. Les nuits suivantes, il n'est plus appelé.
 
 **Écran du MJ**
 
@@ -34,7 +35,8 @@
 - MJ, onglet **Cartes** : trois cartes par ligne au lieu de deux. Touche une image pour lire le détail du rôle.
 - Joueur : un voile sombre couvre l'écran tant que la première nuit n'a pas commencé. Pour l'éclaircir ou le
   foncer, change `Voile` (0 : aucun, 1 : noir) dans `Ecran/AffichageJoueur.cs`.
-- Joueur : la carte se retourne dès que le doigt se pose, et un toucher reçu deux fois ne compte qu'une fois.
+- Joueur : la carte se retourne dès que le doigt se pose.
+- Partout : un appui reçu deux fois par le téléphone ne compte qu'une fois (cartes, « + » et « − », encarts, votes…).
 
 ## Mettre à jour
 

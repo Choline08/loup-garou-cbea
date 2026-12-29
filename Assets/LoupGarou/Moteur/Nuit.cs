@@ -80,7 +80,8 @@ namespace LoupGarou.Moteur
                     ? partie.JoueursEnJeu.Where(j => j.EstLoup).ToList()
                     : partie.JoueursEnJeu.Where(j => j.AEncore(role.Id)).ToList();
                 if (joueurs.Count == 0) continue;
-                bool bloque = role.Type == TypeCarte.Pouvoir && joueurs.Contains(CibleGourgandine);
+                // Le pouvoir du Juge bègue sert le jour, comme celui du Chasseur : il montre son signe même s'il est bloqué.
+                bool bloque = role.Type == TypeCarte.Pouvoir && role.Id != IdsCartes.JugeBegue && joueurs.Contains(CibleGourgandine);
                 etapes.Add(new EtapeReveil(role, joueurs, bloque));
             }
             return etapes;

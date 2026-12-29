@@ -335,6 +335,9 @@ namespace LoupGarou.MJ
                     return $"Le Corbeau ({noms}) désigne un joueur qui aura deux voix contre lui au vote de demain.";
                 case IdsCartes.Soeur:
                     return $"Les sœurs ({noms}) se réveillent et se reconnaissent.";
+                case IdsCartes.JugeBegue:
+                    return $"Le Juge bègue ({noms}) se réveille et te montre le signe qu'il a choisi. Retiens-le : s'il le " +
+                           "refait discrètement pendant un vote, il y aura un second vote ce jour-là (une seule fois dans la partie).";
                 case IdsCartes.MontreurOurs:
                     return $"Montreur d'ours ({noms}) : rien à saisir. Au réveil, l'application dira si l'ours grogne.";
                 default:

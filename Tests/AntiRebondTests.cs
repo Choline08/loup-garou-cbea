@@ -36,18 +36,40 @@ public class AntiRebondTests
     }
 
     [Test]
-    public void Un_double_ne_prolonge_pas_l_attente()
+    public void Un_doigt_qui_glisse_un_peu_a_un_double_aux_deux_endroits([Values(100, 130)] int x)
     {
-        Toucher(10, 10.1f);
-        Assert.That(Toucher(10.3f, 10.4f), Is.False);
-        Assert.That(Toucher(10.55f, 10.6f), Is.True);
+        filtre.Poser(10, 100, 100, 20);
+        filtre.Lever(10.2f, 115, 100);
+        Assert.That(Toucher(10.3f, 10.31f, x), Is.False);
     }
 
     [Test]
-    public void Le_doigt_a_glisse_le_double_est_ecarte_aux_deux_endroits([Values(100, 200)] int x)
+    public void Apres_un_defilement_le_toucher_suivant_compte()
     {
-        filtre.Poser(10, 100, 100, 20);
-        filtre.Lever(10.2f, 200, 100);
-        Assert.That(Toucher(10.3f, 10.31f, x), Is.False);
+        filtre.Poser(10, 100, 300, 20);
+        Assert.That(filtre.Lever(10.2f, 100, 100), Is.True);
+        Assert.That(Toucher(10.3f, 10.35f), Is.True);
+    }
+
+    [Test]
+    public void Appuyer_vite_plusieurs_fois_compte_une_fois_par_appui()
+    {
+        int compte = 0;
+        for (int i = 0; i < 10; i++)
+        {
+            float t = 10 + i * 0.2f;
+            if (Toucher(t, t + 0.08f)) compte++;
+            if (Toucher(t + 0.09f, t + 0.1f)) compte++; // le double
+        }
+        Assert.That(compte, Is.EqualTo(10));
+    }
+
+    [Test]
+    public void Un_double_qui_arrive_avant_que_le_doigt_se_leve_est_ecarte()
+    {
+        Assert.That(filtre.Poser(10, 100, 100, 20), Is.True);
+        Assert.That(filtre.Poser(10.01f, 100, 100, 20), Is.False);
+        Assert.That(filtre.Lever(10.1f, 100, 100), Is.True);
+        Assert.That(filtre.Lever(10.11f, 100, 100), Is.False);
     }
 }

@@ -251,6 +251,26 @@ public class PiloteMJTests
     }
 
     [Test]
+    public void Le_Juge_begue_montre_son_signe_la_premiere_nuit_seulement([Values] bool bloque)
+    {
+        var a = new Aide(new OptionsPartie(), C.JugeBegue);
+        var p = new PiloteMJ(a.Partie);
+        p.TerminerDistribution();
+        PasserJusquA(p, IdsCartes.Gourgandine);
+        if (bloque) p.ValiderEtape(new ChoixEtape { Joueur1 = a.Chloe });
+        PasserJusquA(p, IdsCartes.JugeBegue);
+        Assert.That(p.EtapesRestantes.Select(e => e.Role), Is.EqualTo(new[] { C.JugeBegue }));
+        Assert.That(p.EtapeCourante.Bloque, Is.False);
+        Assert.That(PiloteMJ.Saisie(p.EtapeCourante), Is.EqualTo(TypeSaisie.Aucune));
+        Assert.That(p.Consigne(p.EtapeCourante), Does.Contain("Chloé").And.Contain("signe"));
+        NuitVide(p);
+        Assert.That(p.JugeBeguePeutAgir, Is.True);
+        p.PersonneElimine();
+        Assert.That(p.PasserALaNuit(), Is.True);
+        Assert.That(p.EtapesRestantes.Select(e => e.Role), Does.Not.Contain(C.JugeBegue));
+    }
+
+    [Test]
     public void Le_Juge_begue_ajoute_un_second_vote()
     {
         // Partie sur mesure où A a le Juge bègue.

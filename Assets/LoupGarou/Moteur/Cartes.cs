@@ -84,7 +84,8 @@ namespace LoupGarou.Moteur
     /// <summary>
     /// Cartes du PDF « LG (2) », avec l'ordre de réveil de la page « L'ordre de réveil ».
     /// Exception validée par Coline : le Voleur agit en tout premier la 1re nuit (avant Cupidon),
-    /// pour pouvoir utiliser la carte volée dès cette nuit.
+    /// pour pouvoir utiliser la carte volée dès cette nuit. Le Juge bègue, absent de cette page, passe en
+    /// dernier la 1re nuit pour montrer son signe au MJ (demande de Coline).
     /// </summary>
     public static class CatalogueCartes
     {
@@ -123,8 +124,8 @@ namespace LoupGarou.Moteur
             "Chaque matin, si un Loup-Garou est assis à côté de lui, l'ours grogne.");
         public static readonly DefinitionCarte Chasseur = P(IdsCartes.Chasseur, "Chasseur", null, null,
             "Lorsqu'il perd sa carte Chasseur, il désigne un joueur qui perd une carte.");
-        public static readonly DefinitionCarte JugeBegue = P(IdsCartes.JugeBegue, "Juge bègue", null, null,
-            "Une fois dans la partie, il peut décider qu'il y aura deux votes le même jour.");
+        public static readonly DefinitionCarte JugeBegue = P(IdsCartes.JugeBegue, "Juge bègue", 12, null,
+            "La 1re nuit, il montre un signe au MJ. S'il le refait pendant un vote, il y en a un second, une seule fois.");
         public static readonly DefinitionCarte IdiotDuVillage = P(IdsCartes.IdiotDuVillage, "Idiot du village", null, null,
             "S'il est éliminé par vote, il ne perd pas de carte mais ne vote plus et ne peut plus être maire.");
 

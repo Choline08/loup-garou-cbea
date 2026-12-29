@@ -114,6 +114,7 @@ namespace LoupGarou.Ecran
 
         void OnGUI()
         {
+            ToucherUnique.Filtrer();
             Theme.Appliquer();
             PreparerStyles();
             GUI.skin = peau;
@@ -736,7 +737,7 @@ namespace LoupGarou.Ecran
                         DessinerSorciere();
                         break;
                     default:
-                        if (BoutonPrincipal("Suivant")) pilote.PasserEtape();
+                        if (BoutonPrincipal(e.Role.Id == IdsCartes.JugeBegue ? "Signe retenu : suivant" : "Suivant")) pilote.PasserEtape();
                         break;
                 }
             }
@@ -900,7 +901,7 @@ namespace LoupGarou.Ecran
             if (pilote.JugeBeguePeutAgir && pilote.EtapeDuJour != EtapeJour.Decision && pilote.EtapeDuJour != EtapeJour.ElectionMaire)
             {
                 GUILayout.Space(8);
-                if (Bouton($"Le Juge bègue ({p.JoueurAvecCarte(IdsCartes.JugeBegue)}) demande un second vote aujourd'hui"))
+                if (Bouton($"Le Juge bègue ({p.JoueurAvecCarte(IdsCartes.JugeBegue)}) a fait son signe : second vote aujourd'hui"))
                     pilote.JugeBegueDemandeUnSecondVote();
             }
             FinEncart();
@@ -979,10 +980,10 @@ namespace LoupGarou.Ecran
         {
             const float bouton = 92;
             OuvrirEncart(fond);
-            var ligne = GUILayoutUtility.GetRect(10, 52, GUILayout.ExpandWidth(true));
+            var ligne = GUILayoutUtility.GetRect(10, 56, GUILayout.ExpandWidth(true));
             var gauche = new GUIStyle(titre) { alignment = TextAnchor.MiddleLeft, wordWrap = false, fontSize = 29 };
             GUI.Label(new Rect(ligne.x, ligne.y - 4, ligne.width - bouton, 38), nom, gauche);
-            GUI.Label(new Rect(ligne.x, ligne.y + 28, ligne.width - bouton, 26), precision, petit);
+            GUI.Label(new Rect(ligne.x, ligne.y + 26, ligne.width - bouton, 30), precision, petit);
             // Tout le titre réagit au doigt, pas seulement le mot.
             bool avant = ouvert;
             DessinCarte.Texte(new Rect(ligne.xMax - bouton, ligne.y, bouton, 48), avant ? "Replier" : "Ouvrir", 20, Theme.Ocre, true);
@@ -1017,8 +1018,6 @@ namespace LoupGarou.Ecran
             GUILayout.Space(18);
             bool confirmer = Time.realtimeSinceStartup < finConfirmationAnnuler;
             if (!Bouton(confirmer ? "Touche encore pour annuler" : $"Annuler la dernière action\n({pilote.DerniereAction})")) return;
-            // Un seul toucher peut arriver deux fois sur le téléphone (voir AntiRebond) : il ne doit pas confirmer.
-            if (confirmer && finConfirmationAnnuler - Time.realtimeSinceStartup > 3 - AntiRebond.Delai) return;
             finConfirmationAnnuler = confirmer ? 0 : Time.realtimeSinceStartup + 3;
             if (!confirmer) return;
             pilote.Annuler();

@@ -155,7 +155,7 @@ namespace LoupGarou.Salon
             if (joueur.AEncore(IdsCartes.Corbeau) && partie.MarqueCorbeau != null)
                 notes.Add($"Cette nuit, tu as désigné {partie.MarqueCorbeau} : deux voix en plus au vote.");
             if (joueur.AEncore(IdsCartes.JugeBegue))
-                notes.Add($"Second vote : {(partie.JugeBegueAUtiliseSonPouvoir ? "déjà demandé" : "encore disponible")}.");
+                notes.Add($"Second vote : {(partie.JugeBegueAUtiliseSonPouvoir ? "déjà demandé." : "encore disponible. Refais ton signe au MJ pendant un vote.")}");
             foreach (var v in partie.Visions.Where(v => v.Voyante == joueur))
                 notes.Add($"Nuit {v.Nuit}, tu as vu la carte de {v.Cible} : {v.Carte.Nom}.");
             return notes;
