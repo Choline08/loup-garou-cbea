@@ -35,6 +35,8 @@
 - MJ, onglet **Cartes** : trois cartes par ligne au lieu de deux. Touche une image pour lire le détail du rôle.
 - Joueur : un voile sombre couvre l'écran tant que la première nuit n'a pas commencé. Pour l'éclaircir ou le
   foncer, change `Voile` (0 : aucun, 1 : noir) dans `Ecran/AffichageJoueur.cs`.
+- MJ : une icône à côté du code de la salle le copie, aussi dans Safari.
+- Partout : les couleurs prévues reviennent (le noir sortait gris et le rouge sortait rose).
 - Joueur : la carte se retourne dès que le doigt se pose.
 - Partout : un appui reçu deux fois par le téléphone ne compte qu'une fois (cartes, « + » et « − », encarts, votes…).
 

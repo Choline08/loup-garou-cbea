@@ -41,6 +41,7 @@ namespace LoupGarou.Ecran
         bool salleDepliee;
         bool confirmerNouvellePartie;
         float finMessageCopie;
+        bool codeCopie;
 
         // Saisie de l'étape de nuit en cours
         string idEtapeDuChoix;
@@ -399,15 +400,7 @@ namespace LoupGarou.Ecran
             }
             else
             {
-                GUILayout.Label("Code à donner aux joueurs :");
-                GUILayout.Label(salleMJ.Code, new GUIStyle(titre) { fontSize = 58, alignment = TextAnchor.MiddleCenter });
-                bool vientDeCopier = Time.realtimeSinceStartup < finMessageCopie;
-                // Un navigateur n'ouvre pas son presse-papiers à Unity.
-                if (!PageWeb.Active && Bouton(vientDeCopier ? "Code copié" : "Copier le code"))
-                {
-                    GUIUtility.systemCopyBuffer = salleMJ.Code;
-                    finMessageCopie = Time.realtimeSinceStartup + 2f;
-                }
+                DessinerCode();
                 if (salleMJ.RelaisInjoignable)
                     GUILayout.Label("Les joueurs ne peuvent pas entrer : cet appareil n'atteint pas le relais de Unity. " +
                                     "Un pare-feu ou le réseau le bloque peut-être. Essaie un autre réseau, par exemple un partage de connexion.", erreur);
@@ -427,6 +420,24 @@ namespace LoupGarou.Ecran
             }
 
             if (salleMJ.Ouverte && GUILayout.Button("Fermer la salle")) salleMJ.Fermer();
+        }
+
+        /// <summary>Le code de la salle, avec un bouton pour le copier juste à côté.</summary>
+        void DessinerCode()
+        {
+            GUILayout.Label(Time.realtimeSinceStartup >= finMessageCopie ? "Code à donner aux joueurs :"
+                : codeCopie ? "Code copié !" : "Copie refusée par le navigateur : dicte le code.");
+            const float cote = 60;
+            var ligne = GUILayoutUtility.GetRect(10, 76, GUILayout.ExpandWidth(true));
+            var style = new GUIStyle(titre) { fontSize = 58, alignment = TextAnchor.MiddleCenter, wordWrap = false };
+            GUI.Label(ligne, salleMJ.Code, style);
+            float bord = ligne.center.x + style.CalcSize(new GUIContent(salleMJ.Code)).x / 2 + 6;
+            var bouton = new Rect(Mathf.Min(bord, ligne.xMax - cote), ligne.center.y - cote / 2, cote, cote);
+            GUI.DrawTexture(new Rect(bouton.x + 14, bouton.y + 12, 32, 36), Theme.Copier, ScaleMode.ScaleToFit);
+            var copie = PageWeb.Copier("Copier le code", salleMJ.Code, bouton);
+            if (copie == null) return;
+            codeCopie = copie.Value;
+            finMessageCopie = Time.realtimeSinceStartup + 2.5f;
         }
 
         /// <summary>Pendant la partie : une ligne visible seulement s'il manque quelqu'un.</summary>

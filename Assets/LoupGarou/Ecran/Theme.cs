@@ -27,7 +27,7 @@ namespace LoupGarou.Ecran
         static GUISkin peau;
         static GUIStyle principal;
         static readonly Dictionary<Color, Texture2D> unis = new Dictionary<Color, Texture2D>();
-        static Texture2D dechirure, rond;
+        static Texture2D dechirure, rond, copier;
 
         public static Font PoliceTitre { get; private set; }
         public static Font PoliceTexte { get; private set; }
@@ -101,6 +101,12 @@ namespace LoupGarou.Ecran
             grises[id] = grise;
         }
 
+        /// <summary>
+        /// À employer pour toute couleur donnée à GUI.color. Dans un projet Unity en couleurs « Linear », elle
+        /// est éclaircie à l'affichage : sans cette conversion, le noir sort gris et le rouge sort rose.
+        /// </summary>
+        public static Color Teinte(Color c) => QualitySettings.activeColorSpace == ColorSpace.Linear ? c.linear : c;
+
         /// <summary>La même couleur, vidée de sa teinte (gris : 0 intacte, 1 entièrement grise).</summary>
         public static Color Griser(Color c, float gris)
         {
@@ -126,7 +132,7 @@ namespace LoupGarou.Ecran
             var image = Image(nom);
             if (image == null) return;
             var avant = GUI.color;
-            GUI.color = new Color(lumiere, lumiere, lumiere);
+            GUI.color = Teinte(new Color(lumiere, lumiere, lumiere));
             GUI.DrawTexture(zone, image, ScaleMode.ScaleAndCrop);
             GUI.color = avant;
         }
@@ -139,7 +145,7 @@ namespace LoupGarou.Ecran
         {
             DessinCarte.Fond(zone, new Color(0, 0, 0, opacite));
             var avant = GUI.color;
-            GUI.color = new Color(lumiere, lumiere, lumiere, opacite);
+            GUI.color = Teinte(new Color(lumiere, lumiere, lumiere, opacite));
 
             var ciel = Image("fond-nuit");
             if (ciel != null) GUI.DrawTexture(zone, ciel, ScaleMode.ScaleAndCrop);
@@ -206,6 +212,23 @@ namespace LoupGarou.Ecran
                 });
                 rond.filterMode = FilterMode.Bilinear;
                 return rond;
+            }
+        }
+
+        /// <summary>Deux feuilles l'une sur l'autre : le signe habituel de « copier ».</summary>
+        public static Texture2D Copier
+        {
+            get
+            {
+                if (copier != null) return copier;
+                // Les lignes sont comptées depuis le bas : la feuille de devant est en bas à gauche.
+                bool Dans(int x, int y, int x0, int y0, int retrait) =>
+                    x >= x0 + retrait && x < x0 + 44 - retrait && y >= y0 + retrait && y < y0 + 52 - retrait;
+                copier = Dessiner(72, 80, (x, y) =>
+                    Dans(x, y, 4, 4, 0) ? (Dans(x, y, 4, 4, 6) ? Noir : Creme)
+                    : Dans(x, y, 0, 0, 0) || !Dans(x, y, 22, 22, 0) || Dans(x, y, 22, 22, 6) ? Color.clear : Creme);
+                copier.filterMode = FilterMode.Bilinear;
+                return copier;
             }
         }
 
