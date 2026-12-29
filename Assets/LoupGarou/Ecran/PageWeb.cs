@@ -16,10 +16,12 @@ namespace LoupGarou.Ecran
 
         [DllImport("__Internal")] static extern void LG_Demarrer();
         [DllImport("__Internal")] static extern float LG_Densite();
+        [DllImport("__Internal")] static extern int LG_Tactile();
         [DllImport("__Internal")] static extern int LG_Masquages();
         [DllImport("__Internal")] static extern void LG_GarderAllume(int oui);
         [DllImport("__Internal")] static extern int LG_ChampPlacer(string nom, string valeur, int max, int majuscules,
             float x, float y, float l, float h);
+        [DllImport("__Internal")] static extern int LG_CopierPlacer(string nom, string texte, float x, float y, float l, float h);
         [DllImport("__Internal")] static extern string LG_ChampLire(string nom);
         [DllImport("__Internal")] static extern void LG_ChampCacher(string nom);
 
@@ -34,9 +36,11 @@ namespace LoupGarou.Ecran
         public static bool Active => false;
 
         static float LG_Densite() => 1f;
+        static int LG_Tactile() => 0;
         static int LG_Masquages() => 0;
         static void LG_GarderAllume(int oui) { }
         static int LG_ChampPlacer(string nom, string valeur, int max, int majuscules, float x, float y, float l, float h) => 0;
+        static int LG_CopierPlacer(string nom, string texte, float x, float y, float l, float h) => 0;
         static string LG_ChampLire(string nom) => "";
         static void LG_ChampCacher(string nom) { }
 #endif
@@ -52,6 +56,9 @@ namespace LoupGarou.Ecran
         /// passeraient devant elle.
         /// </summary>
         public static bool ChampsCaches { get; set; }
+
+        /// <summary>Vrai dans le navigateur d'un appareil à écran tactile (iPhone, iPad, Android).</summary>
+        public static bool Tactile { get; } = LG_Tactile() == 1;
 
         /// <summary>Agrandissement de l'interface selon la densité de l'écran.</summary>
         public static float Zoom()
@@ -114,17 +121,42 @@ namespace LoupGarou.Ecran
             var place = GUILayoutUtility.GetRect(new GUIContent(" "), style, GUILayout.ExpandWidth(true));
             if (Event.current.type != EventType.Repaint) return valeur;
             style.Draw(place, valeur, false, false, false, false);
-            if (ChampsCaches) return valeur;
-
-            var r = SurEcran(place, coinZone, pageDefilante.position, defilementZone);
-            // Un champ sorti de la page par défilement ne se touche plus.
-            const float marge = 1f;
-            float haut = coinZone.y + pageDefilante.yMin, bas = coinZone.y + pageDefilante.yMax;
-            if (r.yMin < haut - marge || r.yMax > bas + marge) return valeur;
-            champs[nom] = Time.frameCount;
+            if (!Placer(nom, place, out var r)) return valeur;
             return LG_ChampPlacer(nom, valeur, max, majuscules ? 1 : 0,
                     r.x / ecran.x, r.y / ecran.y, r.width / ecran.x, r.height / ecran.y) == 1
                 ? LG_ChampLire(nom) : valeur;
+        }
+
+        /// <summary>
+        /// Rend une zone tactile pour copier un texte ; à l'appelant de dessiner l'icône. Renvoie vrai si le
+        /// texte vient d'être copié, faux si la copie a échoué, null s'il ne s'est rien passé.
+        /// Safari n'autorise la copie que pendant le toucher d'un élément de la page : un vrai bouton,
+        /// invisible, est donc posé sur l'icône.
+        /// </summary>
+        public static bool? Copier(string nom, string texte, Rect place)
+        {
+            if (!Active)
+            {
+                if (!GUI.Button(place, GUIContent.none, GUIStyle.none)) return null;
+                GUIUtility.systemCopyBuffer = texte;
+                return true;
+            }
+            if (Event.current.type != EventType.Repaint || !Placer(nom, place, out var r)) return null;
+            int resultat = LG_CopierPlacer(nom, texte, r.x / ecran.x, r.y / ecran.y, r.width / ecran.x, r.height / ecran.y);
+            return resultat == 0 ? (bool?)null : resultat == 1;
+        }
+
+        /// <summary>Où poser un élément de la page sur ce dessin. Faux s'il ne doit pas être touché maintenant.</summary>
+        static bool Placer(string nom, Rect place, out Rect r)
+        {
+            r = SurEcran(place, coinZone, pageDefilante.position, defilementZone);
+            if (ChampsCaches) return false;
+            // Un champ sorti de la page par défilement ne se touche plus.
+            const float marge = 1f;
+            float haut = coinZone.y + pageDefilante.yMin, bas = coinZone.y + pageDefilante.yMax;
+            if (r.yMin < haut - marge || r.yMax > bas + marge) return false;
+            champs[nom] = Time.frameCount;
+            return true;
         }
 
         /// <summary>

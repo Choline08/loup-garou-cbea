@@ -37,6 +37,33 @@ mergeInto(LibraryManager.library, {
       return e;
     },
 
+    // Position et taille en fractions de l'image Unity.
+    placer: function (e, x, y, l, h) {
+      var c = LG.canvas().getBoundingClientRect();
+      e.style.left = (c.left + x * c.width) + 'px';
+      e.style.top = (c.top + y * c.height) + 'px';
+      e.style.width = (l * c.width) + 'px';
+      e.style.height = (h * c.height) + 'px';
+      e.style.display = 'block';
+    },
+
+    // À appeler pendant un toucher. fini(true) si le texte est dans le presse-papiers.
+    copier: function (texte, fini) {
+      // Ancienne méthode d'abord : elle marche aussi quand le jeu est dans un cadre, comme sur Unity Play.
+      var e = document.createElement('input');
+      e.value = texte;
+      e.readOnly = true; // sans clavier
+      e.style.cssText = 'position:fixed;left:0;top:0;opacity:0;font-size:16px';
+      document.body.appendChild(e);
+      e.focus();
+      e.setSelectionRange(0, texte.length);
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (x) { }
+      document.body.removeChild(e);
+      if (ok || !navigator.clipboard) return fini(ok);
+      navigator.clipboard.writeText(texte).then(function () { fini(true); }, function () { fini(false); });
+    },
+
     majVeille: function () {
       var v = LG.veille;
       if (!navigator.wakeLock) return;
@@ -92,6 +119,8 @@ mergeInto(LibraryManager.library, {
 
   LG_Densite: function () { return window.devicePixelRatio || 1; },
 
+  LG_Tactile: function () { return navigator.maxTouchPoints > 0 || 'ontouchstart' in window ? 1 : 0; },
+
   LG_Masquages: function () { return LG.masquages; },
 
   LG_GarderAllume: function (oui) {
@@ -99,17 +128,32 @@ mergeInto(LibraryManager.library, {
     LG.majVeille();
   },
 
-  // Position et taille en fractions de l'image Unity. Renvoie 1 si le joueur vient d'écrire.
+  // Un bouton invisible posé sur l'icône « copier ». Renvoie 1 juste après une copie, 2 après un échec, 0 sinon.
+  LG_CopierPlacer: function (nomPtr, textePtr, x, y, l, h) {
+    var nom = UTF8ToString(nomPtr), e = LG.champs[nom];
+    if (!e) {
+      e = LG.champs[nom] = document.createElement('button');
+      e.type = 'button';
+      e.setAttribute('aria-label', nom);
+      e.style.cssText = 'position:fixed;margin:0;padding:0;border:0;background:transparent;display:none;z-index:10';
+      e.addEventListener('click', function () {
+        LG.copier(e.lgTexte, function (ok) { e.lgResultat = ok ? 1 : 2; });
+      });
+      document.body.appendChild(e);
+    }
+    e.lgTexte = UTF8ToString(textePtr);
+    LG.placer(e, x, y, l, h);
+    var resultat = e.lgResultat || 0;
+    e.lgResultat = 0;
+    return resultat;
+  },
+
+  // Renvoie 1 si le joueur vient d'écrire.
   LG_ChampPlacer: function (nomPtr, valeurPtr, max, majuscules, x, y, l, h) {
     var nom = UTF8ToString(nomPtr), valeur = UTF8ToString(valeurPtr);
     var e = LG.champs[nom] || (LG.champs[nom] = LG.creer(nom, majuscules));
-    var c = LG.canvas().getBoundingClientRect();
     e.maxLength = max;
-    e.style.left = (c.left + x * c.width) + 'px';
-    e.style.top = (c.top + y * c.height) + 'px';
-    e.style.width = (l * c.width) + 'px';
-    e.style.height = (h * c.height) + 'px';
-    e.style.display = 'block';
+    LG.placer(e, x, y, l, h);
     if (e.lgChange) return 1;
     if (e.value !== valeur) e.value = valeur;
     return 0;
@@ -136,6 +180,7 @@ mergeInto(LibraryManager.library, {
   LG_Masquages__deps: ['$LG'],
   LG_GarderAllume__deps: ['$LG'],
   LG_ChampPlacer__deps: ['$LG'],
+  LG_CopierPlacer__deps: ['$LG'],
   LG_ChampLire__deps: ['$LG'],
   LG_ChampCacher__deps: ['$LG']
 });

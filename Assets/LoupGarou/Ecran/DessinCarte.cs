@@ -13,7 +13,7 @@ namespace LoupGarou.Ecran
         public static void Fond(Rect zone, Color couleur)
         {
             var avant = GUI.color;
-            GUI.color = couleur;
+            GUI.color = Theme.Teinte(couleur);
             GUI.DrawTexture(zone, Texture2D.whiteTexture);
             GUI.color = avant;
         }
@@ -81,7 +81,7 @@ namespace LoupGarou.Ecran
             float descente = Doux(perte / 0.7f), fente = l * 0.3f * (0.35f + 0.65f * Doux(perte));
             // Le bord crème de la fente est refroidi pour paraître gris.
             var teinte = GUI.color;
-            GUI.color = Color.Lerp(Color.white, new Color(0.7f, 0.73f, 0.84f), gris);
+            GUI.color = Theme.Teinte(Color.Lerp(Color.white, new Color(0.7f, 0.73f, 0.84f), gris));
             GUI.DrawTextureWithTexCoords(new Rect(image.center.x - fente / 2, image.y, fente, image.height * descente),
                 Theme.Dechirure, new Rect(0, 1 - descente, 1, descente));
             GUI.color = teinte;

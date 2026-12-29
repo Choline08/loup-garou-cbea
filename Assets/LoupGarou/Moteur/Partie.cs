@@ -59,7 +59,12 @@ namespace LoupGarou.Moteur
     {
         public string Moment { get; }
         public string Texte { get; }
-        public EntreeJournal(string moment, string texte) { Moment = moment; Texte = texte; }
+
+        /// <summary>Le rôle qui a agi, pour illustrer la ligne (ou null).</summary>
+        public DefinitionCarte Role { get; }
+
+        public EntreeJournal(string moment, string texte, DefinitionCarte role = null)
+        { Moment = moment; Texte = texte; Role = role; }
         public override string ToString() => Moment + " – " + Texte;
     }
 
@@ -86,6 +91,12 @@ namespace LoupGarou.Moteur
 
         public int NumeroNuit { get; private set; }
         public int NombreVotesEffectues { get; private set; }
+
+        /// <summary>
+        /// Le maire sert seulement à départager une égalité : si une égalité n'élimine personne, il n'y
+        /// a ni élection ni maire (demande de Coline).
+        /// </summary>
+        public bool AvecMaire => Options.ModeEgalite == ModeEgalite.MaireTranche;
 
         public Joueur Maire { get; private set; }
         public bool MaireDejaElu { get; private set; }
@@ -180,7 +191,7 @@ namespace LoupGarou.Moteur
 
         string MomentActuel => NuitEnCours != null ? "Nuit " + NumeroNuit : "Jour " + Math.Max(NumeroNuit, 1);
 
-        internal void Noter(string texte) => journal.Add(new EntreeJournal(MomentActuel, texte));
+        internal void Noter(string texte, DefinitionCarte role = null) => journal.Add(new EntreeJournal(MomentActuel, texte, role));
 
         // ------------------------------------------------------------------
         // Déroulé
@@ -248,6 +259,26 @@ namespace LoupGarou.Moteur
             while (j.EstEnJeu) PerdreUneCarte(j, cause, propagerAuxAmoureux: false);
         }
 
+        /// <summary>
+        /// Combien de cartes chaque joueur perdrait avec ces attaques, amoureux compris, sans rien appliquer.
+        /// Suit la même règle que <see cref="PerdreUneCarte"/>.
+        /// </summary>
+        public Dictionary<Joueur, int> CartesPerduesParAttaques(IEnumerable<Joueur> attaques)
+        {
+            var reste = Joueurs.ToDictionary(j => j, j => j.CartesRestantes);
+            foreach (var j in attaques)
+            {
+                if (reste[j] == 0) continue;
+                reste[j]--;
+                var aime = AmoureuxDe(j);
+                if (aime == null || reste[aime] == 0) continue;
+                reste[aime]--;
+                // Dès que l'un des deux n'a plus de carte, l'autre perd toutes les siennes.
+                if (reste[j] == 0 || reste[aime] == 0) reste[j] = reste[aime] = 0;
+            }
+            return Joueurs.Where(j => reste[j] < j.CartesRestantes).ToDictionary(j => j, j => j.CartesRestantes - reste[j]);
+        }
+
         void ApresPerte(Joueur j, Carte carte)
         {
             // Le Chasseur est un pouvoir de jour : il tire au matin, même s'il était bloqué.
@@ -285,16 +316,21 @@ namespace LoupGarou.Moteur
         {
             ExigerJour();
             ExigerAucuneDecisionEnAttente();
+            VerifierElectionPossible();
+            return new ElectionMaire(this);
+        }
+
+        void VerifierElectionPossible()
+        {
+            if (!AvecMaire) throw new RegleException("Il n'y a pas de maire dans cette partie : une égalité n'élimine personne.");
             if (MaireDejaElu) throw new RegleException("Le maire a déjà été élu.");
             if (NumeroNuit < 1) throw new RegleException("Le maire est élu après la première nuit.");
-            return new ElectionMaire(this);
         }
 
         public void ElireMaire(Joueur j)
         {
             ExigerJour();
-            if (MaireDejaElu) throw new RegleException("Le maire a déjà été élu.");
-            if (NumeroNuit < 1) throw new RegleException("Le maire est élu après la première nuit.");
+            VerifierElectionPossible();
             if (!j.EstEnJeu || !j.PeutEtreMaire) throw new RegleException($"{j} ne peut pas être maire.");
             Maire = j;
             MaireDejaElu = true;
@@ -321,7 +357,7 @@ namespace LoupGarou.Moteur
             ExigerJour();
             ExigerAucuneDecisionEnAttente();
             if (NumeroNuit < 1) throw new RegleException("Le premier vote a lieu après la première nuit.");
-            if (!MaireDejaElu) throw new RegleException("Il faut d'abord élire le maire.");
+            if (AvecMaire && !MaireDejaElu) throw new RegleException("Il faut d'abord élire le maire.");
             return new Vote(this);
         }
 
@@ -333,11 +369,14 @@ namespace LoupGarou.Moteur
         {
             ExigerJour();
             ExigerAucuneDecisionEnAttente();
-            if (!MaireDejaElu) throw new RegleException("Il faut d'abord élire le maire.");
+            if (AvecMaire && !MaireDejaElu) throw new RegleException("Il faut d'abord élire le maire.");
             if (!j.EstEnJeu) throw new RegleException($"{j} n'est plus en jeu.");
             bool premierVote = NombreVotesEffectues == 0;
             NombreVotesEffectues++;
             Noter($"Le village vote contre {j}.");
+            // L'Ange gagne dès qu'il est désigné au premier vote, même si sa carte Idiot lui évite de
+            // perdre une carte (réponse de Coline).
+            bool angeGagne = premierVote && j.Race != null && j.Race.Definition.Id == IdsCartes.Ange && !j.Race.Perdue;
 
             // L'immunité ne joue qu'une fois, et seulement s'il a encore sa carte Idiot.
             if (j.AEncore(IdsCartes.IdiotDuVillage) && j.PeutVoter)
@@ -346,12 +385,10 @@ namespace LoupGarou.Moteur
                 j.PeutEtreMaire = false;
                 Noter($"{j} est l'Idiot du village : il ne perd aucune carte mais ne vote plus.");
                 if (Maire == j) decisions.Add(new DecisionEnAttente(TypeDecision.MaireDoitTransmettre, j));
-                return;
             }
+            else PerdreUneCarte(j, "vote du village");
 
-            bool estAnge = j.Race != null && j.Race.Definition.Id == IdsCartes.Ange && !j.Race.Perdue;
-            PerdreUneCarte(j, "vote du village");
-            if (premierVote && estAnge)
+            if (angeGagne)
             {
                 AngeAGagne = true;
                 Noter($"{j} était l'Ange et gagne la partie.");

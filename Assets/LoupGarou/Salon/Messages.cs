@@ -46,11 +46,11 @@ namespace LoupGarou.Salon
     public static class Messages
     {
         /// <summary>À augmenter à chaque changement de format.</summary>
-        public const byte Version = 4;
+        public const byte Version = 5;
 
         public const int TailleMax = 8192;
         const int ListeMax = 64;
-        const byte DrapeauMaire = 1, DrapeauNeVotePlus = 2, DrapeauScrutin = 4, DrapeauResultat = 8, DrapeauOffre = 16;
+        const byte DrapeauMaire = 1, DrapeauNeVotePlus = 2, DrapeauScrutin = 4, DrapeauResultat = 8, DrapeauOffre = 16, DrapeauFin = 32;
         const byte DrapeauElection = 1, DrapeauAVote = 2, DrapeauAbstention = 4;
 
         enum Genre : byte { Demande = 1, Etat = 2, Refus = 3, Joueur = 4, Bulletin = 5, Voleur = 6 }
@@ -84,7 +84,9 @@ namespace LoupGarou.Salon
                     sortie.Write((byte)((j.EstMaire ? DrapeauMaire : 0) | (j.NeVotePlus ? DrapeauNeVotePlus : 0)
                                         | (j.Scrutin != null ? DrapeauScrutin : 0)
                                         | (j.Resultat != null ? DrapeauResultat : 0)
-                                        | (j.Offre != null ? DrapeauOffre : 0)));
+                                        | (j.Offre != null ? DrapeauOffre : 0)
+                                        | (j.Fin != null ? DrapeauFin : 0)));
+                    sortie.Write(j.Annonce);
                     EcrireCartes(sortie, j.Cartes);
                     sortie.Write((byte)j.Notes.Count);
                     foreach (var s in j.Notes) sortie.Write(s);
@@ -99,6 +101,17 @@ namespace LoupGarou.Salon
                     {
                         sortie.Write(j.Offre.Recu);
                         EcrireCartes(sortie, j.Offre.Cartes);
+                    }
+                    if (j.Fin != null)
+                    {
+                        sortie.Write(j.Fin.Vainqueur);
+                        sortie.Write((byte)j.Fin.Joueurs.Count);
+                        foreach (var r in j.Fin.Joueurs)
+                        {
+                            sortie.Write(r.Pseudo);
+                            sortie.Write(r.Mention);
+                            EcrireCartes(sortie, r.Cartes);
+                        }
                     }
                     if (j.Scrutin == null) break;
                     sortie.Write(j.Scrutin.Numero);
@@ -190,6 +203,7 @@ namespace LoupGarou.Salon
             var moment = (MomentPartie)entree.ReadByte();
             if (moment > MomentPartie.Fin) return null;
             byte drapeaux = entree.ReadByte();
+            int annonce = entree.ReadInt32();
 
             var cartes = LireCartes(entree);
             if (cartes == null) return null;
@@ -220,6 +234,24 @@ namespace LoupGarou.Salon
                 offre = new OffreVoleur(proposees, recu);
             }
 
+            FinPartie fin = null;
+            if ((drapeaux & DrapeauFin) != 0)
+            {
+                var vainqueur = entree.ReadString();
+                n = entree.ReadByte();
+                if (n > ListeMax) return null;
+                var reveles = new List<JoueurRevele>();
+                for (int i = 0; i < n; i++)
+                {
+                    var pseudo = entree.ReadString();
+                    var mention = entree.ReadString();
+                    var siennes = LireCartes(entree);
+                    if (siennes == null) return null;
+                    reveles.Add(new JoueurRevele(pseudo, siennes, mention));
+                }
+                fin = new FinPartie(vainqueur, reveles);
+            }
+
             ScrutinJoueur scrutin = null;
             if ((drapeaux & DrapeauScrutin) != 0)
             {
@@ -234,7 +266,7 @@ namespace LoupGarou.Salon
                     (vote & DrapeauAbstention) != 0);
             }
             return new EtatJoueur(moment, cartes, notes,
-                (drapeaux & DrapeauMaire) != 0, (drapeaux & DrapeauNeVotePlus) != 0, scrutin, resultat, offre);
+                (drapeaux & DrapeauMaire) != 0, (drapeaux & DrapeauNeVotePlus) != 0, scrutin, resultat, offre, annonce, fin);
         }
     }
 }

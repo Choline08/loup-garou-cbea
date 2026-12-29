@@ -25,6 +25,24 @@ namespace LoupGarou.Moteur
         public override bool VotePourSoiPermis => true;
 
         /// <summary>
+        /// Pour annuler la validation d'un tour. Les bulletins ne sont remis que si le tour a changé :
+        /// sinon, ceux qui sont arrivés entre-temps restent dans l'urne.
+        /// </summary>
+        public Action Memoriser()
+        {
+            int tour = Tour;
+            var candidats = exAequo;
+            var bulletins = CopierBulletins();
+            return () =>
+            {
+                if (Tour == tour) return;
+                Tour = tour;
+                exAequo = candidats;
+                bulletins();
+            };
+        }
+
+        /// <summary>
         /// Le MJ valide le tour. Renvoie le maire élu, ou null si un revote est nécessaire
         /// (les candidats deviennent alors les ex aequo).
         /// </summary>

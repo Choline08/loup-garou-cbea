@@ -157,6 +157,8 @@ public class EtatJoueurTests
 
         pilote.VoteAnnonce = true;
         pilote.EliminerParVote(a.Gaelle);
+        // Gaëlle est aussi l'Ange : elle gagne. Le MJ continue pour regarder la suite de la journée.
+        pilote.ContinuerMalgreLaVictoire();
         Assert.That(Vue(a.Gaelle).Moment, Is.EqualTo(MomentPartie.Jour));
         Assert.That(Vue(a.Gaelle).NeVotePlus, Is.True);
         Assert.That(Vue(a.Gaelle).Vies, Is.EqualTo(2));

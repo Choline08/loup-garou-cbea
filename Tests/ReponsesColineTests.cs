@@ -37,6 +37,19 @@ public class ReponsesColineTests
     }
 
     [Test]
+    public void Un_amoureux_attaque_par_les_loups_et_la_Sorciere_entraine_l_autre()
+    {
+        var p = PartieCupidon(out _, out var lea, out var tom);
+        var nuit = p.CommencerNuit();
+        nuit.CupidonLie(lea, tom);
+        nuit.LoupsChoisissent(lea);
+        nuit.SorciereUtilisePotionDeMort(lea);
+        nuit.SalvateurProtege(tom);
+        nuit.ConfirmerAube();
+        Assert.That((lea.EstEnJeu, tom.EstEnJeu), Is.EqualTo((false, false)));
+    }
+
+    [Test]
     public void Q3_la_protection_n_arrete_pas_la_chaine_des_amoureux()
     {
         var p = PartieCupidon(out _, out var lea, out var tom);

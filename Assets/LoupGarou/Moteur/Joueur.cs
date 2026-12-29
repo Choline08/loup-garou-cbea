@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace LoupGarou.Moteur
 {
-    public sealed class Joueur
+    public sealed partial class Joueur
     {
         public int Id { get; }
         public string Pseudo { get; }

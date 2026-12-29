@@ -29,7 +29,8 @@ public sealed class Aide
 
     public Aide(OptionsPartie? options = null, DefinitionCarte? pouvoirDeChloe = null)
     {
-        Partie = new Partie(Variante.CBEA, options ?? new OptionsPartie(), new[]
+        // Avec un maire, sauf si le test choisit ses options.
+        Partie = new Partie(Variante.CBEA, options ?? new OptionsPartie { ModeEgalite = ModeEgalite.MaireTranche }, new[]
         {
             new AttributionJoueur("Alice", C.LoupGarou, C.Sorciere),
             new AttributionJoueur("Bruno", C.LoupGarou, C.Gourgandine),
@@ -42,11 +43,11 @@ public sealed class Aide
         }, new[] { C.Cupidon, C.JugeBegue });
     }
 
-    /// <summary>Joue une 1re nuit vide puis élit le maire, pour arriver au premier vote.</summary>
+    /// <summary>Joue une 1re nuit vide puis élit le maire (s'il y en a un), pour arriver au premier vote.</summary>
     public void AllerAuPremierVote(Joueur maire)
     {
         Partie.CommencerNuit().ConfirmerAube();
-        Partie.ElireMaire(maire);
+        if (Partie.AvecMaire) Partie.ElireMaire(maire);
     }
 
     /// <summary>Joue une nuit où seules les actions données ont lieu.</summary>

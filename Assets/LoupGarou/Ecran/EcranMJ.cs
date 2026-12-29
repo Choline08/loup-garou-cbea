@@ -41,16 +41,27 @@ namespace LoupGarou.Ecran
         bool salleDepliee;
         bool confirmerNouvellePartie;
         float finMessageCopie;
+        bool codeCopie;
 
         // Saisie de l'étape de nuit en cours
         string idEtapeDuChoix;
         ChoixEtape choix = new ChoixEtape();
 
-        // Aube : joueurs cochés comme perdant une carte
-        HashSet<Joueur> pertesAube = new HashSet<Joueur>();
+        // Aube : les pertes que le MJ vérifie
+        PertesDuReveil pertesAube;
 
         // Jour
         Joueur selectionJour;
+
+        // Les encarts « nuit » et « matin » s'ouvrent au réveil et se replient dès que la journée avance
+        PiloteMJ.Annonce matinAffiche;
+        (EtapeJour, int) avancee;
+        bool nuitOuverte, matinOuvert;
+
+        /// <summary>Marges de l'encart en cours de dessin, à retirer de la largeur de la page.</summary>
+        float retrait;
+
+        float finConfirmationAnnuler;
 
         // Vote dans l'application
         int urneAffichee;
@@ -104,6 +115,7 @@ namespace LoupGarou.Ecran
 
         void OnGUI()
         {
+            ToucherUnique.Filtrer();
             Theme.Appliquer();
             PreparerStyles();
             GUI.skin = peau;
@@ -125,6 +137,7 @@ namespace LoupGarou.Ecran
 
         void DessinerPage(float largeur, float hauteur)
         {
+            retrait = 0;
             // La carte vue par la Voyante occupe tout l'écran, sans aucune autre information,
             // pour que le MJ puisse tourner son téléphone vers elle.
             if (pilote != null && pilote.Phase == Phase.Nuit && pilote.CarteAMontrer != null)
@@ -158,7 +171,7 @@ namespace LoupGarou.Ecran
         }
 
         /// <summary>Largeur du contenu qui défile : l'écran, moins les marges et la barre de défilement.</summary>
-        float LargeurPage => Screen.width / zoom - 16 - 18;
+        float LargeurPage => Screen.width / zoom - 16 - 18 - retrait;
 
         /// <summary>Le nouveau contenu s'éclaire en un instant quand on change d'onglet ou d'étape.</summary>
         void DessinerFondu(Rect zone)
@@ -387,15 +400,7 @@ namespace LoupGarou.Ecran
             }
             else
             {
-                GUILayout.Label("Code à donner aux joueurs :");
-                GUILayout.Label(salleMJ.Code, new GUIStyle(titre) { fontSize = 58, alignment = TextAnchor.MiddleCenter });
-                bool vientDeCopier = Time.realtimeSinceStartup < finMessageCopie;
-                // Un navigateur n'ouvre pas son presse-papiers à Unity.
-                if (!PageWeb.Active && Bouton(vientDeCopier ? "Code copié" : "Copier le code"))
-                {
-                    GUIUtility.systemCopyBuffer = salleMJ.Code;
-                    finMessageCopie = Time.realtimeSinceStartup + 2f;
-                }
+                DessinerCode();
                 if (salleMJ.RelaisInjoignable)
                     GUILayout.Label("Les joueurs ne peuvent pas entrer : cet appareil n'atteint pas le relais de Unity. " +
                                     "Un pare-feu ou le réseau le bloque peut-être. Essaie un autre réseau, par exemple un partage de connexion.", erreur);
@@ -415,6 +420,24 @@ namespace LoupGarou.Ecran
             }
 
             if (salleMJ.Ouverte && GUILayout.Button("Fermer la salle")) salleMJ.Fermer();
+        }
+
+        /// <summary>Le code de la salle, avec un bouton pour le copier juste à côté.</summary>
+        void DessinerCode()
+        {
+            GUILayout.Label(Time.realtimeSinceStartup >= finMessageCopie ? "Code à donner aux joueurs :"
+                : codeCopie ? "Code copié !" : "Copie refusée par le navigateur : dicte le code.");
+            const float cote = 60;
+            var ligne = GUILayoutUtility.GetRect(10, 76, GUILayout.ExpandWidth(true));
+            var style = new GUIStyle(titre) { fontSize = 58, alignment = TextAnchor.MiddleCenter, wordWrap = false };
+            GUI.Label(ligne, salleMJ.Code, style);
+            float bord = ligne.center.x + style.CalcSize(new GUIContent(salleMJ.Code)).x / 2 + 6;
+            var bouton = new Rect(Mathf.Min(bord, ligne.xMax - cote), ligne.center.y - cote / 2, cote, cote);
+            GUI.DrawTexture(new Rect(bouton.x + 14, bouton.y + 12, 32, 36), Theme.Copier, ScaleMode.ScaleToFit);
+            var copie = PageWeb.Copier("Copier le code", salleMJ.Code, bouton);
+            if (copie == null) return;
+            codeCopie = copie.Value;
+            finMessageCopie = Time.realtimeSinceStartup + 2.5f;
         }
 
         /// <summary>Pendant la partie : une ligne visible seulement s'il manque quelqu'un.</summary>
@@ -519,7 +542,7 @@ namespace LoupGarou.Ecran
                 ? ModeVote.Physique : ModeVote.DansApplication;
             if (o.ModeVote == ModeVote.DansApplication)
             {
-                GUILayout.Label("Chaque joueur vote en secret sur son téléphone. Vous saisissez le bulletin de ceux qui n'en ont pas.", petit);
+                GUILayout.Label("Chaque joueur vote en secret sur son téléphone. Tu saisis le bulletin de ceux qui n'en ont pas.", petit);
                 Section("Abstention");
                 o.AbstentionPermise = Grille(o.AbstentionPermise ? 0 : 1, new[] { "Permise", "Interdite" }, 2) == 0;
                 Section("Nombre de voix");
@@ -528,6 +551,9 @@ namespace LoupGarou.Ecran
             Section("Égalité au vote");
             o.ModeEgalite = Grille(o.ModeEgalite == ModeEgalite.PersonneElimine ? 0 : 1, new[] { "Personne n'est éliminé", "Le maire tranche" }, 2) == 0
                 ? ModeEgalite.PersonneElimine : ModeEgalite.MaireTranche;
+            GUILayout.Label(o.ModeEgalite == ModeEgalite.PersonneElimine
+                ? "Il n'y a pas de maire dans cette partie."
+                : "Le maire est élu après la première nuit.", petit);
 
             GUILayout.Space(28);
             GUILayout.Label("Pour tester l'application :", petit);
@@ -535,18 +561,20 @@ namespace LoupGarou.Ecran
         }
 
         /// <summary>
-        /// Deux cartes par ligne : l'image, le nom, puis − quantité + et (i) pour lire le détail du rôle.
+        /// Trois cartes par ligne, pour en voir le plus possible : l'image avec un (i), qui ouvre le détail
+        /// du rôle, puis le nom et − quantité +.
         /// </summary>
         void TuilesDeCartes(TypeCarte type)
         {
-            const float ecart = 10, image = 104, nom = 34, bouton = 48, bord = 3;
+            const int colonnes = 3;
+            const float ecart = 6, image = 62, nom = 26, bouton = 44, bord = 3, chiffre = 24;
             var cartes = preparation.CartesDisponibles.Where(c => c.Type == type).ToList();
-            float hauteur = image + nom + bouton + 2 * bord + 4;
-            for (int i = 0; i < cartes.Count; i += 2)
+            float hauteur = image + nom + bouton + 2 * bord + 2;
+            for (int i = 0; i < cartes.Count; i += colonnes)
             {
                 var ligne = GUILayoutUtility.GetRect(10, hauteur + ecart, GUILayout.ExpandWidth(true));
-                float l = (ligne.width - ecart) / 2;
-                for (int k = i; k < Mathf.Min(i + 2, cartes.Count); k++)
+                float l = (ligne.width - (colonnes - 1) * ecart) / colonnes;
+                for (int k = i; k < Mathf.Min(i + colonnes, cartes.Count); k++)
                 {
                     var carte = cartes[k];
                     int n = preparation.Quantite(carte);
@@ -557,28 +585,21 @@ namespace LoupGarou.Ecran
                     var dessin = new Rect(t.x + bord, t.y + bord, l - 2 * bord, image);
                     DessinCarte.Image(dessin, carte.Id);
                     if (n == 0) DessinCarte.Fond(dessin, new Color(0, 0, 0, 0.5f));
-                    DessinCarte.Titre(new Rect(t.x + 6, dessin.yMax, l - 12, nom), carte.Nom, 25, n > 0 ? Theme.Creme : Theme.Ocre);
+                    var info = new Rect(dessin.xMax - 28, dessin.y + 3, 25, 25);
+                    GUI.DrawTexture(info, Theme.Rond);
+                    DessinCarte.Texte(info, "i", 19, Theme.Noir, true);
+                    if (GUI.Button(dessin, GUIContent.none, GUIStyle.none)) carteDetaillee = carte;
+                    DessinCarte.Titre(new Rect(t.x + 5, dessin.yMax, l - 10, nom), carte.Nom, 21, n > 0 ? Theme.Creme : Theme.Ocre);
 
-                    float y = dessin.yMax + nom, x = t.x + bord + 2, b = (l - 2 * bord - 4 - 28) / 3;
-                    DessinCarte.Texte(new Rect(x + b, y, 28, bouton), n.ToString(), 30, Theme.Creme, true);
+                    float y = dessin.yMax + nom, x = t.x + bord + 1, b = (l - 2 * bord - 2 - chiffre) / 2;
+                    DessinCarte.Texte(new Rect(x + b, y, chiffre, bouton), n.ToString(), 26, Theme.Creme, true);
                     GUI.enabled = n > 0;
-                    if (GUI.Button(new Rect(x, y, b - 2, bouton), "−", signe)) preparation.ChangerQuantite(carte, -1);
+                    if (GUI.Button(new Rect(x, y, b, bouton), "−", signe)) preparation.ChangerQuantite(carte, -1);
                     GUI.enabled = n < PreparationPartie.Maximum(carte);
-                    if (GUI.Button(new Rect(x + b + 28, y, b - 2, bouton), "+", signe)) preparation.ChangerQuantite(carte, +1);
+                    if (GUI.Button(new Rect(x + b + chiffre, y, b, bouton), "+", signe)) preparation.ChangerQuantite(carte, +1);
                     GUI.enabled = true;
-                    if (BoutonInfo(new Rect(x + 2 * b + 28, y, b, bouton))) carteDetaillee = carte;
                 }
             }
-        }
-
-        /// <summary>Le petit bouton rond (i). Toute la zone réagit au doigt.</summary>
-        static bool BoutonInfo(Rect zone)
-        {
-            float cote = Mathf.Min(zone.width, zone.height) - 8;
-            var rond = new Rect(zone.center.x - cote / 2, zone.center.y - cote / 2, cote, cote);
-            GUI.DrawTexture(rond, Theme.Rond);
-            DessinCarte.Texte(rond, "i", 27, Theme.Noir, true);
-            return GUI.Button(zone, GUIContent.none, GUIStyle.none);
         }
 
         /// <summary>L'image d'une carte ; la toucher ouvre son détail.</summary>
@@ -630,9 +651,9 @@ namespace LoupGarou.Ecran
             var avecTelephone = salleMJ.Salle.Joueurs.Where(j => j.EstConnecte).Select(j => j.Pseudo).ToList();
             var sansTelephone = pilote.Partie.Joueurs.Select(j => j.Pseudo).Except(avecTelephone).ToList();
             if (avecTelephone.Count > 0)
-                GUILayout.Label("Voient leurs cartes sur leur téléphone : " + string.Join(", ", avecTelephone) + ". Attendez que chacun les ait regardées.");
+                GUILayout.Label("Voient leurs cartes sur leur téléphone : " + string.Join(", ", avecTelephone) + ". Attends que chacun les ait regardées.");
             if (sansTelephone.Count > 0)
-                GUILayout.Label("Montrez leurs cartes, en secret, à : " + string.Join(", ", sansTelephone) + ".");
+                GUILayout.Label("Montre leurs cartes, en secret, à : " + string.Join(", ", sansTelephone) + ".");
             GUILayout.Label("Les cartes restent visibles dans l'onglet Joueurs.", petit);
             foreach (var j in pilote.Partie.Joueurs)
             {
@@ -661,6 +682,7 @@ namespace LoupGarou.Ecran
                 case Phase.Jour: DessinerJour(); break;
                 default: DessinerFin(); break;
             }
+            DessinerAnnuler();
         }
 
         void DessinerNuit()
@@ -671,7 +693,7 @@ namespace LoupGarou.Ecran
                 GUILayout.Label(pilote.Consigne(null), encadre);
                 DessinerEffetsDeLaNuit();
                 if (BoutonPrincipal("Calculer le réveil du village") && pilote.CalculerAube())
-                    pertesAube = new HashSet<Joueur>(pilote.AubeProposee.PerdentUneCarte);
+                    pertesAube = new PertesDuReveil(pilote.Partie, pilote.AubeProposee.PerdentUneCarte);
                 return;
             }
 
@@ -726,7 +748,7 @@ namespace LoupGarou.Ecran
                         DessinerSorciere();
                         break;
                     default:
-                        if (BoutonPrincipal("Suivant")) pilote.PasserEtape();
+                        if (BoutonPrincipal(e.Role.Id == IdsCartes.JugeBegue ? "Signe retenu : suivant" : "Suivant")) pilote.PasserEtape();
                         break;
                 }
             }
@@ -767,10 +789,10 @@ namespace LoupGarou.Ecran
                 GUILayout.Label($"{pilote.VoleurQuiChoisit} choisit sur son téléphone…", encadre);
             else if (salleMJ.Salle.Joueurs.Any(j => j.EstConnecte && e.Joueurs.Any(v => v.Pseudo == j.Pseudo)))
             {
-                GUILayout.Label("Quand tout le village a les yeux fermés, réveillez le Voleur, puis :", petit);
+                GUILayout.Label("Quand tout le village a les yeux fermés, réveille le Voleur, puis :", petit);
                 if (BoutonPrincipal("Envoyer les cartes sur son téléphone")) pilote.FaireChoisirLeVoleur();
             }
-            GUILayout.Label("Ou saisissez son choix vous-même :", petit);
+            GUILayout.Label("Ou saisis son choix toi-même :", petit);
             return false;
         }
 
@@ -830,40 +852,38 @@ namespace LoupGarou.Ecran
             if (n.CibleCorbeau != null) lignes.Add((CatalogueCartes.Corbeau, $"Voix du Corbeau contre {n.CibleCorbeau}"));
             if (lignes.Count == 0) return;
             Section("Cette nuit");
-            foreach (var l in lignes)
-            {
-                GUILayout.BeginHorizontal();
-                Vignette(l.Role, 48);
-                GUILayout.Label(l.Texte, new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft }, GUILayout.MinHeight(48));
-                GUILayout.EndHorizontal();
-            }
+            foreach (var l in lignes) LigneIllustree(l.Role, l.Texte);
         }
 
         void DessinerAube()
         {
-            Section("Vérifiez les pertes de la nuit");
-            GUILayout.Label("Touchez les joueurs attaqués qui perdent une carte (en couleur : perd une carte). " +
-                            "Les amoureux sont ajoutés automatiquement à la confirmation.", petit);
+            DebutEncart(Theme.FondNuit, "Cette nuit", "Pour toi seul");
+            LignesDeLaNuit();
+            FinEncart();
+
+            DebutEncart(Theme.FondMatin, "Avant de réveiller le village", "Vérifie les pertes de la nuit");
+            bool cbea = pilote.Partie.Variante == Variante.CBEA;
+            GUILayout.Label("Touche les joueurs attaqués qui perdent une carte (en couleur). " +
+                            (cbea ? "Touche encore pour deux cartes, puis encore pour aucune. " : "") +
+                            "Les amoureux sont sélectionnés ensemble.", petit);
             foreach (var j in pilote.JoueursEnJeu)
             {
-                bool coche = pertesAube.Contains(j);
-                var aime = pilote.Partie.AmoureuxDe(j);
-                string chaine = aime != null && aime.EstEnJeu ? $" ; son amoureux {aime} sera touché aussi" : "";
+                int pertes = pertesAube.Perdues(j);
+                string texte = pertes == 0 ? j.Pseudo
+                    : pertes == 1 ? $"{j} perd {j.ProchaineCarteAPerdre.Definition.Nom}"
+                    : $"{j} perd ses deux cartes";
+                if (pertesAube.ParAmour(j)) texte += $"\n(en couple avec {pilote.Partie.AmoureuxDe(j)})";
                 GUILayout.BeginHorizontal();
                 Vignette(j.ProchaineCarteAPerdre.Definition, 60);
-                bool nouveau = GUILayout.Toggle(coche, coche ? $"{j} perd {j.ProchaineCarteAPerdre.Definition.Nom}{chaine}" : j.Pseudo,
-                    GUI.skin.button, GUILayout.MinHeight(60));
+                if (GUILayout.Toggle(pertes > 0, texte, GUI.skin.button, GUILayout.MinHeight(60)) != pertes > 0) pertesAube.Toucher(j);
                 GUILayout.EndHorizontal();
-                if (nouveau && !coche) pertesAube.Add(j);
-                if (!nouveau && coche) pertesAube.Remove(j);
             }
-            DessinerEffetsDeLaNuit();
+            FinEncart();
             if (BoutonPrincipal("Confirmer : le village se réveille"))
             {
-                pilote.ConfirmerAube(pertesAube.OrderBy(j => j.Place).ToList());
+                pilote.ConfirmerAube(pertesAube.Attaques);
                 selectionJour = null;
             }
-            if (Bouton("Revenir à la nuit")) pilote.RevenirALaNuit();
         }
 
         // ==================================================================
@@ -872,7 +892,9 @@ namespace LoupGarou.Ecran
         void DessinerJour()
         {
             var p = pilote.Partie;
-            DessinerAnnonces();
+            DessinerNuitEtMatin();
+            DebutEncart(Theme.FondJour, "Pendant la journée", null);
+            DessinerAnnoncesDeLaJournee();
             DessinerAnnonceDuVote();
 
             switch (pilote.EtapeDuJour)
@@ -890,22 +912,131 @@ namespace LoupGarou.Ecran
             if (pilote.JugeBeguePeutAgir && pilote.EtapeDuJour != EtapeJour.Decision && pilote.EtapeDuJour != EtapeJour.ElectionMaire)
             {
                 GUILayout.Space(8);
-                if (Bouton($"Le Juge bègue ({p.JoueurAvecCarte(IdsCartes.JugeBegue)}) demande un second vote aujourd'hui"))
+                if (Bouton($"Le Juge bègue ({p.JoueurAvecCarte(IdsCartes.JugeBegue)}) a fait son signe : second vote aujourd'hui"))
                     pilote.JugeBegueDemandeUnSecondVote();
             }
+            FinEncart();
         }
 
         /// <summary>
-        /// Ce que le MJ annonce au village : le réveil, puis chaque vote ou tir du Chasseur,
-        /// avec les pertes en chaîne des amoureux. Les décisions (tir du Chasseur…) viennent après.
+        /// Deux encarts de couleurs différentes : ce qui s'est passé la nuit, pour le MJ seul, puis ce qu'il
+        /// révèle au village. Ils se replient quand la journée avance, et se rouvrent d'un toucher.
         /// </summary>
-        void DessinerAnnonces()
+        void DessinerNuitEtMatin()
         {
-            foreach (var annonce in pilote.AnnoncesDuJour)
+            var matin = pilote.AnnoncesDuJour.FirstOrDefault();
+            if (matin == null) return;
+            // Seulement au début d'une image : Unity redessine la page plusieurs fois et doit y trouver les mêmes éléments.
+            if (Event.current.type == EventType.Layout)
+            {
+                var maintenant = (pilote.EtapeDuJour, pilote.AnnoncesDuJour.Count);
+                if (matinAffiche != matin) nuitOuverte = matinOuvert = true;
+                else if (maintenant != avancee) nuitOuverte = matinOuvert = false;
+                matinAffiche = matin;
+                avancee = maintenant;
+            }
+
+            if (EncartRepliable(Theme.FondNuit, "Cette nuit", "Pour toi seul", ref nuitOuverte))
+            {
+                LignesDeLaNuit();
+                foreach (var l in matin.PourLeMJ) GUILayout.Label(l, encadre);
+            }
+            FinEncart();
+            if (EncartRepliable(Theme.FondMatin, "À révéler ce matin", "À dire au village", ref matinOuvert))
+                foreach (var l in matin.Lignes) GUILayout.Label(l, encadre);
+            FinEncart();
+        }
+
+        /// <summary>Ce que chaque rôle a fait la nuit dernière, dans l'ordre de réveil.</summary>
+        void LignesDeLaNuit()
+        {
+            var faits = pilote.FaitsDeLaNuit;
+            if (faits.Count == 0) GUILayout.Label("Aucun rôle n'a agi.", petit);
+            foreach (var f in faits) LigneIllustree(f.Role, f.Texte);
+        }
+
+        /// <summary>Les votes et les tirs du Chasseur de la journée : à dire au village, puis la cause pour le MJ.</summary>
+        void DessinerAnnoncesDeLaJournee()
+        {
+            foreach (var annonce in pilote.AnnoncesDuJour.Skip(1))
             {
                 Section("À annoncer : " + annonce.Titre);
                 foreach (var l in annonce.Lignes) GUILayout.Label(l, encadre);
+                foreach (var l in annonce.PourLeMJ) GUILayout.Label("Pour toi seul : " + l, petit);
             }
+        }
+
+        // ------------------------------------------------------------------
+        // Encarts de couleur
+
+        void DebutEncart(Color fond, string nom, string precision)
+        {
+            OuvrirEncart(fond);
+            GUILayout.Label(nom, titre);
+            if (precision != null) GUILayout.Label(precision, petit);
+        }
+
+        void OuvrirEncart(Color fond)
+        {
+            const int marge = 10;
+            GUILayout.Space(8);
+            retrait = 2 * marge;
+            var style = new GUIStyle { padding = new RectOffset(marge, marge, 8, 10) };
+            style.normal.background = Theme.Uni(fond);
+            GUILayout.BeginVertical(style);
+        }
+
+        /// <summary>Un encart dont on touche le titre pour l'ouvrir ou le replier. Renvoie vrai s'il est ouvert.</summary>
+        bool EncartRepliable(Color fond, string nom, string precision, ref bool ouvert)
+        {
+            const float bouton = 92;
+            OuvrirEncart(fond);
+            var ligne = GUILayoutUtility.GetRect(10, 56, GUILayout.ExpandWidth(true));
+            var gauche = new GUIStyle(titre) { alignment = TextAnchor.MiddleLeft, wordWrap = false, fontSize = 29 };
+            GUI.Label(new Rect(ligne.x, ligne.y - 4, ligne.width - bouton, 38), nom, gauche);
+            GUI.Label(new Rect(ligne.x, ligne.y + 26, ligne.width - bouton, 30), precision, petit);
+            // Tout le titre réagit au doigt, pas seulement le mot.
+            bool avant = ouvert;
+            DessinCarte.Texte(new Rect(ligne.xMax - bouton, ligne.y, bouton, 48), avant ? "Replier" : "Ouvrir", 20, Theme.Ocre, true);
+            if (GUI.Button(ligne, GUIContent.none, GUIStyle.none)) ouvert = !ouvert;
+            return avant;
+        }
+
+        void FinEncart()
+        {
+            GUILayout.EndVertical();
+            retrait = 0;
+        }
+
+        void LigneIllustree(DefinitionCarte role, string texte)
+        {
+            GUILayout.BeginHorizontal();
+            Vignette(role, 48);
+            GUILayout.Label(texte, new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft }, GUILayout.MinHeight(48));
+            GUILayout.EndHorizontal();
+        }
+
+        // ------------------------------------------------------------------
+        // Annuler
+
+        /// <summary>
+        /// Toujours en bas du déroulé, avec le nom de ce qui sera annulé. Deux touches, pour qu'un doigt posé
+        /// par erreur ne défasse rien.
+        /// </summary>
+        void DessinerAnnuler()
+        {
+            if (pilote?.DerniereAction == null) return;
+            GUILayout.Space(18);
+            bool confirmer = Time.realtimeSinceStartup < finConfirmationAnnuler;
+            if (!Bouton(confirmer ? "Touche encore pour annuler" : $"Annuler la dernière action\n({pilote.DerniereAction})")) return;
+            finConfirmationAnnuler = confirmer ? 0 : Time.realtimeSinceStartup + 3;
+            if (!confirmer) return;
+            pilote.Annuler();
+            // Aucune sélection faite après l'action annulée ne doit rester à l'écran.
+            idEtapeDuChoix = null;
+            selectionJour = votantSaisi = null;
+            urneAffichee = 0;
+            if (pilote.AubeProposee != null) pertesAube = new PertesDuReveil(pilote.Partie, pilote.AubeProposee.PerdentUneCarte);
         }
 
         /// <summary>Quand les débats sont finis, le MJ affiche « Vote en cours » sur les téléphones.</summary>
@@ -952,7 +1083,7 @@ namespace LoupGarou.Ecran
 
             if (p.Options.ModeVote == ModeVote.Physique)
             {
-                GUILayout.Label("Le village vote à main levée. Saisissez l'élu :");
+                GUILayout.Label("Le village vote à main levée. Saisis l'élu :");
                 selectionJour = ChoisirJoueur(selectionJour, p.JoueursEnJeu.Where(j => j.PeutEtreMaire).ToList());
                 if (BoutonPrincipal("Valider l'élu") && pilote.ElireMaire(selectionJour))
                     selectionJour = null;
@@ -981,9 +1112,9 @@ namespace LoupGarou.Ecran
 
             if (p.Options.ModeVote == ModeVote.Physique)
             {
-                GUILayout.Label("Les joueurs pointent du doigt. Saisissez le joueur désigné :");
+                GUILayout.Label("Les joueurs pointent du doigt. Saisis le joueur désigné :");
                 if (p.Options.ModeEgalite == ModeEgalite.MaireTranche)
-                    GUILayout.Label("En cas d'égalité, saisissez le joueur choisi par le maire parmi les ex aequo.", petit);
+                    GUILayout.Label("En cas d'égalité, saisis le joueur choisi par le maire parmi les ex aequo.", petit);
                 selectionJour = ChoisirJoueur(selectionJour, pilote.JoueursEnJeu);
                 GUILayout.BeginHorizontal();
                 if (BoutonPrincipal("Valider") && pilote.EliminerParVote(selectionJour)) selectionJour = null;
@@ -1058,7 +1189,7 @@ namespace LoupGarou.Ecran
             }
 
             var voix = urne.CompterLesVoix();
-            GUILayout.Label((pilote.Partie.Options.VoixVisibles ? "Résultat, montré aux joueurs quand vous le validez : " : "Résultat, visible par vous seul : ") + (voix.Count == 0 ? "aucune voix"
+            GUILayout.Label((pilote.Partie.Options.VoixVisibles ? "Résultat, montré aux joueurs quand tu le valides : " : "Résultat, visible par toi seul : ") + (voix.Count == 0 ? "aucune voix"
                 : string.Join(", ", voix.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key.Place).Select(kv => $"{kv.Key} {kv.Value}"))), encadre);
             if (urne.Abstentions.Count > 0) GUILayout.Label($"Abstentions : {urne.Abstentions.Count}", petit);
             if (detailVisible)
@@ -1102,6 +1233,24 @@ namespace LoupGarou.Ecran
         {
             Section("Fin de la partie");
             GUILayout.Label(PiloteMJ.TexteVictoire(pilote.Vainqueur), titre);
+            if (salleMJ.Ouverte)
+            {
+                if (pilote.FinRevelee) GUILayout.Label("Les joueurs voient le vainqueur et toutes les cartes sur leur téléphone.", encadre);
+                else
+                {
+                    GUILayout.Label("Vérifie d'abord que la partie est bien finie : ensuite, les joueurs verront toutes les cartes.", petit);
+                    if (BoutonPrincipal("Montrer la fin aux joueurs")) pilote.RevelerLaFin();
+                }
+            }
+            Section("Toutes les cartes");
+            foreach (var j in pilote.Partie.Joueurs)
+            {
+                GUILayout.BeginHorizontal(peau.box);
+                foreach (var c in j.Cartes.OrderBy(c => c.Definition.Type)) Vignette(c.Definition, 60);
+                GUILayout.Label($"{j.Pseudo}{(j.EstEnJeu ? "" : " (éliminé)")}\n{string.Join(", ", j.Cartes.OrderBy(c => c.Definition.Type).Select(c => c.Definition.Nom))}" +
+                                (j.EstDevenuLoup ? ", devenu loup" : ""));
+                GUILayout.EndHorizontal();
+            }
             if (Bouton("Continuer quand même (pour corriger une erreur)")) pilote.ContinuerMalgreLaVictoire();
             BoutonNouvellePartie();
         }
@@ -1250,8 +1399,9 @@ namespace LoupGarou.Ecran
                 // Aucune saisie de l'ancienne partie ne doit passer dans la nouvelle.
                 joueurCorrige = selectionJour = votantSaisi = null;
                 idEtapeDuChoix = null;
-                pertesAube.Clear();
+                pertesAube = null;
                 urneAffichee = 0;
+                matinAffiche = null;
                 salleDepliee = false;
                 ongletPreparation = 0;
                 salleMJ.Salle.RevenirALaPreparation();

@@ -33,10 +33,10 @@ namespace LoupGarou.Salon
             Perdue = perdue;
         }
 
-        internal static CarteJoueur De(DefinitionCarte c, Variante variante, bool perdue = false) => new CarteJoueur(
+        internal static CarteJoueur De(DefinitionCarte c, Variante variante, bool perdue = false, bool avecTexte = true) => new CarteJoueur(
             c.Id,
             variante == Variante.Classique ? "Carte" : c.Type == TypeCarte.Race ? "Race" : "Pouvoir",
-            c.Nom, c.Texte, perdue);
+            c.Nom, avecTexte ? c.Texte : "", perdue);
     }
 
     /// <summary>
@@ -66,11 +66,20 @@ namespace LoupGarou.Salon
         /// <summary>Les cartes que le Voleur peut prendre. Null pour tous les autres, et hors de son tour.</summary>
         public OffreVoleur Offre { get; }
 
+        /// <summary>
+        /// Numéro de la dernière annonce faite au village (0 avant la première). Le même pour tous : le
+        /// téléphone signale que « Mes notes » a pu changer, sans que cela désigne quelqu'un.
+        /// </summary>
+        public int Annonce { get; }
+
+        /// <summary>Le vainqueur et toutes les cartes, une fois que le MJ les a montrés. Null avant.</summary>
+        public FinPartie Fin { get; }
+
         public int Vies => Cartes.Count(c => !c.Perdue);
 
         public EtatJoueur(MomentPartie moment, IEnumerable<CarteJoueur> cartes = null, IEnumerable<string> notes = null,
             bool estMaire = false, bool neVotePlus = false, ScrutinJoueur scrutin = null,
-            ResultatJoueur resultat = null, OffreVoleur offre = null)
+            ResultatJoueur resultat = null, OffreVoleur offre = null, int annonce = 0, FinPartie fin = null)
         {
             Moment = moment;
             Cartes = (cartes ?? Enumerable.Empty<CarteJoueur>()).ToList();
@@ -80,6 +89,8 @@ namespace LoupGarou.Salon
             Scrutin = scrutin;
             Resultat = resultat;
             Offre = offre;
+            Annonce = annonce;
+            Fin = fin;
         }
 
         /// <summary>
@@ -101,7 +112,7 @@ namespace LoupGarou.Salon
             // Les liens se découvrent pendant la première nuit : rien à dire à la distribution.
             var notes = moment == MomentPartie.Distribution ? new List<string>() : NotesDe(partie, joueur);
             return new EtatJoueur(moment, cartes, notes, partie.Maire == joueur, !joueur.PeutVoter,
-                ScrutinJoueur.Pour(pilote, joueur), ResultatJoueur.Pour(pilote));
+                ScrutinJoueur.Pour(pilote, joueur), ResultatJoueur.Pour(pilote), annonce: pilote.NumeroAnnonce, fin: FinPartie.Pour(pilote));
         }
 
         static MomentPartie MomentDe(PiloteMJ pilote)
@@ -144,7 +155,7 @@ namespace LoupGarou.Salon
             if (joueur.AEncore(IdsCartes.Corbeau) && partie.MarqueCorbeau != null)
                 notes.Add($"Cette nuit, tu as désigné {partie.MarqueCorbeau} : deux voix en plus au vote.");
             if (joueur.AEncore(IdsCartes.JugeBegue))
-                notes.Add($"Second vote : {(partie.JugeBegueAUtiliseSonPouvoir ? "déjà demandé" : "encore disponible")}.");
+                notes.Add($"Second vote : {(partie.JugeBegueAUtiliseSonPouvoir ? "déjà demandé." : "encore disponible. Refais ton signe au MJ pendant un vote.")}");
             foreach (var v in partie.Visions.Where(v => v.Voyante == joueur))
                 notes.Add($"Nuit {v.Nuit}, tu as vu la carte de {v.Cible} : {v.Carte.Nom}.");
             return notes;
@@ -164,6 +175,13 @@ namespace LoupGarou.Salon
         /// <summary>Les informations privées se cachent et se révèlent comme une carte.</summary>
         public bool NotesVisibles { get; private set; }
 
+        /// <summary>
+        /// Une pastille sur « Mes notes » après chaque annonce, chez tous les joueurs, jusqu'à ce qu'ils les
+        /// ouvrent : elle prévient par exemple l'Enfant sauvage devenu loup, sans le trahir.
+        /// </summary>
+        public bool NotesARelire => Etat != null && Etat.Annonce > annonceLue;
+        int annonceLue;
+
         public EtatJoueur Etat { get; private set; }
 
         /// <summary>À appeler avec le dernier état reçu du MJ (null si aucune partie n'est en cours).</summary>
@@ -171,6 +189,7 @@ namespace LoupGarou.Salon
         {
             if (ReferenceEquals(etat, Etat)) return;
             Etat = etat;
+            if (etat == null) annonceLue = 0; // la prochaine partie recommence à zéro
             if (etat == null || etat.Moment == MomentPartie.Nuit) ToutCacher();
             // Si le MJ rend une carte perdue, elle doit revenir face cachée.
             else revelees.RemoveWhere(i => i >= etat.Cartes.Count || etat.Cartes[i].Perdue);
@@ -182,7 +201,11 @@ namespace LoupGarou.Salon
             if (!revelees.Remove(carte)) revelees.Add(carte);
         }
 
-        public void ToucherNotes() => NotesVisibles = !NotesVisibles;
+        public void ToucherNotes()
+        {
+            NotesVisibles = !NotesVisibles;
+            if (Etat != null) annonceLue = Etat.Annonce;
+        }
 
         public bool EstVisible(int carte) => Etat != null && carte >= 0 && carte < Etat.Cartes.Count
                                              && (Etat.Cartes[carte].Perdue || revelees.Contains(carte));

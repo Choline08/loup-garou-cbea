@@ -100,7 +100,10 @@ namespace LoupGarou.MJ
         public bool DistributionTerminee { get; private set; }
 
         /// <summary>Tout le monde a vu ses cartes : le village s'endort.</summary>
-        public void TerminerDistribution() => DistributionTerminee = true;
+        public void TerminerDistribution()
+        {
+            if (!DistributionTerminee) Agir("le village s'endort", () => DistributionTerminee = true);
+        }
 
         /// <summary>Exécute une action du moteur ; une règle enfreinte devient un message pour le MJ.</summary>
         bool Essayer(Action action)
@@ -121,6 +124,101 @@ namespace LoupGarou.MJ
         public void EffacerErreur() => Erreur = null;
 
         // ==================================================================
+        // Annuler
+
+        sealed class ActionFaite
+        {
+            public string Libelle;
+            public Action Remettre;
+        }
+
+        readonly Stack<ActionFaite> faites = new Stack<ActionFaite>();
+
+        /// <summary>Ce que le bouton « Annuler » annulerait (null s'il n'y a rien à annuler).</summary>
+        public string DerniereAction => faites.Count == 0 ? null : faites.Peek().Libelle;
+
+        /// <summary>
+        /// Annule la dernière action du MJ, avec toutes ses conséquences. On peut remonter ainsi jusqu'au
+        /// début de la partie.
+        /// </summary>
+        public bool Annuler()
+        {
+            if (faites.Count == 0) { Erreur = "Il n'y a rien à annuler."; return false; }
+            faites.Pop().Remettre();
+            Erreur = null;
+            return true;
+        }
+
+        /// <summary>
+        /// Exécute une action du MJ que l'on pourra annuler. Si une règle l'interdit, rien n'est changé.
+        /// </summary>
+        bool Agir(string libelle, Action action)
+        {
+            var remettre = Memoriser();
+            if (!Essayer(action))
+            {
+                remettre();
+                return false;
+            }
+            faites.Push(new ActionFaite { Libelle = libelle, Remettre = remettre });
+            return true;
+        }
+
+        /// <summary>
+        /// Retient l'état de la partie et de l'écran du MJ. Ne reviennent jamais en arrière : les numéros de
+        /// scrutin et d'annonce, pour que les téléphones voient bien un changement, et les bulletins reçus.
+        /// </summary>
+        Action Memoriser()
+        {
+            var partie = Partie.Memoriser();
+            Phase phase = Phase, avantFin = phaseAvantFin;
+            var vainqueur = Vainqueur;
+            bool distribuee = DistributionTerminee, appele = voleurAppele, ours = OursAGrogne, urneOuverte = ouverte, revelee = FinRevelee;
+            int rang = dernierRangTraite, votes = VotesRestantsAujourdhui, debut = debutDeLaNuit;
+            int? annonceDuVote = voteAnnonce;
+            var info = InfoAMontrer;
+            var carte = CarteAMontrer;
+            var regarde = JoueurRegarde;
+            var vol = ChoixDuVoleur;
+            var aube = AubeProposee;
+            var pertes = PertesDeLAube;
+            var resultat = DernierResultat;
+            var duJour = annonces.ToArray();
+            var vote = VoteEnCours;
+            var election = Election;
+            var remettreElection = election?.Memoriser();
+
+            return () =>
+            {
+                partie();
+                Phase = phase;
+                phaseAvantFin = avantFin;
+                Vainqueur = vainqueur;
+                DistributionTerminee = distribuee;
+                voleurAppele = appele;
+                OursAGrogne = ours;
+                ouverte = urneOuverte;
+                FinRevelee = revelee;
+                dernierRangTraite = rang;
+                VotesRestantsAujourdhui = votes;
+                debutDeLaNuit = debut;
+                voteAnnonce = annonceDuVote;
+                InfoAMontrer = info;
+                CarteAMontrer = carte;
+                JoueurRegarde = regarde;
+                ChoixDuVoleur = vol;
+                AubeProposee = aube;
+                PertesDeLAube = pertes;
+                DernierResultat = resultat;
+                annonces.Clear();
+                annonces.AddRange(duJour);
+                VoteEnCours = vote;
+                Election = election;
+                remettreElection?.Invoke();
+            };
+        }
+
+        // ==================================================================
         // Nuit
 
         public Nuit Nuit => Partie.NuitEnCours;
@@ -136,11 +234,20 @@ namespace LoupGarou.MJ
         /// <summary>Joueur dont la Voyante regarde la carte.</summary>
         public Joueur JoueurRegarde { get; private set; }
 
-        public bool CommencerNuit()
+        /// <summary>Où commence la dernière nuit dans le journal.</summary>
+        int debutDeLaNuit;
+
+        /// <summary>Ce que chaque rôle a fait pendant la dernière nuit, dans l'ordre. Pour le MJ seul.</summary>
+        public IReadOnlyList<EntreeJournal> FaitsDeLaNuit =>
+            Partie.Journal.Skip(debutDeLaNuit).Where(e => e.Role != null).ToList();
+
+        bool CommencerNuit()
         {
             return Essayer(() =>
             {
+                int debut = Partie.Journal.Count;
                 Partie.CommencerNuit();
+                debutDeLaNuit = debut;
                 annonces.Clear();
                 dernierRangTraite = int.MinValue;
                 InfoAMontrer = null;
@@ -190,16 +297,16 @@ namespace LoupGarou.MJ
         /// <summary>Ce que le MJ doit dire ou faire pour cette étape.</summary>
         public string Consigne(EtapeReveil e)
         {
-            if (e == null) return "Tous les rôles sont passés. Calculez le réveil du village.";
+            if (e == null) return "Tous les rôles sont passés. Calcule le réveil du village.";
             var noms = string.Join(", ", e.Joueurs);
             if (e.Bloque)
-                return $"{e.Role.Nom} ({noms}) est bloqué par la Gourgandine : réveillez-le et indiquez-lui " +
+                return $"{e.Role.Nom} ({noms}) est bloqué par la Gourgandine : réveille-le et indique-lui " +
                        "qu'il ne peut pas utiliser son pouvoir cette nuit.";
 
             switch (e.Role.Id)
             {
                 case IdsCartes.Cupidon:
-                    return $"Cupidon ({noms}) désigne deux amoureux. Touchez ensuite l'épaule des amoureux pour qu'ils se reconnaissent.";
+                    return $"Cupidon ({noms}) désigne deux amoureux. Touche ensuite l'épaule des amoureux pour qu'ils se reconnaissent.";
                 case IdsCartes.Voleur:
                     return Partie.Variante == Variante.CBEA
                         ? $"Le Voleur ({noms}) peut échanger sa carte Pouvoir avec une carte Pouvoir hors jeu."
@@ -211,7 +318,7 @@ namespace LoupGarou.MJ
                     return $"La Gourgandine ({noms}) choisit chez qui elle passe la nuit : le pouvoir de ce joueur est bloqué." +
                            (veille != null ? $" Elle ne peut pas rechoisir {veille}." : "");
                 case IdsCartes.Voyante:
-                    return $"La Voyante ({noms}) désigne un joueur. L'application vous dira quelle carte lui montrer.";
+                    return $"La Voyante ({noms}) désigne un joueur. L'application te dira quelle carte lui montrer.";
                 case IdsCartes.LoupGarou:
                     return $"Les loups ({noms}) désignent leur victime.";
                 case IdsCartes.Salvateur:
@@ -221,17 +328,20 @@ namespace LoupGarou.MJ
                 case IdsCartes.Sorciere:
                     var victime = Nuit.VictimeLoups;
                     return $"La Sorcière ({noms}) se réveille. " +
-                           (victime != null ? $"Montrez-lui la victime des loups : {victime}. " : "Les loups n'ont désigné personne. ") +
+                           (victime != null ? $"Montre-lui la victime des loups : {victime}. " : "Les loups n'ont désigné personne. ") +
                            $"Potion de vie : {(Partie.PotionVieUtilisee ? "déjà utilisée" : "disponible")}. " +
                            $"Potion de mort : {(Partie.PotionMortUtilisee ? "déjà utilisée" : "disponible")}.";
                 case IdsCartes.Corbeau:
                     return $"Le Corbeau ({noms}) désigne un joueur qui aura deux voix contre lui au vote de demain.";
                 case IdsCartes.Soeur:
                     return $"Les sœurs ({noms}) se réveillent et se reconnaissent.";
+                case IdsCartes.JugeBegue:
+                    return $"Le Juge bègue ({noms}) se réveille et te montre le signe qu'il a choisi. Retiens-le : s'il le " +
+                           "refait discrètement pendant un vote, il y aura un second vote ce jour-là (une seule fois dans la partie).";
                 case IdsCartes.MontreurOurs:
                     return $"Montreur d'ours ({noms}) : rien à saisir. Au réveil, l'application dira si l'ours grogne.";
                 default:
-                    return $"Réveillez {e.Role.Nom} ({noms}). L'application ne gère pas d'action pour cette carte.";
+                    return $"Réveille {e.Role.Nom} ({noms}). L'application ne gère pas d'action pour cette carte.";
             }
         }
 
@@ -305,11 +415,11 @@ namespace LoupGarou.MJ
             choix ??= new ChoixEtape();
 
             var type = Saisie(e);
-            if (type == TypeSaisie.UnJoueur && choix.Joueur1 == null) { Erreur = "Choisissez un joueur."; return false; }
+            if (type == TypeSaisie.UnJoueur && choix.Joueur1 == null) { Erreur = "Choisis un joueur."; return false; }
             if (type == TypeSaisie.DeuxJoueurs && (choix.Joueur1 == null || choix.Joueur2 == null))
-            { Erreur = "Choisissez deux joueurs."; return false; }
+            { Erreur = "Choisis deux joueurs."; return false; }
 
-            bool ok = Essayer(() =>
+            return Agir(LibelleDuChoix(e, choix), () =>
             {
                 switch (type)
                 {
@@ -330,11 +440,18 @@ namespace LoupGarou.MJ
                         AppliquerUnJoueur(e.Role.Id, choix.Joueur1);
                         break;
                 }
+                if (InfoAMontrer == null) dernierRangTraite = Rang(e);
             });
-            if (!ok) return false;
+        }
 
-            if (InfoAMontrer == null) dernierRangTraite = Rang(e);
-            return true;
+        static string LibelleDuChoix(EtapeReveil e, ChoixEtape choix)
+        {
+            var details = new List<string>();
+            if (choix.Carte != null) details.Add(choix.Carte.Nom);
+            if (choix.Sauver) details.Add("potion de vie");
+            if (choix.Joueur1 != null) details.Add(e.Role.Id == IdsCartes.Sorciere ? $"potion de mort sur {choix.Joueur1}" : choix.Joueur1.Pseudo);
+            if (choix.Joueur2 != null) details.Add(choix.Joueur2.Pseudo);
+            return e.Role.Nom + " : " + (details.Count == 0 ? "aucun choix" : string.Join(" et ", details));
         }
 
         void AppliquerUnJoueur(string role, Joueur cible)
@@ -350,7 +467,7 @@ namespace LoupGarou.MJ
                     var vue = Nuit.VoyanteRegarde(cible);
                     CarteAMontrer = vue;
                     JoueurRegarde = cible;
-                    InfoAMontrer = $"Montrez à la Voyante la carte de {cible} : {vue.Nom} ({(vue.Type == TypeCarte.Race ? "Race" : "Pouvoir")}).";
+                    InfoAMontrer = $"Montre à la Voyante la carte de {cible} : {vue.Nom} ({(vue.Type == TypeCarte.Race ? "Race" : "Pouvoir")}).";
                     break;
             }
         }
@@ -360,6 +477,13 @@ namespace LoupGarou.MJ
         {
             var e = EtapeCourante;
             if (e == null) return;
+            // Après la carte montrée à la Voyante, on passe à la suite : son choix est déjà retenu.
+            if (InfoAMontrer != null) Suivre(e);
+            else Agir(e.Role.Nom + (e.Bloque ? " : bloqué" : Saisie(e) == TypeSaisie.Aucune ? " : réveillé" : " : aucun choix"), () => Suivre(e));
+        }
+
+        void Suivre(EtapeReveil e)
+        {
             InfoAMontrer = null;
             CarteAMontrer = null;
             JoueurRegarde = null;
@@ -392,14 +516,6 @@ namespace LoupGarou.MJ
             });
         }
 
-        /// <summary>Retour à la nuit pour corriger une saisie avant de confirmer l'aube.</summary>
-        public void RevenirALaNuit()
-        {
-            if (Phase != Phase.Aube) return;
-            AubeProposee = null;
-            Phase = Phase.Nuit;
-        }
-
         /// <summary>
         /// Applique les pertes de la nuit. <paramref name="pertes"/> est la liste vérifiée
         /// (et éventuellement corrigée) par le MJ ; null = la proposition du moteur.
@@ -408,7 +524,7 @@ namespace LoupGarou.MJ
         {
             if (Phase != Phase.Aube) return false;
             var liste = (pertes ?? AubeProposee.PerdentUneCarte).ToList();
-            return Essayer(() =>
+            return Agir("réveil du village", () =>
             {
                 var avant = Instantane();
                 var r = Nuit.ConfirmerAube(liste);
@@ -420,7 +536,7 @@ namespace LoupGarou.MJ
 
                 annonces.Clear();
                 var annonce = Annoncer("Au réveil du village", avant, liste, "attaque de la nuit",
-                    "Personne n'a perdu de carte cette nuit.");
+                    "Personne n'a perdu de carte cette nuit.", toutesLesCauses: true);
                 if (Partie.JoueurAvecCarte(IdsCartes.MontreurOurs) != null)
                     annonce.Lignes.Add(OursAGrogne ? "L'ours grogne !" : "L'ours ne grogne pas.");
                 if (Partie.MarqueCorbeau != null && Partie.MarqueCorbeau.EstEnJeu)
@@ -432,15 +548,34 @@ namespace LoupGarou.MJ
         // ==================================================================
         // Annonces : ce que le MJ révèle au village, effets en chaîne compris
 
-        /// <summary>Une annonce au village, après le réveil, un vote ou un tir du Chasseur.</summary>
+        /// <summary>
+        /// Une annonce au village, après le réveil, un vote ou un tir du Chasseur. Les lignes se lisent à voix
+        /// haute : elles ne disent jamais pourquoi une carte est perdue, car le MJ ne justifie pas ses décisions.
+        /// </summary>
         public sealed class Annonce
         {
             public string Titre { get; }
             public List<string> Lignes { get; } = new List<string>();
+
+            /// <summary>Ce que le MJ garde pour lui : la cause des pertes, l'Enfant sauvage devenu loup.</summary>
+            public List<string> PourLeMJ { get; } = new List<string>();
+
             public Annonce(string titre) { Titre = titre; }
         }
 
         readonly List<Annonce> annonces = new List<Annonce>();
+
+        /// <summary>
+        /// Augmente à chaque annonce, le même pour tous : les téléphones signalent alors que « Mes notes »
+        /// a pu changer, sans dire chez qui.
+        /// </summary>
+        public int NumeroAnnonce { get; private set; }
+
+        void Publier(Annonce a)
+        {
+            annonces.Add(a);
+            NumeroAnnonce++;
+        }
 
         /// <summary>Annonces de la journée en cours, dans l'ordre (la première est celle du réveil).</summary>
         public IReadOnlyList<Annonce> AnnoncesDuJour => annonces;
@@ -450,21 +585,24 @@ namespace LoupGarou.MJ
 
         /// <summary>
         /// Compare l'état avant et après une action, et décrit chaque carte perdue, y compris
-        /// celles des amoureux (perte en chaîne). Les joueurs visés directement passent en premier.
+        /// celles des amoureux (perte en chaîne). Au village, on lit les pertes dans l'ordre des places :
+        /// l'ordre ne doit pas trahir qui était visé.
         /// </summary>
-        Annonce Annoncer(string titre, HashSet<Carte> avant, IEnumerable<Joueur> vises, string cause, string siRien)
+        Annonce Annoncer(string titre, HashSet<Carte> avant, IEnumerable<Joueur> vises, string cause, string siRien,
+            bool toutesLesCauses = false)
         {
             var a = new Annonce(titre);
             var cibles = vises.Where(j => j != null).ToList();
             var nouvelles = Partie.Joueurs.ToDictionary(j => j, j => j.Cartes.Where(c => c.Perdue && !avant.Contains(c)).ToList());
-            var ordre = cibles.Concat(Partie.Joueurs.Where(j => !cibles.Contains(j)).OrderBy(j => j.Place))
-                .Where(j => nouvelles[j].Count > 0);
+            var ordre = Partie.Joueurs.OrderBy(j => j.Place).Where(j => nouvelles[j].Count > 0);
 
             foreach (var j in ordre)
             {
                 var aime = Partie.AmoureuxDe(j);
                 string pourquoi;
-                if (cibles.Contains(j))
+                if (nouvelles[j].Count > 1 && cibles.Count(c => c == j) > 1)
+                    pourquoi = "deux attaques dans la nuit";
+                else if (cibles.Contains(j))
                     pourquoi = nouvelles[j].Count > 1 && aime != null && !aime.EstEnJeu
                         ? $"{cause}, puis son amoureux {aime} est éliminé"
                         : cause;
@@ -474,10 +612,15 @@ namespace LoupGarou.MJ
                     pourquoi = "effet en chaîne";
 
                 var noms = string.Join(" et ", nouvelles[j].Select(c => c.Definition.Nom));
-                a.Lignes.Add($"{j} perd sa carte {noms} ({pourquoi})." + (j.EstEnJeu ? "" : $" {j} est éliminé."));
+                a.Lignes.Add($"{j} perd {(nouvelles[j].Count > 1 ? "ses cartes" : "sa carte")} {noms}." + (j.EstEnJeu ? "" : $" {j} est éliminé."));
+                if (toutesLesCauses || pourquoi != cause) a.PourLeMJ.Add($"{j} perd {noms} : {pourquoi}.");
             }
+            var enfant = Partie.EnfantSauvage;
+            if (enfant != null && enfant.EstEnJeu && enfant.EstDevenuLoup && Partie.Mentor != null
+                && !Partie.Mentor.EstEnJeu && nouvelles[Partie.Mentor].Count > 0)
+                a.PourLeMJ.Add($"{enfant} (Enfant sauvage) devient Loup-Garou. Avant la nuit, laisse à tous le temps d'ouvrir « Mes notes ».");
             if (a.Lignes.Count == 0 && siRien != null) a.Lignes.Add(siRien);
-            annonces.Add(a);
+            Publier(a);
             return a;
         }
 
@@ -492,7 +635,7 @@ namespace LoupGarou.MJ
             get
             {
                 if (Partie.DecisionsEnAttente.Count > 0) return EtapeJour.Decision;
-                if (!Partie.MaireDejaElu) return EtapeJour.ElectionMaire;
+                if (Partie.AvecMaire && !Partie.MaireDejaElu) return EtapeJour.ElectionMaire;
                 return VotesRestantsAujourdhui > 0 ? EtapeJour.Vote : EtapeJour.FinDeJour;
             }
         }
@@ -503,8 +646,8 @@ namespace LoupGarou.MJ
         public bool SaisirDecision(Joueur cible)
         {
             var d = DecisionCourante;
-            if (d == null || cible == null) { Erreur = "Choisissez un joueur."; return false; }
-            return Essayer(() =>
+            if (d == null || cible == null) { Erreur = "Choisis un joueur."; return false; }
+            return Agir(d.Type == TypeDecision.ChasseurDoitTirer ? $"tir du Chasseur sur {cible}" : $"carte Maire donnée à {cible}", () =>
             {
                 if (d.Type == TypeDecision.ChasseurDoitTirer)
                 {
@@ -517,7 +660,7 @@ namespace LoupGarou.MJ
                     Partie.TransmettreMaire(cible);
                     var a = new Annonce("Carte Maire");
                     a.Lignes.Add($"{d.Joueur} donne la carte Maire à {cible}.");
-                    annonces.Add(a);
+                    Publier(a);
                 }
                 VerifierVictoire();
             });
@@ -569,7 +712,7 @@ namespace LoupGarou.MJ
         public bool OuvrirUrne()
         {
             if (!EstMomentDeVoter) { Erreur = "Aucun vote n'est prévu maintenant."; return false; }
-            if (Urne == null && !Essayer(() =>
+            if (Urne == null && !Agir("ouverture du vote", () =>
                 {
                     if (EtapeDuJour == EtapeJour.ElectionMaire) Election = Partie.CommencerElectionMaire();
                     else VoteEnCours = Partie.CommencerVote();
@@ -626,8 +769,8 @@ namespace LoupGarou.MJ
         /// <summary>Vote physique : le MJ saisit directement le joueur élu.</summary>
         public bool ElireMaire(Joueur elu)
         {
-            if (elu == null) { Erreur = "Choisissez le maire élu."; return false; }
-            return Essayer(() => Partie.ElireMaire(elu));
+            if (elu == null) { Erreur = "Choisis le maire élu."; return false; }
+            return Agir($"{elu} élu maire", () => Partie.ElireMaire(elu));
         }
 
         /// <summary>
@@ -639,17 +782,16 @@ namespace LoupGarou.MJ
             if (Election == null) return false;
             Joueur elu = null;
             var resultat = new VoixDuVote(NumeroScrutin, Election);
-            if (!Essayer(() => elu = Election.Valider(hasard))) return false;
-            ouverte = false;
-            DernierResultat = resultat;
-            if (elu == null)
-            {
-                NouveauScrutin();
-                Erreur = "Égalité : on revote entre les ex aequo.";
-                return false;
-            }
-            Election = null;
-            return true;
+            if (!Agir("résultat de l'élection", () =>
+                {
+                    elu = Election.Valider(hasard);
+                    ouverte = false;
+                    DernierResultat = resultat;
+                    if (elu == null) NouveauScrutin();
+                    else Election = null;
+                })) return false;
+            if (elu == null) Erreur = "Égalité : on revote entre les ex aequo.";
+            return elu != null;
         }
 
         // --- Vote d'élimination
@@ -660,9 +802,9 @@ namespace LoupGarou.MJ
         /// <summary>Vote physique : le MJ saisit le joueur désigné par le village.</summary>
         public bool EliminerParVote(Joueur designe)
         {
-            if (designe == null) { Erreur = "Choisissez le joueur désigné par le village."; return false; }
+            if (designe == null) { Erreur = "Choisis le joueur désigné par le village."; return false; }
             if (EtapeDuJour != EtapeJour.Vote) { Erreur = "Aucun vote n'est prévu maintenant."; return false; }
-            return Essayer(() =>
+            return Agir($"vote contre {designe}", () =>
             {
                 var avant = Instantane();
                 Partie.EliminerParVote(designe);
@@ -676,7 +818,7 @@ namespace LoupGarou.MJ
         public bool PersonneElimine()
         {
             if (EtapeDuJour != EtapeJour.Vote) { Erreur = "Aucun vote n'est prévu maintenant."; return false; }
-            return Essayer(() =>
+            return Agir("égalité au vote", () =>
             {
                 Partie.VoteSansElimination();
                 VotesRestantsAujourdhui--;
@@ -688,7 +830,7 @@ namespace LoupGarou.MJ
         public bool ValiderVote(Joueur choixDuMaire = null)
         {
             if (VoteEnCours == null) return false;
-            return Essayer(() =>
+            return Agir("résultat du vote", () =>
             {
                 var avant = Instantane();
                 var resultat = new VoixDuVote(NumeroScrutin, VoteEnCours);
@@ -709,7 +851,7 @@ namespace LoupGarou.MJ
             {
                 var a = new Annonce("Vote du village");
                 a.Lignes.Add((sansVoix ? "Tout le monde s'est abstenu" : "Égalité") + " : personne n'est éliminé.");
-                annonces.Add(a);
+                Publier(a);
                 return;
             }
             var annonce = Annoncer($"Vote du village contre {designe}", avant, new[] { designe }, "vote du village", null);
@@ -725,7 +867,7 @@ namespace LoupGarou.MJ
         public bool JugeBegueDemandeUnSecondVote()
         {
             if (Phase != Phase.Jour) return false;
-            return Essayer(() =>
+            return Agir("second vote du Juge bègue", () =>
             {
                 Partie.JugeBegueDemandeUnSecondVote();
                 VotesRestantsAujourdhui++;
@@ -737,15 +879,15 @@ namespace LoupGarou.MJ
         {
             if (Phase != Phase.Jour) return false;
             if (EtapeDuJour != EtapeJour.FinDeJour) { Erreur = "Il reste des choses à faire aujourd'hui."; return false; }
-            return CommencerNuit();
+            return Agir("fin de la journée", () => CommencerNuit());
         }
 
         // ==================================================================
         // Corrections du MJ
 
-        public bool RetirerCarte(Joueur j) => Essayer(() => { Partie.RetirerCarteManuellement(j); VerifierVictoire(); });
+        public bool RetirerCarte(Joueur j) => Agir($"carte retirée à {j}", () => { Partie.RetirerCarteManuellement(j); VerifierVictoire(); });
 
-        public bool RendreCarte(Joueur j) => Essayer(() => Partie.RendreCarteManuellement(j));
+        public bool RendreCarte(Joueur j) => Agir($"carte rendue à {j}", () => Partie.RendreCarteManuellement(j));
 
         // ==================================================================
         // Victoire
@@ -772,8 +914,23 @@ namespace LoupGarou.MJ
         public void ContinuerMalgreLaVictoire()
         {
             if (Phase != Phase.Fin) return;
-            Phase = phaseAvantFin;
-            Vainqueur = Victoire.EnCours;
+            Agir("fin de la partie", () =>
+            {
+                Phase = phaseAvantFin;
+                Vainqueur = Victoire.EnCours;
+                FinRevelee = false;
+            });
+        }
+
+        /// <summary>
+        /// Le MJ a montré le vainqueur et toutes les cartes sur les téléphones. Jamais tout seul : si la
+        /// victoire vient d'une erreur de saisie, il doit pouvoir la corriger sans avoir tout dévoilé.
+        /// </summary>
+        public bool FinRevelee { get; private set; }
+
+        public void RevelerLaFin()
+        {
+            if (Phase == Phase.Fin && !FinRevelee) Agir("fin montrée aux joueurs", () => FinRevelee = true);
         }
 
         public static string TexteVictoire(Victoire v)
@@ -783,7 +940,7 @@ namespace LoupGarou.MJ
                 case Victoire.Village: return "Le village a gagné : il n'y a plus de loup.";
                 case Victoire.Loups: return "Les loups ont gagné : il ne reste que des loups.";
                 case Victoire.Amoureux: return "Les amoureux ont gagné : ils sont les derniers en jeu.";
-                case Victoire.Ange: return "L'Ange a gagné : il a été éliminé au premier vote.";
+                case Victoire.Ange: return "L'Ange a gagné : il a été désigné au premier vote.";
                 case Victoire.Personne: return "Personne n'a gagné : plus aucun joueur n'est en jeu.";
                 default: return "La partie continue.";
             }

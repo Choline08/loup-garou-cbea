@@ -15,6 +15,10 @@ namespace LoupGarou.Ecran
         public static readonly Color Rouge = new Color32(0x8f, 0x2a, 0x31, 0xff);
         public static readonly Color Ocre = new Color32(0xdb, 0xa2, 0x3a, 0xff);
         public static readonly Color Vert = new Color32(0x22, 0x60, 0x5c, 0xff);
+        /// <summary>Les fonds des trois encarts du matin, chez le MJ : la nuit, ce qui se révèle, la journée.</summary>
+        public static readonly Color FondNuit = new Color32(0x1d, 0x26, 0x44, 0xff);
+        public static readonly Color FondMatin = new Color32(0x5a, 0x3a, 0x12, 0xff);
+        public static readonly Color FondJour = new Color32(0x1c, 0x3d, 0x37, 0xff);
         public static readonly Color Brun = new Color32(0x3a, 0x2e, 0x28, 0xff);
         static readonly Color BrunClair = new Color32(0x55, 0x43, 0x38, 0xff);
 
@@ -22,7 +26,8 @@ namespace LoupGarou.Ecran
         static readonly Dictionary<string, Texture2D> grises = new Dictionary<string, Texture2D>();
         static GUISkin peau;
         static GUIStyle principal;
-        static Texture2D dechirure, rond;
+        static readonly Dictionary<Color, Texture2D> unis = new Dictionary<Color, Texture2D>();
+        static Texture2D dechirure, rond, copier;
 
         public static Font PoliceTitre { get; private set; }
         public static Font PoliceTexte { get; private set; }
@@ -40,6 +45,7 @@ namespace LoupGarou.Ecran
         {
             images.Clear();
             grises.Clear();
+            unis.Clear();
             peau = null;
         }
 
@@ -95,6 +101,12 @@ namespace LoupGarou.Ecran
             grises[id] = grise;
         }
 
+        /// <summary>
+        /// À employer pour toute couleur donnée à GUI.color. Dans un projet Unity en couleurs « Linear », elle
+        /// est éclaircie à l'affichage : sans cette conversion, le noir sort gris et le rouge sort rose.
+        /// </summary>
+        public static Color Teinte(Color c) => QualitySettings.activeColorSpace == ColorSpace.Linear ? c.linear : c;
+
         /// <summary>La même couleur, vidée de sa teinte (gris : 0 intacte, 1 entièrement grise).</summary>
         public static Color Griser(Color c, float gris)
         {
@@ -120,7 +132,7 @@ namespace LoupGarou.Ecran
             var image = Image(nom);
             if (image == null) return;
             var avant = GUI.color;
-            GUI.color = new Color(lumiere, lumiere, lumiere);
+            GUI.color = Teinte(new Color(lumiere, lumiere, lumiere));
             GUI.DrawTexture(zone, image, ScaleMode.ScaleAndCrop);
             GUI.color = avant;
         }
@@ -133,7 +145,7 @@ namespace LoupGarou.Ecran
         {
             DessinCarte.Fond(zone, new Color(0, 0, 0, opacite));
             var avant = GUI.color;
-            GUI.color = new Color(lumiere, lumiere, lumiere, opacite);
+            GUI.color = Teinte(new Color(lumiere, lumiere, lumiere, opacite));
 
             var ciel = Image("fond-nuit");
             if (ciel != null) GUI.DrawTexture(zone, ciel, ScaleMode.ScaleAndCrop);
@@ -200,6 +212,23 @@ namespace LoupGarou.Ecran
                 });
                 rond.filterMode = FilterMode.Bilinear;
                 return rond;
+            }
+        }
+
+        /// <summary>Deux feuilles l'une sur l'autre : le signe habituel de « copier ».</summary>
+        public static Texture2D Copier
+        {
+            get
+            {
+                if (copier != null) return copier;
+                // Les lignes sont comptées depuis le bas : la feuille de devant est en bas à gauche.
+                bool Dans(int x, int y, int x0, int y0, int retrait) =>
+                    x >= x0 + retrait && x < x0 + 44 - retrait && y >= y0 + retrait && y < y0 + 52 - retrait;
+                copier = Dessiner(72, 80, (x, y) =>
+                    Dans(x, y, 4, 4, 0) ? (Dans(x, y, 4, 4, 6) ? Noir : Creme)
+                    : Dans(x, y, 0, 0, 0) || !Dans(x, y, 22, 22, 0) || Dans(x, y, 22, 22, 6) ? Color.clear : Creme);
+                copier.filterMode = FilterMode.Bilinear;
+                return copier;
             }
         }
 
@@ -279,6 +308,14 @@ namespace LoupGarou.Ecran
             etat.scaledBackgrounds = new Texture2D[0];
 #endif
             etat.textColor = texte;
+        }
+
+        /// <summary>Un fond d'une seule couleur, pour un encart dont la hauteur suit son contenu.</summary>
+        public static Texture2D Uni(Color couleur)
+        {
+            if (!unis.TryGetValue(couleur, out var fond) || fond == null)
+                unis[couleur] = fond = Dessiner(4, 4, (x, y) => couleur);
+            return fond;
         }
 
         /// <summary>Un rectangle plein avec un bord de 2 points, étirable.</summary>

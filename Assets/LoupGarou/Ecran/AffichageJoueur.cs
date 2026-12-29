@@ -26,12 +26,22 @@ namespace LoupGarou.Ecran
         readonly VolEnMain vol = new VolEnMain();
         float finConfirmation;
 
+        /// <summary>
+        /// Avant la première nuit, un voile noir atténue les couleurs : la lueur de l'écran ne doit pas
+        /// aider les voisins à deviner une carte.
+        /// </summary>
+        const float Voile = 0.6f;
+        bool voile;
+
         /// <summary>Le joueur a quitté la liste des noms, sans voter, pour revoir ses cartes.</summary>
         bool cartesPendantLeVote;
         bool listeAffichee;
 
         int numeroResultat;
         bool resultatVisible;
+
+        /// <summary>La fin s'ouvre toute seule quand le MJ la montre ; le joueur peut revoir ses cartes.</summary>
+        bool finRecue, finVisible;
 
         /// <summary>Appelé quand le joueur confirme son vote : à envoyer au MJ.</summary>
         public Action<BulletinJoueur> EnvoyerBulletin { get; set; }
@@ -46,6 +56,8 @@ namespace LoupGarou.Ecran
         public void Actualiser(EtatJoueur etat, float secondes)
         {
             main.Actualiser(etat);
+            // Gardé pendant que la première nuit tombe, sinon l'écran s'éclairerait d'un coup.
+            if (etat == null || etat.Moment != MomentPartie.Nuit) voile = etat?.Moment == MomentPartie.Distribution;
             bulletin.Actualiser(etat);
             vol.Actualiser(etat);
             if (!bulletin.DoitChoisir) cartesPendantLeVote = false;
@@ -64,6 +76,13 @@ namespace LoupGarou.Ecran
                 resultatVisible = true;
                 main.ToutCacher();
             }
+            bool fin = etat?.Fin != null;
+            if (fin && !finRecue)
+            {
+                finVisible = true;
+                main.ToutCacher();
+            }
+            finRecue = fin;
             if (etat != null)
                 foreach (var carte in etat.Cartes)
                     if (carte.Perdue) Theme.PreparerGrise(carte.Id);
@@ -106,6 +125,7 @@ namespace LoupGarou.Ecran
             // Quand la nuit tombe, les cartes ont déjà disparu : seul le décor du jour s'efface.
             if (nuit) Theme.Decor(new Rect(0, 0, largeur, hauteur), "fond-jour", Theme.Creme);
             else quitter = DessinerJour(main.Etat, largeur, hauteur);
+            if (voile) DessinCarte.Fond(new Rect(0, 0, largeur, hauteur), new Color(0, 0, 0, Voile));
             if (animations.Nuit > 0) DessinerNuit(largeur, hauteur, DessinCarte.Doux(animations.Nuit));
             return quitter;
         }
@@ -192,6 +212,11 @@ namespace LoupGarou.Ecran
             var zone = new Rect(Marge, Marge, largeur - 2 * Marge, hauteur - 2 * Marge);
             Theme.Decor(ecran, "fond-jour", Theme.Creme);
 
+            if (etat.Fin != null && finVisible)
+            {
+                DessinerFin(etat.Fin, zone);
+                return false;
+            }
             if (listeAffichee)
             {
                 DessinerListe(zone);
@@ -223,7 +248,11 @@ namespace LoupGarou.Ecran
             {
                 var cadre = new Rect(gauche + i * (l + ecart), zone.y, l, h);
                 DessinCarte.Retournee(cadre, etat.Cartes[i], animations.Face(i), animations.Perte(i));
-                if (GUI.Button(cadre, GUIContent.none, GUIStyle.none)) main.Toucher(i);
+                // Dès que le doigt se pose : s'il glisse un peu avant de se lever, la carte se retourne quand même.
+                var e = Event.current;
+                if (e.type != EventType.MouseDown || !cadre.Contains(e.mousePosition)) continue;
+                main.Toucher(i);
+                e.Use();
             }
 
             // Ce qui est écrit ici est public : rien ne doit trahir le joueur.
@@ -235,12 +264,25 @@ namespace LoupGarou.Ecran
             DessinCarte.Texte(new Rect(x + 4, y, large - 8, 54), TexteDesVies(etat), 20, Theme.Creme, true);
             y += 54 + ecart;
             if (bulletin.Scrutin != null) DessinerSuiviDuVote(new Rect(x, y, large, 84));
+            else if (etat.Fin != null)
+            {
+                if (Bandeau(new Rect(x, y, large, 84), "Toutes les cartes", "Voir")) finVisible = true;
+            }
             else if (etat.Resultat != null && Bandeau(new Rect(x, y, large, 84), "Résultat du vote", "Voir")) resultatVisible = true;
 
             // Ce bouton existe chez tous les joueurs, même sans note : le voir n'apprend rien aux voisins.
             const float quitter = 36, notes = 58;
-            if (GUI.Button(new Rect(x, zone.yMax - quitter - ecart - notes, large, notes), "Mes notes", new GUIStyle(Theme.Principal) { fontSize = 24 }))
+            var boutonNotes = new Rect(x, zone.yMax - quitter - ecart - notes, large, notes);
+            if (GUI.Button(boutonNotes, "Mes notes", new GUIStyle(Theme.Principal) { fontSize = 24 }))
                 main.ToucherNotes();
+            // Après chaque annonce, chez tout le monde : elle invite à relire, sans dire à qui cela sert.
+            if (main.NotesARelire)
+            {
+                const float cote = 30;
+                var pastille = new Rect(boutonNotes.xMax - cote + 3, boutonNotes.y - cote / 2 + 2, cote, cote);
+                GUI.DrawTexture(pastille, Theme.Rond);
+                DessinCarte.Texte(pastille, "!", 21, Theme.Noir, true);
+            }
 
             // Deux touches pour quitter : un doigt posé par erreur ne doit pas faire sortir de la partie.
             bool confirmer = Time.realtimeSinceStartup < finConfirmation;
@@ -248,6 +290,38 @@ namespace LoupGarou.Ecran
                     confirmer ? "Touche encore" : "Quitter la salle", new GUIStyle(GUI.skin.button) { fontSize = 16 })) return false;
             finConfirmation = confirmer ? 0 : Time.realtimeSinceStartup + 3;
             return confirmer;
+        }
+
+        /// <summary>Le vainqueur, puis les cartes de tout le monde, face visible.</summary>
+        void DessinerFin(FinPartie fin, Rect zone)
+        {
+            const float titre = 46, bas = 44, ecart = 6;
+            DessinCarte.Fond(new Rect(zone.x, zone.y, zone.width, titre), Theme.Rouge);
+            DessinCarte.Titre(new Rect(zone.x + 8, zone.y, zone.width - 16, titre), fin.Vainqueur, 30, Theme.Creme);
+
+            // Pas de défilement : autant de colonnes qu'il en faut pour que tout le monde tienne.
+            int n = Mathf.Max(1, fin.Joueurs.Count), colonnes = n <= 8 ? 2 : 3, lignes = (n + colonnes - 1) / colonnes;
+            float haut = zone.y + titre + ecart, place = zone.yMax - bas - ecart - haut;
+            float h = (place - (lignes - 1) * ecart) / lignes, l = (zone.width - (colonnes - 1) * ecart) / colonnes;
+            for (int i = 0; i < fin.Joueurs.Count; i++)
+            {
+                var j = fin.Joueurs[i];
+                var cadre = new Rect(zone.x + i % colonnes * (l + ecart), haut + i / colonnes * (h + ecart), l, h);
+                DessinCarte.Fond(cadre, Theme.Noir);
+                DessinCarte.Fond(new Rect(cadre.x + 2, cadre.y + 2, l - 4, h - 4), Theme.Creme);
+                float x = cadre.x + 4, cote = h - 8;
+                foreach (var c in j.Cartes)
+                {
+                    DessinCarte.Image(new Rect(x, cadre.y + 4, cote, cote), c.Id);
+                    x += cote + 4;
+                }
+                float large = cadre.xMax - 4 - x;
+                string cartes = string.Join(", ", j.Cartes.Select(c => c.Nom)) + (j.Mention.Length > 0 ? $" ({j.Mention})" : "");
+                DessinCarte.Texte(new Rect(x, cadre.y + 3, large, h * 0.45f), j.Pseudo, 22, Theme.Rouge, true);
+                DessinCarte.Texte(new Rect(x, cadre.y + 3 + h * 0.45f, large, h * 0.55f - 6), cartes, 17, Theme.Noir);
+            }
+            if (GUI.Button(new Rect(zone.x, zone.yMax - bas, zone.width, bas), "Revoir mes cartes", new GUIStyle(GUI.skin.button) { fontSize = 20 }))
+                finVisible = false;
         }
 
         /// <summary>

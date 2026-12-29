@@ -28,7 +28,7 @@ namespace LoupGarou.Moteur
     /// <summary>Ce que l'application propose au MJ au réveil du village.</summary>
     public sealed class ResultatAube
     {
-        /// <summary>Joueurs qui perdent une carte à cause des attaques de la nuit (une seule chacun).</summary>
+        /// <summary>Joueurs attaqués pendant la nuit : une carte perdue chacun. Un joueur y figure deux fois s'il en perd deux.</summary>
         public List<Joueur> PerdentUneCarte { get; } = new List<Joueur>();
         public bool OursGrogne { get; internal set; }
     }
@@ -37,7 +37,7 @@ namespace LoupGarou.Moteur
     /// Une nuit : le MJ saisit les choix de chaque rôle, dans l'ordre de réveil,
     /// puis calcule et confirme la résolution de l'aube.
     /// </summary>
-    public sealed class Nuit
+    public sealed partial class Nuit
     {
         readonly Partie partie;
         public int Numero { get; }
@@ -80,7 +80,8 @@ namespace LoupGarou.Moteur
                     ? partie.JoueursEnJeu.Where(j => j.EstLoup).ToList()
                     : partie.JoueursEnJeu.Where(j => j.AEncore(role.Id)).ToList();
                 if (joueurs.Count == 0) continue;
-                bool bloque = role.Type == TypeCarte.Pouvoir && joueurs.Contains(CibleGourgandine);
+                // Le pouvoir du Juge bègue sert le jour, comme celui du Chasseur : il montre son signe même s'il est bloqué.
+                bool bloque = role.Type == TypeCarte.Pouvoir && role.Id != IdsCartes.JugeBegue && joueurs.Contains(CibleGourgandine);
                 etapes.Add(new EtapeReveil(role, joueurs, bloque));
             }
             return etapes;
@@ -121,7 +122,7 @@ namespace LoupGarou.Moteur
             if (a == b) throw new RegleException("Il faut deux amoureux différents.");
             partie.Amoureux1 = a;
             partie.Amoureux2 = b;
-            partie.Noter($"Cupidon lie {a} et {b}.");
+            partie.Noter($"Cupidon lie {a} et {b}.", CatalogueCartes.Cupidon);
         }
 
         public void VoleurEchange(DefinitionCarte carteHorsJeu)
@@ -129,7 +130,7 @@ namespace LoupGarou.Moteur
             ExigerPremiereNuit("Le Voleur");
             var voleur = DetenteurActif(IdsCartes.Voleur, "Voleur");
             partie.EchangerAvecHorsJeu(voleur, carteHorsJeu);
-            partie.Noter($"{voleur} (Voleur) prend la carte {carteHorsJeu.Nom}.");
+            partie.Noter($"{voleur} (Voleur) prend la carte {carteHorsJeu.Nom}.", CatalogueCartes.Voleur);
         }
 
         public void EnfantSauvageChoisitMentor(Joueur mentor)
@@ -142,7 +143,7 @@ namespace LoupGarou.Moteur
             if (mentor == enfant) throw new RegleException("L'Enfant sauvage doit choisir un autre joueur.");
             partie.EnfantSauvage = enfant;
             partie.Mentor = mentor;
-            partie.Noter($"{enfant} (Enfant sauvage) choisit {mentor} comme mentor.");
+            partie.Noter($"{enfant} (Enfant sauvage) choisit {mentor} comme mentor.", CatalogueCartes.EnfantSauvage);
         }
 
         public void GourgandineBloque(Joueur cible)
@@ -153,7 +154,7 @@ namespace LoupGarou.Moteur
             if (cible == partie.DerniereCibleGourgandine)
                 throw new RegleException("La Gourgandine ne peut pas choisir la même personne deux nuits de suite.");
             CibleGourgandine = cible;
-            partie.Noter($"{g} (Gourgandine) passe la nuit avec {cible}.");
+            partie.Noter($"{g} (Gourgandine) passe la nuit avec {cible} : son pouvoir est bloqué.", CatalogueCartes.Gourgandine);
         }
 
         /// <summary>
@@ -166,7 +167,7 @@ namespace LoupGarou.Moteur
             var v = DetenteurActif(IdsCartes.Voyante, "Voyante");
             ExigerEnJeu(cible);
             var carte = cible.ProchaineCarteAPerdre;
-            partie.Noter($"{v} (Voyante) regarde {cible} : {carte.Definition.Nom}.");
+            partie.Noter($"{v} (Voyante) regarde {cible} : {carte.Definition.Nom}.", CatalogueCartes.Voyante);
             partie.visions.Add(new Vision(Numero, v, cible, carte.Definition));
             return carte.Definition;
         }
@@ -177,7 +178,7 @@ namespace LoupGarou.Moteur
             ExigerEnJeu(victime);
             if (!partie.JoueursEnJeu.Any(j => j.EstLoup)) throw new RegleException("Il n'y a plus de loup en jeu.");
             VictimeLoups = victime;
-            partie.Noter($"Les loups choisissent {victime}.");
+            partie.Noter($"Les loups choisissent {victime}.", CatalogueCartes.LoupGarou);
         }
 
         public void SalvateurProtege(Joueur cible)
@@ -187,7 +188,7 @@ namespace LoupGarou.Moteur
             if (cible == partie.DernierProtege)
                 throw new RegleException("Le Salvateur ne peut pas protéger la même personne deux nuits de suite.");
             Protege = cible;
-            partie.Noter($"{s} (Salvateur) protège {cible}.");
+            partie.Noter($"{s} (Salvateur) protège {cible}.", CatalogueCartes.Salvateur);
         }
 
         public void SorciereUtilisePotionDeVie()
@@ -196,7 +197,7 @@ namespace LoupGarou.Moteur
             if (partie.PotionVieUtilisee) throw new RegleException("La potion de vie a déjà été utilisée.");
             if (VictimeLoups == null) throw new RegleException("Les loups n'ont désigné personne.");
             SorciereSauve = true;
-            partie.Noter($"{s} (Sorcière) sauve {VictimeLoups}.");
+            partie.Noter($"{s} (Sorcière) sauve {VictimeLoups}.", CatalogueCartes.Sorciere);
         }
 
         public void SorciereUtilisePotionDeMort(Joueur cible)
@@ -205,7 +206,7 @@ namespace LoupGarou.Moteur
             if (partie.PotionMortUtilisee) throw new RegleException("La potion de mort a déjà été utilisée.");
             ExigerEnJeu(cible);
             CibleSorciere = cible;
-            partie.Noter($"{s} (Sorcière) empoisonne {cible}.");
+            partie.Noter($"{s} (Sorcière) empoisonne {cible}.", CatalogueCartes.Sorciere);
         }
 
         public void CorbeauDesigne(Joueur cible)
@@ -213,7 +214,7 @@ namespace LoupGarou.Moteur
             var c = DetenteurActif(IdsCartes.Corbeau, "Corbeau");
             ExigerEnJeu(cible);
             CibleCorbeau = cible;
-            partie.Noter($"{c} (Corbeau) désigne {cible}.");
+            partie.Noter($"{c} (Corbeau) désigne {cible}.", CatalogueCartes.Corbeau);
         }
 
         // ------------------------------------------------------------------
@@ -221,7 +222,8 @@ namespace LoupGarou.Moteur
 
         /// <summary>
         /// Calcule les pertes de la nuit sans les appliquer, pour que le MJ les vérifie.
-        /// Une seule carte perdue par joueur. La protection annule l'attaque des loups et la
+        /// Une carte perdue par joueur, sauf en CBEA quand la Sorcière empoisonne la victime des loups :
+        /// elle perd alors ses deux vies (règle de Coline). La protection annule l'attaque des loups et la
         /// potion de mort (pas le tir du Chasseur, qui a lieu le jour, ni la chaîne des amoureux).
         /// </summary>
         public ResultatAube CalculerAube()
@@ -232,13 +234,13 @@ namespace LoupGarou.Moteur
             if (CibleSorciere != null) attaques.Add(CibleSorciere);
 
             var resultat = new ResultatAube();
-            foreach (var j in attaques.Distinct())
+            foreach (var j in partie.Variante == Variante.CBEA ? attaques : attaques.Distinct())
                 if (j != Protege) resultat.PerdentUneCarte.Add(j);
             return resultat;
         }
 
         /// <summary>
-        /// Applique l'aube. Le MJ peut passer une liste corrigée à la main ;
+        /// Applique l'aube. Le MJ peut passer une liste corrigée à la main (un joueur deux fois : deux cartes) ;
         /// sinon on applique le calcul de <see cref="CalculerAube"/>.
         /// </summary>
         public ResultatAube ConfirmerAube(IEnumerable<Joueur> pertesCorrigees = null)
@@ -247,7 +249,7 @@ namespace LoupGarou.Moteur
             if (pertesCorrigees != null)
             {
                 resultat.PerdentUneCarte.Clear();
-                resultat.PerdentUneCarte.AddRange(pertesCorrigees.Distinct());
+                resultat.PerdentUneCarte.AddRange(pertesCorrigees);
             }
 
             if (SorciereSauve) partie.PotionVieUtilisee = true;
@@ -255,13 +257,13 @@ namespace LoupGarou.Moteur
             partie.DernierProtege = Protege;
             partie.DerniereCibleGourgandine = CibleGourgandine;
 
-            // La limite d'une carte par nuit vaut pour les attaques, pas pour les chaînes (amoureux).
+            // Les chaînes (amoureux) s'ajoutent aux pertes dues aux attaques.
             foreach (var j in resultat.PerdentUneCarte)
                 partie.PerdreUneCarte(j, "attaque de la nuit");
 
             partie.MarqueCorbeau = CibleCorbeau;
             resultat.OursGrogne = CalculerOurs();
-            if (resultat.OursGrogne) partie.Noter("L'ours grogne.");
+            if (resultat.OursGrogne) partie.Noter("L'ours grogne.", CatalogueCartes.MontreurOurs);
 
             Terminee = true;
             partie.TerminerNuit();
