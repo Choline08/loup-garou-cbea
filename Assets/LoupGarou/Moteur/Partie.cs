@@ -109,6 +109,15 @@ namespace LoupGarou.Moteur
         public bool PotionVieUtilisee { get; internal set; }
         public bool PotionMortUtilisee { get; internal set; }
         public bool JugeBegueAUtiliseSonPouvoir { get; private set; }
+
+        /// <summary>L'Infecte père des loups a tenté son unique infection, réussie ou non.</summary>
+        public bool InfectionUtilisee { get; internal set; }
+
+        /// <summary>Le joueur infecté (null si l'infection n'a pas eu lieu ou a échoué).</summary>
+        public Joueur VictimeInfectee { get; internal set; }
+
+        /// <summary>Le loup blessé par l'épée du Chevalier : il perdra une carte au prochain réveil (null sinon).</summary>
+        public Joueur LoupBlesse { get; internal set; }
         public Joueur DernierProtege { get; internal set; }
         public Joueur DerniereCibleGourgandine { get; internal set; }
 
@@ -179,6 +188,7 @@ namespace LoupGarou.Moteur
             if (j.EstDevenuLoup) return Camp.Loups;
             // En classique, un joueur qui n'a qu'une carte Pouvoir est du camp du village.
             if (j.Race == null) return Camp.Village;
+            if (j.Race.Definition.Id == IdsCartes.ChienLoup) return j.ChoisitLoup == true ? Camp.Loups : Camp.Village;
             // L'Enfant sauvage est villageois tant qu'il n'est pas devenu loup.
             if (j.Race.Definition.Id == IdsCartes.EnfantSauvage) return Camp.Village;
             if (j.Race.Definition.Id == IdsCartes.Ange && NombreVotesEffectues > 0 && !AngeAGagne)
@@ -376,7 +386,8 @@ namespace LoupGarou.Moteur
             Noter($"Le village vote contre {j}.");
             // L'Ange gagne dès qu'il est désigné au premier vote, même si sa carte Idiot lui évite de
             // perdre une carte (réponse de Coline).
-            bool angeGagne = premierVote && j.Race != null && j.Race.Definition.Id == IdsCartes.Ange && !j.Race.Perdue;
+            bool angeGagne = premierVote && j.Race != null && j.Race.Definition.Id == IdsCartes.Ange && !j.Race.Perdue
+                && !j.EstDevenuLoup; // infecté, il gagne avec les loups
 
             // L'immunité ne joue qu'une fois, et seulement s'il a encore sa carte Idiot.
             if (j.AEncore(IdsCartes.IdiotDuVillage) && j.PeutVoter)

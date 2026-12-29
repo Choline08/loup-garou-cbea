@@ -31,6 +31,9 @@ namespace LoupGarou.Moteur
         /// <summary>Joueurs attaqués pendant la nuit : une carte perdue chacun. Un joueur y figure deux fois s'il en perd deux.</summary>
         public List<Joueur> PerdentUneCarte { get; } = new List<Joueur>();
         public bool OursGrogne { get; internal set; }
+
+        /// <summary>Le joueur infecté cette nuit : il ne perd pas de carte et devient loup (null sinon).</summary>
+        public Joueur Infecte { get; internal set; }
     }
 
     /// <summary>
@@ -46,6 +49,8 @@ namespace LoupGarou.Moteur
         public Joueur CibleGourgandine { get; private set; }
         public Joueur Protege { get; private set; }
         public Joueur VictimeLoups { get; private set; }
+        /// <summary>L'Infecte père des loups infecte la victime des loups au lieu de l'éliminer.</summary>
+        public bool Infection { get; private set; }
         public bool SorciereSauve { get; private set; }
         public Joueur CibleSorciere { get; private set; }
         public Joueur CibleCorbeau { get; private set; }
@@ -67,7 +72,10 @@ namespace LoupGarou.Moteur
         public IReadOnlyList<EtapeReveil> EtapesDeReveil()
         {
             var etapes = new List<EtapeReveil>();
-            var definitions = partie.Joueurs.SelectMany(j => j.Cartes).Select(c => c.Definition).Distinct();
+            var definitions = partie.Joueurs.SelectMany(j => j.Cartes).Select(c => c.Definition).Distinct().ToList();
+            // Tous les loups se réveillent ensemble, même si personne n'a de carte Loup-garou.
+            if (partie.JoueursEnJeu.Any(j => j.EstLoup) && definitions.All(d => d.Id != IdsCartes.LoupGarou))
+                definitions.Add(CatalogueCartes.LoupGarou);
             var ordonnees = definitions
                 .Select(d => new { d, rang = EstPremiereNuit ? d.OrdrePremiereNuit : d.OrdreNuitsSuivantes })
                 .Where(x => x.rang.HasValue)
@@ -80,6 +88,7 @@ namespace LoupGarou.Moteur
                     ? partie.JoueursEnJeu.Where(j => j.EstLoup).ToList()
                     : partie.JoueursEnJeu.Where(j => j.AEncore(role.Id)).ToList();
                 if (joueurs.Count == 0) continue;
+                if (role.Id == IdsCartes.InfectePereDesLoups && !InfectionPossible) continue;
                 // Le pouvoir du Juge bègue sert le jour, comme celui du Chasseur : il montre son signe même s'il est bloqué.
                 bool bloque = role.Type == TypeCarte.Pouvoir && role.Id != IdsCartes.JugeBegue && joueurs.Contains(CibleGourgandine);
                 etapes.Add(new EtapeReveil(role, joueurs, bloque));
@@ -191,6 +200,34 @@ namespace LoupGarou.Moteur
             partie.Noter($"{s} (Salvateur) protège {cible}.", CatalogueCartes.Salvateur);
         }
 
+        /// <summary>Le Chien-loup choisit son camp, une fois pour toutes. Seul le MJ connaît son choix.</summary>
+        public void ChienLoupChoisit(bool loup)
+        {
+            ExigerPremiereNuit("Le Chien-loup");
+            ExigerEnCours();
+            var chien = partie.JoueurAvecCarte(IdsCartes.ChienLoup);
+            if (chien == null) throw new RegleException("Aucun Chien-loup en jeu.");
+            chien.ChoisitLoup = loup;
+            partie.Noter($"{chien} (Chien-loup) choisit d'être {(loup ? "un Loup-Garou" : "un simple villageois")}.", CatalogueCartes.ChienLoup);
+        }
+
+        /// <summary>
+        /// L'infection remplace l'attaque des loups : il faut une victime, qui ne soit pas déjà un loup, et
+        /// un Infecte père des loups qui n'a pas encore utilisé son pouvoir.
+        /// </summary>
+        public bool InfectionPossible =>
+            !partie.InfectionUtilisee && VictimeLoups != null && !VictimeLoups.EstLoup
+            && partie.JoueurAvecCarte(IdsCartes.InfectePereDesLoups) != null;
+
+        public void InfecterLaVictime()
+        {
+            ExigerEnCours();
+            if (!InfectionPossible) throw new RegleException("L'Infecte père des loups ne peut pas infecter cette nuit.");
+            Infection = true;
+            partie.Noter($"{partie.JoueurAvecCarte(IdsCartes.InfectePereDesLoups)} (Infecte père des loups) infecte {VictimeLoups}.",
+                CatalogueCartes.InfectePereDesLoups);
+        }
+
         public void SorciereUtilisePotionDeVie()
         {
             var s = DetenteurActif(IdsCartes.Sorciere, "Sorcière");
@@ -230,12 +267,20 @@ namespace LoupGarou.Moteur
         {
             ExigerEnCours();
             var attaques = new List<Joueur>();
-            if (VictimeLoups != null && !SorciereSauve) attaques.Add(VictimeLoups);
+            if (VictimeLoups != null && !SorciereSauve && !Infection) attaques.Add(VictimeLoups);
             if (CibleSorciere != null) attaques.Add(CibleSorciere);
 
             var resultat = new ResultatAube();
+            // La potion de vie et la protection font échouer l'infection.
+            if (Infection && !SorciereSauve && VictimeLoups != Protege) resultat.Infecte = VictimeLoups;
             foreach (var j in partie.Variante == Variante.CBEA ? attaques : attaques.Distinct())
                 if (j != Protege) resultat.PerdentUneCarte.Add(j);
+
+            // L'épée rouillée s'ajoute aux attaques, même si le loup est protégé. S'il a été éliminé
+            // entre-temps, personne ne le remplace.
+            var blesse = partie.LoupBlesse;
+            if (blesse != null && blesse.EstEnJeu && resultat.PerdentUneCarte.Count(j => j == blesse) < blesse.CartesRestantes)
+                resultat.PerdentUneCarte.Add(blesse);
             return resultat;
         }
 
@@ -257,9 +302,34 @@ namespace LoupGarou.Moteur
             partie.DernierProtege = Protege;
             partie.DerniereCibleGourgandine = CibleGourgandine;
 
+            // Le Chevalier ne se venge que si l'attaque des loups a réussi et que le MJ ne l'a pas retirée.
+            var chevalier = partie.JoueurAvecCarte(IdsCartes.Chevalier);
+            bool devore = chevalier != null && VictimeLoups == chevalier && !SorciereSauve && !Infection
+                          && Protege != chevalier && resultat.PerdentUneCarte.Contains(chevalier);
+            if (partie.LoupBlesse != null && resultat.PerdentUneCarte.Contains(partie.LoupBlesse))
+                partie.Noter($"L'épée rouillée du Chevalier fait perdre une carte à {partie.LoupBlesse}.", CatalogueCartes.Chevalier);
+            partie.LoupBlesse = null;
+
             // Les chaînes (amoureux) s'ajoutent aux pertes dues aux attaques.
             foreach (var j in resultat.PerdentUneCarte)
                 partie.PerdreUneCarte(j, "attaque de la nuit");
+
+            // Loup dès le réveil, s'il n'a pas été éliminé autrement cette nuit : il compte pour l'ours et la victoire.
+            if (Infection) partie.InfectionUtilisee = true;
+            if (resultat.Infecte != null && resultat.Infecte.EstEnJeu)
+            {
+                partie.VictimeInfectee = resultat.Infecte;
+                resultat.Infecte.EstDevenuLoup = true;
+                partie.Noter($"{resultat.Infecte} est infecté et devient Loup-Garou.");
+            }
+            else if (Infection) partie.Noter($"L'infection de {VictimeLoups} échoue.");
+
+            if (devore)
+            {
+                partie.LoupBlesse = PremierLoupAGauche(chevalier);
+                partie.Noter(partie.LoupBlesse == null ? "Le Chevalier est dévoré, mais il n'y a pas de loup à blesser."
+                    : $"{chevalier} (Chevalier) blesse {partie.LoupBlesse}, qui perdra une carte au prochain réveil.", CatalogueCartes.Chevalier);
+            }
 
             partie.MarqueCorbeau = CibleCorbeau;
             resultat.OursGrogne = CalculerOurs();
@@ -282,13 +352,19 @@ namespace LoupGarou.Moteur
             return Voisins(montreur).Any(v => v.EstLoup);
         }
 
+        /// <summary>Les joueurs sont saisis dans le sens des aiguilles d'une montre : à gauche, c'est le suivant.</summary>
+        Joueur PremierLoupAGauche(Joueur j) =>
+            Enumerable.Range(1, partie.Joueurs.Count - 1)
+                .Select(i => partie.Joueurs[(j.Place + i) % partie.Joueurs.Count])
+                .FirstOrDefault(x => x.EstLoup);
+
         internal IEnumerable<Joueur> Voisins(Joueur j)
         {
             var cercle = partie.JoueursEnJeu.OrderBy(x => x.Place).ToList();
             if (cercle.Count < 2) yield break;
             int i = cercle.IndexOf(j);
-            var gauche = cercle[(i - 1 + cercle.Count) % cercle.Count];
-            var droite = cercle[(i + 1) % cercle.Count];
+            var droite = cercle[(i - 1 + cercle.Count) % cercle.Count];
+            var gauche = cercle[(i + 1) % cercle.Count];
             yield return gauche;
             if (droite != gauche) yield return droite;
         }

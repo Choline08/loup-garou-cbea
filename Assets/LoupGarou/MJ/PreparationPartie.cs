@@ -14,7 +14,7 @@ namespace LoupGarou.MJ
         public Variante Variante { get; set; } = Variante.CBEA;
         public OptionsPartie Options { get; set; } = new OptionsPartie();
 
-        /// <summary>Pseudos dans l'ordre où les joueurs sont assis (utile au Montreur d'ours).</summary>
+        /// <summary>Pseudos dans l'ordre où les joueurs sont assis, dans le sens des aiguilles d'une montre (Montreur d'ours, Chevalier).</summary>
         public List<string> Pseudos { get; } = new List<string>();
 
         readonly Dictionary<DefinitionCarte, int> quantites = new Dictionary<DefinitionCarte, int>();
@@ -94,7 +94,9 @@ namespace LoupGarou.MJ
             var doublons = Pseudos.GroupBy(x => x, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1);
             foreach (var d in doublons) p.Add($"Le pseudo « {d.Key} » est utilisé plusieurs fois.");
 
-            if (Quantite(CatalogueCartes.LoupGarou) == 0) p.Add("Il faut au moins une carte Loup-garou.");
+            // Le Chien-loup ne suffit pas : il peut choisir le village.
+            if (Quantite(CatalogueCartes.LoupGarou) + Quantite(CatalogueCartes.InfectePereDesLoups) == 0)
+                p.Add("Il faut au moins une carte Loup-garou ou Infecte père des loups.");
 
             if (Variante == Variante.CBEA)
             {
@@ -108,10 +110,17 @@ namespace LoupGarou.MJ
             return p;
         }
 
+        /// <summary>Demande de Coline : l'Infecte se joue sans autre carte de loup. On prévient, sans bloquer.</summary>
+        public string AvertissementInfecte =>
+            Quantite(CatalogueCartes.InfectePereDesLoups) > 0
+            && Quantite(CatalogueCartes.LoupGarou) + Quantite(CatalogueCartes.ChienLoup) > 0
+                ? "avec l'Infecte père des loups, il ne devrait y avoir ni Loup-garou ni Chien-loup." : null;
+
         /// <summary>Points à vérifier, qui n'empêchent pas de lancer la partie.</summary>
         public List<string> Avertissements()
         {
             var a = new List<string>();
+            if (AvertissementInfecte != null) a.Add(AvertissementInfecte);
             if (Quantite(CatalogueCartes.Soeur) == 1) a.Add("Une seule carte Sœur : elle n'aura personne à reconnaître.");
             if (Variante == Variante.Classique && NombreCartes > Pseudos.Count && Quantite(CatalogueCartes.Voleur) == 0)
                 a.Add("Des cartes resteront hors jeu sans Voleur pour les utiliser.");

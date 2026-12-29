@@ -128,3 +128,9 @@ réduites pour les vignettes, format ASTC pour la version Web). Guide :
 `Tests/AnnulerTests.cs` vérifie, sur des parties au hasard, que tout revient. Tout nouveau champ modifiable doit être
 ajouté à `Memoriser`. `Salon/FinPartie.cs` montre toutes les cartes aux joueurs quand le MJ le décide.
 Guide : [docs/etape-12-choix-de-coline.md](docs/etape-12-choix-de-coline.md).
+
+## Étape 13 : quatre nouveaux rôles
+
+Chevalier à l'épée rouillée (Pouvoir), Chien-loup, Villageois-villageois et Infecte père des loups (Races). Règles dans
+`Nuit`, `Joueur.EstLoup` et `Partie.CampActuel` ; tests : `Tests/NouveauxRolesTests.cs`. Les joueurs sont saisis dans le
+sens des aiguilles d'une montre. Guide : [docs/etape-13-nouveaux-roles.md](docs/etape-13-nouveaux-roles.md).
