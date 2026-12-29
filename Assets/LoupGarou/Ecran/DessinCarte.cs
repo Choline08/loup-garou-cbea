@@ -18,7 +18,7 @@ namespace LoupGarou.Ecran
             GUI.color = avant;
         }
 
-        public static void Face(Rect cadre, string id, string etiquette, string nom, string texte, float perte = 0)
+        public static void Face(Rect cadre, string id, string etiquette, string nom, string texte)
         {
             float l = cadre.width, bord = l * 0.03f, dedans = l - 2 * bord;
             Fond(cadre, Theme.Noir);
@@ -35,20 +35,62 @@ namespace LoupGarou.Ecran
             Titre(new Rect(x, y, large, l * 0.17f), nom, l * 0.145f, Theme.Noir);
             y += l * 0.18f;
             Texte(new Rect(x, y, large, cadre.yMax - bord * 2 - y), texte, l * 0.085f, Theme.Noir);
+        }
+
+        /// <summary>
+        /// La face d'une grande carte sur le téléphone du joueur : l'image et le nom d'abord, pour être lus
+        /// de l'autre côté de la table ; « Race » ou « Pouvoir » en petit dans un coin.
+        /// </summary>
+        static void GrandeFace(Rect cadre, CarteJoueur carte, float perte)
+        {
+            // Une fois déchirée, la carte perdue devient entièrement grise.
+            float gris = Doux((perte - 0.6f) / 0.4f);
+            var papier = Color.Lerp(Theme.Creme, new Color(0.62f, 0.62f, 0.62f), gris);
+            var encre = Color.Lerp(Theme.Noir, new Color(0.27f, 0.27f, 0.27f), gris);
+
+            float h = cadre.height, bord = h * 0.014f, dedans = cadre.width - 2 * bord;
+            Fond(cadre, encre);
+            Fond(new Rect(cadre.x + bord, cadre.y + bord, dedans, h - 2 * bord), papier);
+            var image = new Rect(cadre.x + bord, cadre.y + bord, dedans, h * 0.6f);
+            Image(image, carte.Id);
+            var grise = gris > 0 ? Theme.ImageGrise(carte.Id) : null;
+            if (grise != null)
+            {
+                var avant = GUI.color;
+                GUI.color = new Color(1, 1, 1, gris);
+                GUI.DrawTexture(image, grise, ScaleMode.ScaleAndCrop);
+                GUI.color = avant;
+            }
+            var mention = new Rect(image.x, image.y, h * 0.2f, h * 0.065f);
+            Fond(mention, Theme.Griser(carte.Etiquette == "Pouvoir" ? Theme.Vert : Theme.Rouge, gris));
+            Texte(mention, carte.Etiquette.ToUpperInvariant(), h * 0.05f, Theme.Griser(Theme.Creme, gris), true);
+
+            float x = cadre.x + h * 0.03f, large = cadre.width - h * 0.06f;
+            Titre(new Rect(x, image.yMax, large, h * 0.19f), carte.Nom, h * 0.18f, encre);
+            Texte(new Rect(x, image.yMax + h * 0.19f, large, h * 0.18f), carte.Texte, h * 0.058f, encre);
+            Dechirer(image, new Rect(cadre.x, image.center.y - h * 0.07f, cadre.width, h * 0.14f), h * 0.75f, perte, gris);
+        }
+
+        /// <summary>L'image se déchire, puis le tampon « PERDUE » s'y pose (perte : 0 intacte, 1 déchirée).</summary>
+        static void Dechirer(Rect image, Rect marque, float l, float perte, float gris)
+        {
             if (perte <= 0) return;
 
-            Fond(image, new Color(0.08f, 0.07f, 0.06f, 0.6f * Doux(perte)));
+            Fond(image, new Color(0.07f, 0.07f, 0.07f, 0.45f * Doux(perte)));
             // L'image se déchire de haut en bas, et la fente s'élargit.
             float descente = Doux(perte / 0.7f), fente = l * 0.3f * (0.35f + 0.65f * Doux(perte));
+            // Le bord crème de la fente est refroidi pour paraître gris.
+            var teinte = GUI.color;
+            GUI.color = Color.Lerp(Color.white, new Color(0.7f, 0.73f, 0.84f), gris);
             GUI.DrawTextureWithTexCoords(new Rect(image.center.x - fente / 2, image.y, fente, image.height * descente),
                 Theme.Dechirure, new Rect(0, 1 - descente, 1, descente));
+            GUI.color = teinte;
 
             float tampon = Doux((perte - 0.6f) / 0.4f);
             if (tampon <= 0) return;
-            var marque = new Rect(cadre.x, image.center.y - l * 0.09f, l, l * 0.18f);
             var avant = Agrandir(marque.center, 1, 0.3f + 0.7f * tampon);
-            Fond(marque, Theme.Rouge);
-            Texte(marque, "PERDUE", l * 0.12f, Theme.Creme, true);
+            Fond(marque, new Color(0.2f, 0.2f, 0.2f));
+            Texte(marque, "PERDUE", l * 0.12f, new Color(0.88f, 0.88f, 0.88f), true);
             GUI.matrix = avant;
         }
 
@@ -63,7 +105,7 @@ namespace LoupGarou.Ecran
             float largeur = Mathf.Max(0.02f, Mathf.Abs(Mathf.Cos(face * Mathf.PI)));
             if (perte > 0) cadre.x += Mathf.Sin(perte * 45) * (1 - perte) * cadre.width * 0.025f;
             var avant = Agrandir(cadre.center, largeur, 1);
-            if (face > 0.5f) Face(cadre, carte.Id, carte.Etiquette, carte.Nom, carte.Texte, perte);
+            if (face > 0.5f) GrandeFace(cadre, carte, perte);
             else Dos(cadre, carte.Etiquette);
             GUI.matrix = avant;
         }
@@ -83,13 +125,11 @@ namespace LoupGarou.Ecran
         /// <summary>Le même dos pour tous les joueurs : il ne doit rien laisser deviner.</summary>
         public static void Dos(Rect cadre, string etiquette)
         {
-            float l = cadre.width;
+            float h = cadre.height, cote = Mathf.Min(cadre.width * 0.98f, h * 0.84f);
             Fond(cadre, Theme.Noir);
-            float cote = l * 0.98f;
-            Image(new Rect(cadre.x + (l - cote) / 2, cadre.y + l * 0.08f, cote, cote), "dos");
-            float y = cadre.y + l * 1.12f;
-            Titre(new Rect(cadre.x + l * 0.06f, y, l * 0.88f, l * 0.22f), etiquette, l * 0.17f, Theme.Creme);
-            Texte(new Rect(cadre.x + l * 0.06f, y + l * 0.24f, l * 0.88f, l * 0.16f), "Touche pour voir", l * 0.095f, Theme.Ocre);
+            Image(new Rect(cadre.center.x - cote / 2, cadre.y + (h * 0.85f - cote) / 2, cote, cote), "dos");
+            Titre(new Rect(cadre.x, cadre.y + h * 0.85f, cadre.width, h * 0.085f), etiquette, h * 0.08f, Theme.Creme);
+            Texte(new Rect(cadre.x, cadre.y + h * 0.935f, cadre.width, h * 0.05f), "Touche pour voir", h * 0.042f, Theme.Ocre);
         }
 
         /// <summary>L'image seule d'une carte. Rien si elle manque : le nom et le texte suffisent pour jouer.</summary>
@@ -102,7 +142,7 @@ namespace LoupGarou.Ecran
         /// <summary>La petite image d'une carte dans une ligne de l'écran du MJ.</summary>
         public static void Vignette(DefinitionCarte carte, float cote, bool perdue = false)
         {
-            var zone = GUILayoutUtility.GetRect(cote, cote, GUILayout.Width(cote), GUILayout.Height(cote));
+            var zone = GUILayoutUtility.GetRect(cote, cote, new GUIStyle { margin = new RectOffset(3, 3, 3, 3) }, GUILayout.Width(cote), GUILayout.Height(cote));
             if (carte == null) return;
             Image(zone, carte.Id);
             if (!perdue) return;

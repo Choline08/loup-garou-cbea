@@ -57,6 +57,25 @@ mergeInto(LibraryManager.library, {
   },
 
   LG_Demarrer: function () {
+    // Dans Safari, un doigt posé sur l'image sélectionnait toute la page. La règle doit porter sur la
+    // page entière, pas seulement sur l'image ; les champs du code et du pseudo restent modifiables.
+    var style = document.createElement('style');
+    style.textContent =
+      'html,body,body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;' +
+      '-webkit-tap-highlight-color:transparent;touch-action:manipulation}' +
+      'body input{-webkit-user-select:text;user-select:text}';
+    document.head.appendChild(style);
+    var estChamp = function (e) { return !!e && e.tagName === 'INPUT'; };
+    ['selectstart', 'contextmenu', 'dragstart'].forEach(function (t) {
+      document.addEventListener(t, function (ev) { if (!estChamp(ev.target)) ev.preventDefault(); }, true);
+    });
+    // En dernier recours, une sélection apparue quand même est retirée aussitôt.
+    document.addEventListener('selectionchange', function () {
+      if (estChamp(document.activeElement)) return;
+      var s = window.getSelection();
+      if (s && s.rangeCount > 0 && !s.isCollapsed) s.removeAllRanges();
+    });
+
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) LG.masquages++;
       else LG.majVeille();

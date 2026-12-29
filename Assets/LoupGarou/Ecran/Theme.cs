@@ -15,13 +15,14 @@ namespace LoupGarou.Ecran
         public static readonly Color Rouge = new Color32(0x8f, 0x2a, 0x31, 0xff);
         public static readonly Color Ocre = new Color32(0xdb, 0xa2, 0x3a, 0xff);
         public static readonly Color Vert = new Color32(0x22, 0x60, 0x5c, 0xff);
-        static readonly Color Brun = new Color32(0x3a, 0x2e, 0x28, 0xff);
+        public static readonly Color Brun = new Color32(0x3a, 0x2e, 0x28, 0xff);
         static readonly Color BrunClair = new Color32(0x55, 0x43, 0x38, 0xff);
 
         static readonly Dictionary<string, Texture2D> images = new Dictionary<string, Texture2D>();
+        static readonly Dictionary<string, Texture2D> grises = new Dictionary<string, Texture2D>();
         static GUISkin peau;
         static GUIStyle principal;
-        static Texture2D dechirure;
+        static Texture2D dechirure, rond;
 
         public static Font PoliceTitre { get; private set; }
         public static Font PoliceTexte { get; private set; }
@@ -38,6 +39,7 @@ namespace LoupGarou.Ecran
         static void Oublier()
         {
             images.Clear();
+            grises.Clear();
             peau = null;
         }
 
@@ -53,6 +55,51 @@ namespace LoupGarou.Ecran
         /// Resources/LoupGarou/CartesPerso remplace celle de l'application.
         /// </summary>
         public static Texture2D ImageCarte(string id) => Image("CartesPerso/" + id) ?? Image("Cartes/" + id);
+
+        /// <summary>L'image d'une carte en noir et blanc, ou null si PreparerGrise ne l'a pas encore faite.</summary>
+        public static Texture2D ImageGrise(string id) => grises.TryGetValue(id, out var image) ? image : null;
+
+        /// <summary>
+        /// Fabrique l'image en noir et blanc d'une carte perdue, une seule fois. À appeler dans Update,
+        /// pas pendant OnGUI : la copie passe par la carte graphique.
+        /// </summary>
+        public static void PreparerGrise(string id)
+        {
+            if (grises.TryGetValue(id, out var faite) && faite != null) return;
+            var source = ImageCarte(id);
+            if (source == null) return;
+            // Les images du projet ne se lisent pas directement : on en fait d'abord une copie lisible.
+            var copie = RenderTexture.GetTemporary(source.width, source.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var avant = RenderTexture.active;
+            Graphics.Blit(source, copie);
+            RenderTexture.active = copie;
+            var grise = new Texture2D(source.width, source.height, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.HideAndDontSave,
+            };
+            grise.ReadPixels(new Rect(0, 0, source.width, source.height), 0, 0);
+            RenderTexture.active = avant;
+            RenderTexture.ReleaseTemporary(copie);
+
+            var points = grise.GetPixels32();
+            for (int i = 0; i < points.Length; i++)
+            {
+                var p = points[i];
+                byte g = (byte)((p.r * 77 + p.g * 150 + p.b * 29) >> 8);
+                points[i] = new Color32(g, g, g, p.a);
+            }
+            grise.SetPixels32(points);
+            grise.Apply();
+            grises[id] = grise;
+        }
+
+        /// <summary>La même couleur, vidée de sa teinte (gris : 0 intacte, 1 entièrement grise).</summary>
+        public static Color Griser(Color c, float gris)
+        {
+            float g = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
+            return Color.Lerp(c, new Color(g, g, g, c.a), gris);
+        }
 
         /// <summary>Une image de Resources/LoupGarou, ou null si elle n'existe pas.</summary>
         public static Texture2D Image(string nom)
@@ -134,6 +181,24 @@ namespace LoupGarou.Ecran
                 });
                 dechirure.filterMode = FilterMode.Bilinear;
                 return dechirure;
+            }
+        }
+
+        /// <summary>Un disque ocre au bord crème, pour le bouton (i).</summary>
+        public static Texture2D Rond
+        {
+            get
+            {
+                if (rond != null) return rond;
+                rond = Dessiner(96, 96, (x, y) =>
+                {
+                    float r = Mathf.Sqrt((x - 47.5f) * (x - 47.5f) + (y - 47.5f) * (y - 47.5f));
+                    var c = r < 41 ? Ocre : Creme;
+                    c.a = Mathf.Clamp01(47.5f - r);
+                    return c;
+                });
+                rond.filterMode = FilterMode.Bilinear;
+                return rond;
             }
         }
 

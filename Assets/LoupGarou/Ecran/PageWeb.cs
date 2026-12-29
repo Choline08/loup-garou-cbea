@@ -47,6 +47,12 @@ namespace LoupGarou.Ecran
         static int masquagesVus;
         static bool allume;
 
+        /// <summary>
+        /// Vrai pendant qu'une fenêtre est ouverte par-dessus la page : les champs du navigateur
+        /// passeraient devant elle.
+        /// </summary>
+        public static bool ChampsCaches { get; set; }
+
         /// <summary>Agrandissement de l'interface selon la densité de l'écran.</summary>
         public static float Zoom()
         {
@@ -108,6 +114,7 @@ namespace LoupGarou.Ecran
             var place = GUILayoutUtility.GetRect(new GUIContent(" "), style, GUILayout.ExpandWidth(true));
             if (Event.current.type != EventType.Repaint) return valeur;
             style.Draw(place, valeur, false, false, false, false);
+            if (ChampsCaches) return valeur;
 
             var r = SurEcran(place, coinZone, pageDefilante.position, defilementZone);
             // Un champ sorti de la page par défilement ne se touche plus.
