@@ -27,7 +27,7 @@ namespace LoupGarou.Ecran
         static GUISkin peau;
         static GUIStyle principal;
         static readonly Dictionary<Color, Texture2D> unis = new Dictionary<Color, Texture2D>();
-        static Texture2D dechirure, rond, copier;
+        static Texture2D dechirure, rond, copier, cadenasOuvert, cadenasFerme;
 
         public static Font PoliceTitre { get; private set; }
         public static Font PoliceTexte { get; private set; }
@@ -230,6 +230,31 @@ namespace LoupGarou.Ecran
                 copier.filterMode = FilterMode.Bilinear;
                 return copier;
             }
+        }
+
+        /// <summary>Un cadenas blanc sur fond transparent, à colorer avec GUI.color.</summary>
+        public static Texture2D Cadenas(bool ferme)
+        {
+            var image = ferme ? cadenasFerme : cadenasOuvert;
+            if (image != null) return image;
+            // Les lignes sont comptées depuis le bas. Ouvert, l'anse est levée et ne tient plus que d'un côté.
+            float centre = ferme ? 58 : 72;
+            image = Dessiner(96, 104, (x, y) =>
+            {
+                float Bord(float distance) => Mathf.Clamp01(distance + 0.5f);
+                float cx = Mathf.Abs(x - 47.5f);
+                float coinX = Mathf.Max(cx - 32, 0), coinY = Mathf.Max(Mathf.Abs(y - 27) - 19, 0);
+                float corps = Bord(8 - Mathf.Sqrt(coinX * coinX + coinY * coinY));
+                float trou = Mathf.Max(Bord(7 - Mathf.Sqrt(cx * cx + (y - 32) * (y - 32))), y > 14 && y < 32 ? Bord(3 - cx) : 0);
+                float anse = 0;
+                if (y >= centre) anse = Bord(5.5f - Mathf.Abs(Mathf.Sqrt(cx * cx + (y - centre) * (y - centre)) - 22));
+                else if (y > (ferme || x < 48 ? 50 : 64)) anse = Bord(5.5f - Mathf.Abs(cx - 22));
+                return new Color(1, 1, 1, Mathf.Max(corps * (1 - trou), anse));
+            });
+            image.filterMode = FilterMode.Bilinear;
+            if (ferme) cadenasFerme = image;
+            else cadenasOuvert = image;
+            return image;
         }
 
         static void Preparer()

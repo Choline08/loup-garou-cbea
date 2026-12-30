@@ -62,7 +62,7 @@ public class EtatJoueurTests
     [Test]
     public void En_classique_l_etiquette_ne_dit_pas_si_la_carte_est_une_Race_ou_un_Pouvoir()
     {
-        var cartes = new[] { C.LoupGarou, C.Voyante, C.Villageois, C.Villageois, C.Villageois };
+        var cartes = new[] { C.LoupGarou, C.Voyante, C.Villageois, C.Villageois, C.Villageois, C.Villageois };
         var p = new Partie(Variante.Classique, null, cartes.Select((c, i) => new AttributionJoueur("J" + i, c)));
         var pil = new PiloteMJ(p);
         foreach (var j in p.Joueurs)
@@ -239,5 +239,42 @@ public class CartesEnMainTests
         Assert.That(main.EstVisible(1), Is.True);
         main.Actualiser(Etat(MomentPartie.Jour));
         Assert.That(main.EstVisible(1), Is.False);
+    }
+
+    [Test]
+    public void Le_cadenas_ferme_recache_les_cartes_et_empeche_de_les_retourner()
+    {
+        main.Toucher(0);
+        main.ToucherCadenas();
+        Assert.That((main.Verrouille, main.EstVisible(0)), Is.EqualTo((true, false)));
+        main.Toucher(0);
+        main.Toucher(1);
+        Assert.That((main.EstVisible(0), main.EstVisible(1)), Is.EqualTo((false, false)));
+        main.ToucherCadenas();
+        Assert.That((main.Verrouille, main.EstVisible(0)), Is.EqualTo((false, false)));
+        main.Toucher(0);
+        Assert.That(main.EstVisible(0), Is.True);
+    }
+
+    [Test]
+    public void Le_cadenas_reste_ferme_apres_la_nuit_et_apres_une_coupure()
+    {
+        main.ToucherCadenas();
+        foreach (var suite in new[] { new EtatJoueur(MomentPartie.Nuit), null })
+        {
+            main.Actualiser(suite);
+            main.Actualiser(Etat(MomentPartie.Jour));
+            main.Toucher(0);
+            Assert.That((main.Verrouille, main.EstVisible(0)), Is.EqualTo((true, false)));
+        }
+    }
+
+    [Test]
+    public void Le_cadenas_ne_cache_ni_les_cartes_perdues_ni_les_notes()
+    {
+        main.ToucherCadenas();
+        main.Actualiser(Etat(MomentPartie.Jour, pouvoirPerdu: true));
+        main.ToucherNotes();
+        Assert.That((main.EstVisible(0), main.EstVisible(1), main.NotesVisibles), Is.EqualTo((false, true, true)));
     }
 }

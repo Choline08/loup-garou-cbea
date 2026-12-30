@@ -13,7 +13,7 @@ public class PreparationTests
         p.ChangerQuantite(C.LoupGarou, 2);
         p.ChangerQuantite(C.Villageois, 4);
         p.ChangerQuantite(C.Soeur, 2);
-        foreach (var c in new[] { C.Sorciere, C.Gourgandine, C.Salvateur, C.Voyante, C.Chasseur, C.Corbeau, C.IdiotDuVillage, C.MontreurOurs, C.Voleur })
+        foreach (var c in new[] { C.Sorciere, C.Gourgandine, C.Salvateur, C.Voyante, C.Chasseur, C.Corbeau, C.IdiotDuVillage, C.MontreurOurs, C.Cupidon })
             p.ChangerQuantite(c, 1);
         return p;
     }
@@ -57,11 +57,57 @@ public class PreparationTests
     }
 
     [Test]
-    public void Le_nombre_de_joueurs_est_limite_de_5_a_18()
+    public void Le_minimum_est_de_4_joueurs_en_CBEA_et_de_6_en_classique()
     {
-        var p = new PreparationPartie { Variante = Variante.Classique };
-        for (int i = 0; i < 4; i++) p.AjouterJoueur("J" + i);
-        Assert.That(p.Problemes(), Has.Some.Contains("entre 5 et 18"));
+        foreach (var (variante, min) in new[] { (Variante.CBEA, 4), (Variante.Classique, 6) })
+        {
+            var p = new PreparationPartie { Variante = variante };
+            for (int i = 0; i < min - 1; i++) p.AjouterJoueur("J" + i);
+            Assert.That(p.Problemes(), Has.Some.Contains($"entre {min} et 18"));
+            p.AjouterJoueur("dernier");
+            p.ChangerQuantite(C.LoupGarou, 1);
+            p.ChangerQuantite(C.Villageois, min - 1);
+            if (variante == Variante.CBEA)
+                foreach (var c in new[] { C.Sorciere, C.Voyante, C.Chasseur, C.Corbeau }) p.ChangerQuantite(c, 1);
+            Assert.That(p.Problemes(), Is.Empty);
+            Assert.That(p.Creer(new System.Random(1)).Joueurs, Has.Count.EqualTo(min));
+        }
+    }
+
+    [Test]
+    public void La_variante_classique_est_choisie_d_office() =>
+        Assert.That(new PreparationPartie().Variante, Is.EqualTo(Variante.Classique));
+
+    [Test]
+    public void Les_cartes_sont_rangees_par_camp_des_plus_connues_aux_plus_niches()
+    {
+        // Liste validée par Coline le 30/12.
+        var village = new[] { C.Villageois, C.Voyante, C.Sorciere, C.Chasseur, C.Cupidon, C.Voleur, C.Salvateur, C.IdiotDuVillage, C.Ancien,
+            C.Soeur, C.Corbeau, C.Renard, C.MontreurOurs, C.Chevalier, C.VillageoisVillageois, C.JugeBegue, C.Gourgandine, C.Fossoyeur };
+        var p = new PreparationPartie();
+        var groupes = p.CartesParCamp().ToList();
+        Assert.That(groupes.Select(g => g.titre), Is.EqualTo(new[] { "Village", "Loups", "Camp variable", "Solitaires" }));
+        Assert.That(groupes[0].cartes, Is.EqualTo(village));
+        Assert.That(groupes[1].cartes, Is.EqualTo(new[] { C.LoupGarou, C.InfectePereDesLoups }));
+        Assert.That(groupes[2].cartes, Is.EqualTo(new[] { C.EnfantSauvage, C.ChienLoup }));
+        Assert.That(groupes[3].cartes, Is.EqualTo(new[] { C.LoupBlanc, C.Ange }));
+
+        p.Variante = Variante.CBEA;
+        Assert.That(p.CartesParCamp().First().cartes, Is.EqualTo(new[] { C.Villageois, C.Ancien, C.Soeur, C.VillageoisVillageois }));
+        Assert.That(p.Pouvoirs, Is.EqualTo(village.Where(c => c.Type == TypeCarte.Pouvoir)));
+        Assert.That(p.CartesParCamp().SelectMany(g => g.cartes).Concat(p.Pouvoirs), Is.EquivalentTo(C.Toutes));
+    }
+
+    [Test]
+    public void Reinitialiser_remet_toutes_les_cartes_a_zero_et_garde_les_joueurs()
+    {
+        var p = HuitJoueursCBEA();
+        p.ChangerQuantite(C.Voleur, 1);
+        p.MettreDeCote(C.Cupidon);
+        p.ReinitialiserCartes();
+        Assert.That(C.Toutes.Sum(c => p.Quantite(c) + p.QuantiteDeCote(c)), Is.Zero);
+        Assert.That(p.Pseudos, Has.Count.EqualTo(8));
+        Assert.That(p.Variante, Is.EqualTo(Variante.CBEA));
     }
 }
 
@@ -122,7 +168,7 @@ public class PiloteMJTests
         {
             new AttributionJoueur("A", C.LoupGarou), new AttributionJoueur("B", C.Voyante),
             new AttributionJoueur("C", C.Villageois), new AttributionJoueur("D", C.Villageois),
-            new AttributionJoueur("E", C.Villageois),
+            new AttributionJoueur("E", C.Villageois), new AttributionJoueur("F", C.Villageois),
         });
         var p = new PiloteMJ(partie);
         Assert.That(p.EtapeCourante.Role.Id, Is.EqualTo(IdsCartes.Voyante));
@@ -326,7 +372,7 @@ public class PiloteMJTests
         {
             new AttributionJoueur("A", C.LoupGarou), new AttributionJoueur("B", C.Villageois),
             new AttributionJoueur("C", C.Villageois), new AttributionJoueur("D", C.Villageois),
-            new AttributionJoueur("E", C.Villageois),
+            new AttributionJoueur("E", C.Villageois), new AttributionJoueur("F", C.Villageois),
         });
         var p = new PiloteMJ(partie);
         NuitVide(p);

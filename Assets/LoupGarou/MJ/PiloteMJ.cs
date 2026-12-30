@@ -32,6 +32,8 @@ namespace LoupGarou.MJ
         Camp,
         /// <summary>Infecte père des loups : infecter la victime, ou non.</summary>
         Infection,
+        /// <summary>Fossoyeur : un Pouvoir perdu à déterrer.</summary>
+        CartePerdue,
     }
 
     /// <summary>Le décompte d'un vote validé, sans dire qui a voté pour qui.</summary>
@@ -61,6 +63,8 @@ namespace LoupGarou.MJ
         public DefinitionCarte Carte { get; set; }
         /// <summary>Sorcière : utilise la potion de vie sur la victime des loups.</summary>
         public bool Sauver { get; set; }
+        /// <summary>Sorcière : la victime à sauver, s'il y en a deux (null = celle des loups).</summary>
+        public Joueur Victime { get; set; }
         /// <summary>Chien-loup : il choisit d'être un loup (sinon, un simple villageois).</summary>
         public bool DevenirLoup { get; set; }
         /// <summary>Infecte père des loups : infecte la victime au lieu de l'éliminer.</summary>
@@ -285,7 +289,7 @@ namespace LoupGarou.MJ
 
         public static TypeSaisie Saisie(EtapeReveil e)
         {
-            if (e == null || e.Bloque) return TypeSaisie.Aucune;
+            if (e == null || e.Bloque || e.PourLaForme) return TypeSaisie.Aucune;
             switch (e.Role.Id)
             {
                 case IdsCartes.Cupidon: return TypeSaisie.DeuxJoueurs;
@@ -293,6 +297,9 @@ namespace LoupGarou.MJ
                 case IdsCartes.Sorciere: return TypeSaisie.Sorciere;
                 case IdsCartes.ChienLoup: return TypeSaisie.Camp;
                 case IdsCartes.InfectePereDesLoups: return TypeSaisie.Infection;
+                case IdsCartes.Fossoyeur: return TypeSaisie.CartePerdue;
+                case IdsCartes.Renard:
+                case IdsCartes.LoupBlanc:
                 case IdsCartes.EnfantSauvage:
                 case IdsCartes.Gourgandine:
                 case IdsCartes.Voyante:
@@ -304,10 +311,21 @@ namespace LoupGarou.MJ
             }
         }
 
+        /// <summary>Joueurs que ce rôle peut désigner.</summary>
+        public IReadOnlyList<Joueur> Candidats(EtapeReveil e) =>
+            e?.Role.Id == IdsCartes.LoupBlanc ? Nuit.CiblesDuLoupBlanc : JoueursEnJeu;
+
         /// <summary>Ce que le MJ doit dire ou faire pour cette étape.</summary>
         public string Consigne(EtapeReveil e)
         {
             if (e == null) return "Tous les rôles sont passés. Calcule le réveil du village.";
+            string deterre = e.Joueurs.Any(j => j.ADeterre(e.Role.Id))
+                ? $"Ce Pouvoir a été déterré : appelle « le Fossoyeur », sans nommer {e.Role.Nom}. " : "";
+            return deterre + ConsigneDuRole(e);
+        }
+
+        string ConsigneDuRole(EtapeReveil e)
+        {
             var noms = string.Join(", ", e.Joueurs);
             if (e.Bloque)
                 return $"{e.Role.Nom} ({noms}) est bloqué par la Gourgandine : réveille-le et indique-lui " +
@@ -315,6 +333,22 @@ namespace LoupGarou.MJ
 
             switch (e.Role.Id)
             {
+                case IdsCartes.Renard:
+                    return e.PourLaForme
+                        ? $"Le Renard ({noms}) a perdu son flair. Réveille-le pour la forme, sans rien lui demander : la table ne doit pas le deviner."
+                        : $"Le Renard ({noms}) désigne un joueur. L'application regarde ce joueur et ses deux voisins encore en jeu, " +
+                          "puis te dit quoi répondre. S'il n'y a aucun loup, il perd son flair. Il peut aussi passer son tour.";
+                case IdsCartes.LoupBlanc:
+                    return e.PourLaForme
+                        ? $"Les autres loups se rendorment. Réveille le Loup blanc ({noms}) pour la forme : il n'y a plus d'autre loup à attaquer."
+                        : $"Les autres loups se rendorment. Le Loup blanc ({noms}) reste seul éveillé : il peut attaquer un autre loup, ou ne rien faire.";
+                case IdsCartes.Fossoyeur:
+                    var tombe = e.Joueurs[0].PouvoirDeterre;
+                    return tombe != null
+                        ? $"Le Fossoyeur ({noms}) a déjà déterré {tombe.Nom}. Réveille-le pour la forme, sans rien lui demander : la table ne doit pas le deviner."
+                        : e.PourLaForme
+                            ? $"Le Fossoyeur ({noms}) n'a encore aucun Pouvoir à déterrer. Réveille-le pour la forme."
+                            : $"Le Fossoyeur ({noms}) peut déterrer un Pouvoir perdu et le garder jusqu'à la fin, une seule fois dans la partie. Il peut aussi attendre.";
                 case IdsCartes.Cupidon:
                     return $"Cupidon ({noms}) désigne deux amoureux. Touche ensuite l'épaule des amoureux pour qu'ils se reconnaissent.";
                 case IdsCartes.Voleur:
@@ -342,9 +376,10 @@ namespace LoupGarou.MJ
                     return $"Le Salvateur ({noms}) protège un joueur." +
                            (protege != null ? $" Il ne peut pas reprotéger {protege}." : "");
                 case IdsCartes.Sorciere:
-                    var victime = Nuit.VictimeLoups;
+                    var victimes = Nuit.VictimesASauver;
                     return $"La Sorcière ({noms}) se réveille. " +
-                           (victime != null ? $"Montre-lui la victime des loups : {victime}. " : "Les loups n'ont désigné personne. ") +
+                           (victimes.Count > 1 ? $"Montre-lui les victimes des loups : {string.Join(" et ", victimes)}. Elle ne peut en sauver qu'une. "
+                               : victimes.Count == 1 ? $"Montre-lui la victime des loups : {victimes[0]}. " : "Les loups n'ont désigné personne. ") +
                            (Nuit.Infection ? "Ne lui parle pas de l'infection. " : "") +
                            $"Potion de vie : {(Partie.PotionVieUtilisee ? "déjà utilisée" : "disponible")}. " +
                            $"Potion de mort : {(Partie.PotionMortUtilisee ? "déjà utilisée" : "disponible")}.";
@@ -446,6 +481,12 @@ namespace LoupGarou.MJ
                     case TypeSaisie.CarteHorsJeu:
                         if (choix.Carte != null) Nuit.VoleurEchange(choix.Carte);
                         break;
+                    case TypeSaisie.CartePerdue:
+                        if (choix.Carte == null) break;
+                        Nuit.FossoyeurDeterre(choix.Carte);
+                        if (choix.Carte.Id == IdsCartes.JugeBegue && !Partie.JugeBegueAUtiliseSonPouvoir)
+                            InfoAMontrer = "Demande au Fossoyeur de te montrer son signe : s'il le refait pendant un vote, il y en aura un second.";
+                        break;
                     case TypeSaisie.Camp:
                         Nuit.ChienLoupChoisit(choix.DevenirLoup);
                         break;
@@ -456,7 +497,7 @@ namespace LoupGarou.MJ
                         // On vérifie les deux potions avant d'en appliquer une.
                         if (choix.Sauver && Partie.PotionVieUtilisee) throw new RegleException("La potion de vie a déjà été utilisée.");
                         if (choix.Joueur1 != null && Partie.PotionMortUtilisee) throw new RegleException("La potion de mort a déjà été utilisée.");
-                        if (choix.Sauver) Nuit.SorciereUtilisePotionDeVie();
+                        if (choix.Sauver) Nuit.SorciereUtilisePotionDeVie(choix.Victime);
                         if (choix.Joueur1 != null) Nuit.SorciereUtilisePotionDeMort(choix.Joueur1);
                         break;
                     case TypeSaisie.UnJoueur:
@@ -473,7 +514,7 @@ namespace LoupGarou.MJ
             if (e.Role.Id == IdsCartes.ChienLoup) details.Add(choix.DevenirLoup ? "loup" : "villageois");
             if (choix.Infecter) details.Add("infection");
             if (choix.Carte != null) details.Add(choix.Carte.Nom);
-            if (choix.Sauver) details.Add("potion de vie");
+            if (choix.Sauver) details.Add("potion de vie" + (choix.Victime != null ? $" sur {choix.Victime}" : ""));
             if (choix.Joueur1 != null) details.Add(e.Role.Id == IdsCartes.Sorciere ? $"potion de mort sur {choix.Joueur1}" : choix.Joueur1.Pseudo);
             if (choix.Joueur2 != null) details.Add(choix.Joueur2.Pseudo);
             return e.Role.Nom + " : " + (details.Count == 0 ? "aucun choix" : string.Join(" et ", details));
@@ -488,6 +529,12 @@ namespace LoupGarou.MJ
                 case IdsCartes.LoupGarou: Nuit.LoupsChoisissent(cible); break;
                 case IdsCartes.Salvateur: Nuit.SalvateurProtege(cible); break;
                 case IdsCartes.Corbeau: Nuit.CorbeauDesigne(cible); break;
+                case IdsCartes.LoupBlanc: Nuit.LoupBlancAttaque(cible); break;
+                case IdsCartes.Renard:
+                    InfoAMontrer = Nuit.RenardFlaire(cible)
+                        ? $"Fais signe au Renard : OUI, il y a au moins un loup autour de {cible}."
+                        : $"Fais signe au Renard : NON, aucun loup autour de {cible}. Il perd son flair.";
+                    break;
                 case IdsCartes.Voyante:
                     var vue = Nuit.VoyanteRegarde(cible);
                     CarteAMontrer = vue;
@@ -554,6 +601,7 @@ namespace LoupGarou.MJ
                 var avant = Instantane();
                 bool infection = Nuit.Infection;
                 var blesse = Partie.LoupBlesse;
+                bool eteints = Partie.PouvoirsEteints;
                 var r = Nuit.ConfirmerAube(liste);
                 OursAGrogne = r.OursGrogne;
                 PertesDeLAube = liste;
@@ -572,6 +620,9 @@ namespace LoupGarou.MJ
                 var connu = Partie.JoueurAvecCarte(IdsCartes.VillageoisVillageois);
                 if (Partie.NumeroNuit == 1 && connu != null)
                     annonce.Lignes.Add($"{connu} est Villageois-villageois : sa carte est visible de tous.");
+                AnnoncerLaFinDesPouvoirs(annonce, eteints);
+                if (r.AncienResiste != null)
+                    annonce.PourLeMJ.Add($"{r.AncienResiste} (Ancien) a résisté à sa première attaque des loups. Ne le lui dis pas.");
                 if (blesse != null && liste.Contains(blesse))
                     annonce.PourLeMJ.Add($"L'épée rouillée du Chevalier a fait perdre une carte à {blesse}.");
                 if (Partie.LoupBlesse != null)
@@ -663,6 +714,13 @@ namespace LoupGarou.MJ
             return a;
         }
 
+        /// <summary>Le village vient d'éliminer l'Ancien : tout le monde doit savoir que les pouvoirs ne marchent plus.</summary>
+        void AnnoncerLaFinDesPouvoirs(Annonce a, bool dejaEteints)
+        {
+            if (Partie.PouvoirsEteints && !dejaEteints)
+                a.Lignes.Add("L'Ancien a été éliminé par le village : plus aucun pouvoir ne marche jusqu'à la fin de la partie.");
+        }
+
         // ==================================================================
         // Jour
 
@@ -691,8 +749,10 @@ namespace LoupGarou.MJ
                 if (d.Type == TypeDecision.ChasseurDoitTirer)
                 {
                     var avant = Instantane();
+                    bool eteints = Partie.PouvoirsEteints;
                     Partie.ChasseurTire(cible);
-                    Annoncer($"Tir du Chasseur ({d.Joueur})", avant, new[] { cible }, "tir du Chasseur", null);
+                    var tir = Annoncer($"Tir du Chasseur ({d.Joueur})", avant, new[] { cible }, "tir du Chasseur", null);
+                    AnnoncerLaFinDesPouvoirs(tir, eteints);
                 }
                 else
                 {
@@ -846,9 +906,10 @@ namespace LoupGarou.MJ
             return Agir($"vote contre {designe}", () =>
             {
                 var avant = Instantane();
+                bool eteints = Partie.PouvoirsEteints;
                 Partie.EliminerParVote(designe);
                 VotesRestantsAujourdhui--;
-                AnnoncerVote(avant, designe);
+                AnnoncerVote(avant, designe, eteints: eteints);
                 VerifierVictoire();
             });
         }
@@ -872,10 +933,11 @@ namespace LoupGarou.MJ
             return Agir("résultat du vote", () =>
             {
                 var avant = Instantane();
+                bool eteints = Partie.PouvoirsEteints;
                 var resultat = new VoixDuVote(NumeroScrutin, VoteEnCours);
                 bool sansVoix = VoteEnCours.EnTete().Count == 0;
                 var vise = VoteEnCours.Valider(choixDuMaire);
-                AnnoncerVote(avant, vise, sansVoix);
+                AnnoncerVote(avant, vise, sansVoix, eteints);
                 VoteEnCours = null;
                 ouverte = false;
                 DernierResultat = resultat;
@@ -884,7 +946,7 @@ namespace LoupGarou.MJ
             });
         }
 
-        void AnnoncerVote(HashSet<Carte> avant, Joueur designe, bool sansVoix = false)
+        void AnnoncerVote(HashSet<Carte> avant, Joueur designe, bool sansVoix = false, bool eteints = false)
         {
             if (designe == null)
             {
@@ -895,7 +957,8 @@ namespace LoupGarou.MJ
             }
             var annonce = Annoncer($"Vote du village contre {designe}", avant, new[] { designe }, "vote du village", null);
             if (annonce.Lignes.Count == 0 && !designe.PeutVoter)
-                annonce.Lignes.Add($"{designe} est l'Idiot du village : il ne perd aucune carte, mais ne vote plus.");
+                annonce.Lignes.Add($"{designe} {(designe.ADeterre(IdsCartes.IdiotDuVillage) ? "a le pouvoir de" : "est")} l'Idiot du village : il ne perd aucune carte, mais ne vote plus.");
+            AnnoncerLaFinDesPouvoirs(annonce, eteints);
             if (Partie.AngeAGagne) annonce.Lignes.Add($"{designe} était l'Ange : il gagne la partie.");
         }
 
@@ -980,6 +1043,7 @@ namespace LoupGarou.MJ
                 case Victoire.Loups: return "Les loups ont gagné : il ne reste que des loups.";
                 case Victoire.Amoureux: return "Les amoureux ont gagné : ils sont les derniers en jeu.";
                 case Victoire.Ange: return "L'Ange a gagné : il a été désigné au premier vote.";
+                case Victoire.LoupBlanc: return "Le Loup blanc a gagné : il est le dernier en jeu.";
                 case Victoire.Personne: return "Personne n'a gagné : plus aucun joueur n'est en jeu.";
                 default: return "La partie continue.";
             }

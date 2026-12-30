@@ -134,3 +134,21 @@ Guide : [docs/etape-12-choix-de-coline.md](docs/etape-12-choix-de-coline.md).
 Chevalier à l'épée rouillée (Pouvoir), Chien-loup, Villageois-villageois et Infecte père des loups (Races). Règles dans
 `Nuit`, `Joueur.EstLoup` et `Partie.CampActuel` ; tests : `Tests/NouveauxRolesTests.cs`. Les joueurs sont saisis dans le
 sens des aiguilles d'une montre. Guide : [docs/etape-13-nouveaux-roles.md](docs/etape-13-nouveaux-roles.md).
+
+## Étape 14 : le cadenas des cartes
+
+`CartesEnMain.Verrouille` (dans `Salon/`, testé dans `Tests/EtatJoueurTests.cs`) empêche de retourner les cartes par
+erreur ; rien ne circule sur le réseau. Guide : [docs/etape-14-cadenas.md](docs/etape-14-cadenas.md).
+
+## Étape 15 : Ancien, Loup blanc, Renard et Fossoyeur
+
+Quatre nouveaux rôles, avec les règles validées par Coline. `Partie.JoueurAvecCarte` dit qui peut se servir d'un
+Pouvoir : son porteur, ou le Fossoyeur qui l'a déterré, et personne une fois les pouvoirs éteints par la mort de
+l'Ancien. Guide : [docs/etape-15-ancien-loup-blanc-renard-fossoyeur.md](docs/etape-15-ancien-loup-blanc-renard-fossoyeur.md).
+
+## Étape 16 : la préparation de la partie
+
+Variante classique par défaut, « Version Double Cartes » comme nom affiché de la variante CBEA, cartes rangées par camp
+(ordre de `CatalogueCartes.Toutes`), bouton Réinitialiser, minimum de joueurs selon la variante (`Partie.JoueursMin`) et
+2 cartes mises de côté par le MJ pour le Voleur (`PreparationPartie.MettreDeCote`, testé dans
+`Tests/CartesDuVoleurTests.cs`). Guide : [docs/etape-16-preparation.md](docs/etape-16-preparation.md).

@@ -164,22 +164,28 @@ namespace LoupGarou.Salon
             if (joueur.AEncore(IdsCartes.InfectePereDesLoups))
                 notes.Add($"Infection : {(partie.InfectionUtilisee ? "déjà utilisée" : "encore disponible")}.");
 
-            // Rappels de pouvoir : seulement tant que le joueur a encore la carte.
-            if (joueur.AEncore(IdsCartes.Sorciere))
+            // Rappels de pouvoir : seulement tant que le joueur peut s'en servir.
+            if (partie.PouvoirsEteints) notes.Add("L'Ancien a été éliminé par le village : plus aucun pouvoir ne marche.");
+            else if (joueur.PouvoirDeterre != null && joueur.AEncore(IdsCartes.Fossoyeur))
+                notes.Add($"Tu as déterré {joueur.PouvoirDeterre.Nom} : {joueur.PouvoirDeterre.Texte}");
+            if (partie.JoueurAvecCarte(IdsCartes.Renard) == joueur && partie.FlairPerdu) notes.Add("Tu as perdu ton flair.");
+            if (partie.JoueurAvecCarte(IdsCartes.Sorciere) == joueur)
             {
                 notes.Add($"Potion de vie : {(partie.PotionVieUtilisee ? "déjà utilisée" : "encore disponible")}.");
                 notes.Add($"Potion de mort : {(partie.PotionMortUtilisee ? "déjà utilisée" : "encore disponible")}.");
             }
-            if (joueur.AEncore(IdsCartes.Salvateur) && partie.DernierProtege != null)
+            if (partie.JoueurAvecCarte(IdsCartes.Salvateur) == joueur && partie.DernierProtege != null)
                 notes.Add($"Dernier joueur protégé : {partie.DernierProtege}. Tu ne peux pas le protéger la nuit prochaine.");
-            if (joueur.AEncore(IdsCartes.Gourgandine) && partie.DerniereCibleGourgandine != null)
+            if (partie.JoueurAvecCarte(IdsCartes.Gourgandine) == joueur && partie.DerniereCibleGourgandine != null)
                 notes.Add($"Dernière cible : {partie.DerniereCibleGourgandine}. Tu ne peux pas choisir ce joueur la nuit prochaine.");
-            if (joueur.AEncore(IdsCartes.Corbeau) && partie.MarqueCorbeau != null)
+            if (partie.JoueurAvecCarte(IdsCartes.Corbeau) == joueur && partie.MarqueCorbeau != null)
                 notes.Add($"Cette nuit, tu as désigné {partie.MarqueCorbeau} : deux voix en plus au vote.");
-            if (joueur.AEncore(IdsCartes.JugeBegue))
+            if (partie.JoueurAvecCarte(IdsCartes.JugeBegue) == joueur)
                 notes.Add($"Second vote : {(partie.JugeBegueAUtiliseSonPouvoir ? "déjà demandé." : "encore disponible. Refais ton signe au MJ pendant un vote.")}");
             foreach (var v in partie.Visions.Where(v => v.Voyante == joueur))
                 notes.Add($"Nuit {v.Nuit}, tu as vu la carte de {v.Cible} : {v.Carte.Nom}.");
+            foreach (var f in partie.Flairs.Where(f => f.Renard == joueur))
+                notes.Add($"Nuit {f.Nuit}, autour de {f.Cible} : {(f.Loup ? "au moins un loup" : "aucun loup")}.");
             return notes;
         }
 
@@ -204,6 +210,12 @@ namespace LoupGarou.Salon
         public bool NotesARelire => Etat != null && Etat.Annonce > annonceLue;
         int annonceLue;
 
+        /// <summary>
+        /// Le cadenas du joueur : fermé, toucher une carte ne la retourne plus. Il reste comme le joueur l'a
+        /// laissé, même après une nuit, un vote ou une coupure de connexion.
+        /// </summary>
+        public bool Verrouille { get; private set; }
+
         public EtatJoueur Etat { get; private set; }
 
         /// <summary>À appeler avec le dernier état reçu du MJ (null si aucune partie n'est en cours).</summary>
@@ -217,9 +229,16 @@ namespace LoupGarou.Salon
             else revelees.RemoveWhere(i => i >= etat.Cartes.Count || etat.Cartes[i].Perdue);
         }
 
+        /// <summary>Ferme ou ouvre le cadenas. En le fermant, les cartes encore secrètes se recachent.</summary>
+        public void ToucherCadenas()
+        {
+            Verrouille = !Verrouille;
+            if (Verrouille) revelees.Clear();
+        }
+
         public void Toucher(int carte)
         {
-            if (Etat == null || carte < 0 || carte >= Etat.Cartes.Count || Etat.Cartes[carte].Perdue) return;
+            if (Verrouille || Etat == null || carte < 0 || carte >= Etat.Cartes.Count || Etat.Cartes[carte].Perdue) return;
             if (!revelees.Remove(carte)) revelees.Add(carte);
         }
 

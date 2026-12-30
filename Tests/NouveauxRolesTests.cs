@@ -138,7 +138,7 @@ public class NouveauxRolesTests
     public void En_classique_le_loup_blesse_meurt()
     {
         var p = new Partie(Variante.Classique, new OptionsPartie(), new[]
-        { A("Alice", C.Chevalier), A("Bruno", C.Villageois), A("Chloé", C.LoupGarou), A("David", C.LoupGarou), A("Emma", C.Villageois) });
+        { A("Alice", C.Chevalier), A("Bruno", C.Villageois), A("Chloé", C.LoupGarou), A("David", C.LoupGarou), A("Emma", C.Villageois), A("Farid", C.Villageois) });
         Nuit(p, n => n.LoupsChoisissent(J(p, "Alice")));
         Nuit(p, n => n.LoupsChoisissent(J(p, "Bruno")));
         Assert.That(J(p, "Chloé").EstEnJeu, Is.False);
@@ -211,7 +211,7 @@ public class NouveauxRolesTests
     public void La_Voyante_voit_Chien_loup_sans_le_choix()
     {
         var classique = new Partie(Variante.Classique, new OptionsPartie(), new[]
-        { A("Alice", C.ChienLoup), A("Bruno", C.Voyante), A("Chloé", C.LoupGarou), A("David", C.Villageois), A("Emma", C.Villageois) });
+        { A("Alice", C.ChienLoup), A("Bruno", C.Voyante), A("Chloé", C.LoupGarou), A("David", C.Villageois), A("Emma", C.Villageois), A("Farid", C.Villageois) });
         var nuit = classique.CommencerNuit();
         nuit.ChienLoupChoisit(true);
         Assert.That(nuit.VoyanteRegarde(J(classique, "Alice")), Is.EqualTo(C.ChienLoup));
@@ -386,8 +386,8 @@ public class NouveauxRolesTests
     public void Infecte_avec_d_autres_loups_previent_sans_bloquer()
     {
         var p = new PreparationPartie { Variante = Variante.Classique };
-        foreach (var n in new[] { "A", "B", "C", "D", "E" }) p.AjouterJoueur(n);
-        p.ChangerQuantite(C.Villageois, 4);
+        foreach (var n in new[] { "A", "B", "C", "D", "E", "F" }) p.AjouterJoueur(n);
+        p.ChangerQuantite(C.Villageois, 5);
         Assert.That(p.PeutLancer, Is.False);
         p.ChangerQuantite(C.InfectePereDesLoups, 1);
         Assert.That(p.PeutLancer, Is.True, "l'Infecte suffit comme loup");

@@ -55,7 +55,7 @@ public class ViesTests
         {
             new AttributionJoueur("A", C.LoupGarou), new AttributionJoueur("B", C.Villageois),
             new AttributionJoueur("C", C.Villageois), new AttributionJoueur("D", C.Voyante),
-            new AttributionJoueur("E", C.Sorciere),
+            new AttributionJoueur("E", C.Sorciere), new AttributionJoueur("F", C.Villageois),
         });
         var nuit = p.CommencerNuit();
         nuit.LoupsChoisissent(p.Joueurs[1]);
@@ -64,10 +64,15 @@ public class ViesTests
     }
 
     [Test]
-    public void Il_faut_entre_5_et_18_joueurs()
+    public void Il_faut_au_moins_4_joueurs_en_CBEA_et_6_en_classique()
     {
-        var quatre = new[] { "A", "B", "C", "D" }.Select(n => new AttributionJoueur(n, C.Villageois, C.Voyante));
-        Assert.Throws<RegleException>(() => new Partie(Variante.CBEA, new OptionsPartie(), quatre));
+        Partie Cbea(int n) => new Partie(Variante.CBEA, null, Enumerable.Range(0, n).Select(i => new AttributionJoueur("J" + i, C.Villageois, C.Voyante)));
+        Partie Classique(int n) => new Partie(Variante.Classique, null, Enumerable.Range(0, n).Select(i => new AttributionJoueur("J" + i, C.Villageois)));
+        Assert.Throws<RegleException>(() => Cbea(3));
+        Assert.DoesNotThrow(() => Cbea(4));
+        Assert.Throws<RegleException>(() => Classique(5));
+        Assert.DoesNotThrow(() => Classique(6));
+        Assert.Throws<RegleException>(() => Classique(19));
     }
 
     [Test]
@@ -283,7 +288,7 @@ public class VoyanteTests
         {
             new AttributionJoueur("A", C.LoupGarou), new AttributionJoueur("B", C.Voyante),
             new AttributionJoueur("C", C.Villageois), new AttributionJoueur("D", C.Salvateur),
-            new AttributionJoueur("E", C.Sorciere),
+            new AttributionJoueur("E", C.Sorciere), new AttributionJoueur("F", C.Villageois),
         });
         Assert.That(p.CommencerNuit().VoyanteRegarde(p.Joueurs[0]), Is.SameAs(C.LoupGarou));
     }
@@ -324,7 +329,7 @@ public class VoleurTests
         {
             new AttributionJoueur("Voleur", C.Voleur), new AttributionJoueur("B", C.LoupGarou),
             new AttributionJoueur("C", C.Villageois), new AttributionJoueur("D", C.Voyante),
-            new AttributionJoueur("E", C.Salvateur),
+            new AttributionJoueur("E", C.Salvateur), new AttributionJoueur("F", C.Villageois),
         }, new[] { C.LoupGarou, C.Sorciere });
         p.CommencerNuit().VoleurEchange(C.LoupGarou);
         Assert.That(p.Joueurs[0].Cartes.Single().Definition, Is.SameAs(C.LoupGarou));

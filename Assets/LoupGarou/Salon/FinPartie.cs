@@ -57,6 +57,7 @@ namespace LoupGarou.Salon
             if (j.ChoisitLoup != null) m.Add(j.ChoisitLoup == true ? "a choisi les loups" : "a choisi le village");
             if (partie.VictimeInfectee == j) m.Add("infecté");
             else if (j.EstDevenuLoup) m.Add("devenu loup");
+            if (j.PouvoirDeterre != null) m.Add($"a déterré {j.PouvoirDeterre.Nom}");
             var aime = partie.AmoureuxDe(j);
             if (aime != null) m.Add($"en couple avec {aime}");
             return string.Join(", ", m);

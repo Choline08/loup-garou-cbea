@@ -55,6 +55,17 @@ namespace LoupGarou.Moteur
         { Nuit = nuit; Voyante = voyante; Cible = cible; Carte = carte; }
     }
 
+    /// <summary>Ce que le Renard a senti une nuit, pour le lui rappeler plus tard.</summary>
+    public sealed class Flair
+    {
+        public int Nuit { get; }
+        public Joueur Renard { get; }
+        public Joueur Cible { get; }
+        public bool Loup { get; }
+        public Flair(int nuit, Joueur renard, Joueur cible, bool loup)
+        { Nuit = nuit; Renard = renard; Cible = cible; Loup = loup; }
+    }
+
     public sealed class EntreeJournal
     {
         public string Moment { get; }
@@ -78,8 +89,10 @@ namespace LoupGarou.Moteur
     /// </summary>
     public sealed partial class Partie
     {
-        public const int JoueursMin = 5;
         public const int JoueursMax = 18;
+
+        /// <summary>Minimum fixé par Coline : 4 joueurs en CBEA (deux vies chacun), 6 en classique.</summary>
+        public static int JoueursMin(Variante variante) => variante == Variante.CBEA ? 4 : 6;
 
         public Variante Variante { get; }
         public OptionsPartie Options { get; }
@@ -118,6 +131,19 @@ namespace LoupGarou.Moteur
 
         /// <summary>Le loup blessé par l'épée du Chevalier : il perdra une carte au prochain réveil (null sinon).</summary>
         public Joueur LoupBlesse { get; internal set; }
+
+        /// <summary>L'Ancien a déjà résisté à une attaque des loups. Seul le MJ le sait.</summary>
+        public bool AncienAResiste { get; internal set; }
+
+        /// <summary>Le village a éliminé l'Ancien : plus aucune carte Pouvoir ne marche (elles restent des vies).</summary>
+        public bool PouvoirsEteints { get; private set; }
+
+        /// <summary>Le Renard n'a senti aucun loup : il ne flaire plus jusqu'à la fin de la partie.</summary>
+        public bool FlairPerdu { get; internal set; }
+
+        public IReadOnlyList<Flair> Flairs => flairs;
+        internal readonly List<Flair> flairs = new List<Flair>();
+
         public Joueur DernierProtege { get; internal set; }
         public Joueur DerniereCibleGourgandine { get; internal set; }
 
@@ -146,8 +172,8 @@ namespace LoupGarou.Moteur
             horsJeu = cartesHorsJeu?.ToList() ?? new List<DefinitionCarte>();
 
             var liste = attributions.ToList();
-            if (liste.Count < JoueursMin || liste.Count > JoueursMax)
-                throw new RegleException($"Il faut entre {JoueursMin} et {JoueursMax} joueurs (ici {liste.Count}).");
+            if (liste.Count < JoueursMin(variante) || liste.Count > JoueursMax)
+                throw new RegleException($"Il faut entre {JoueursMin(variante)} et {JoueursMax} joueurs (ici {liste.Count}).");
 
             var joueurs = new List<Joueur>();
             for (int i = 0; i < liste.Count; i++)
@@ -173,7 +199,26 @@ namespace LoupGarou.Moteur
 
         public IEnumerable<Joueur> JoueursEnJeu => Joueurs.Where(j => j.EstEnJeu);
 
-        public Joueur JoueurAvecCarte(string idCarte) => Joueurs.FirstOrDefault(j => j.AEncore(idCarte));
+        /// <summary>
+        /// Le joueur qui peut se servir de cette carte : celui qui l'a encore, ou le Fossoyeur s'il l'a
+        /// déterrée. Null pour un Pouvoir quand l'Ancien a éteint les pouvoirs.
+        /// </summary>
+        public Joueur JoueurAvecCarte(string idCarte) =>
+            Joueurs.FirstOrDefault(j => j.AEncore(idCarte) && !(PouvoirsEteints && EstPouvoir(j, idCarte)))
+            ?? (PouvoirsEteints ? null : Joueurs.FirstOrDefault(j => j.ADeterre(idCarte)));
+
+        static bool EstPouvoir(Joueur j, string idCarte) =>
+            j.Cartes.Any(c => c.Definition.Id == idCarte && c.Definition.Type == TypeCarte.Pouvoir);
+
+        /// <summary>
+        /// Les Pouvoirs perdus que le Fossoyeur peut déterrer. Cupidon et le Voleur ne servent que la
+        /// 1re nuit : impossible de les déterrer.
+        /// </summary>
+        public IReadOnlyList<DefinitionCarte> PouvoirsADeterrer => Joueurs.SelectMany(j => j.Cartes)
+            .Where(c => c.Perdue && c.Definition.Type == TypeCarte.Pouvoir)
+            .Select(c => c.Definition)
+            .Where(d => d.Id != IdsCartes.Cupidon && d.Id != IdsCartes.Voleur && d.Id != IdsCartes.Fossoyeur)
+            .Distinct().ToList();
 
         public Joueur AmoureuxDe(Joueur j)
         {
@@ -289,10 +334,33 @@ namespace LoupGarou.Moteur
             return Joueurs.Where(j => reste[j] < j.CartesRestantes).ToDictionary(j => j, j => j.CartesRestantes - reste[j]);
         }
 
+        /// <summary>
+        /// Une perte due au village (vote, potion de mort, tir du Chasseur). Si elle prend sa dernière carte
+        /// à l'Ancien, tous les pouvoirs s'éteignent, une fois les pertes en chaîne terminées.
+        /// </summary>
+        void PerdreParLeVillage(Joueur j, string cause)
+        {
+            bool punition = VaPerdreSaCarteAncien(j);
+            PerdreUneCarte(j, cause);
+            if (punition) EteindreLesPouvoirs();
+        }
+
+        internal static bool VaPerdreSaCarteAncien(Joueur j) => j.ProchaineCarteAPerdre?.Definition.Id == IdsCartes.Ancien;
+
+        internal void EteindreLesPouvoirs()
+        {
+            if (PouvoirsEteints) return;
+            PouvoirsEteints = true;
+            Noter("Le village a éliminé l'Ancien : plus aucun pouvoir ne marche.",
+                NuitEnCours != null ? CatalogueCartes.Ancien : null); // le jour, ce n'est pas un fait de la nuit
+        }
+
         void ApresPerte(Joueur j, Carte carte)
         {
             // Le Chasseur est un pouvoir de jour : il tire au matin, même s'il était bloqué.
-            if (carte.Definition.Id == IdsCartes.Chasseur)
+            bool chasseur = carte.Definition.Id == IdsCartes.Chasseur
+                || (carte.Definition.Id == IdsCartes.Fossoyeur && j.PouvoirDeterre?.Id == IdsCartes.Chasseur);
+            if (chasseur && !PouvoirsEteints)
                 decisions.Add(new DecisionEnAttente(TypeDecision.ChasseurDoitTirer, j));
 
             if (j.EstEnJeu) return;
@@ -316,7 +384,7 @@ namespace LoupGarou.Moteur
             if (!cible.EstEnJeu) throw new RegleException($"{cible} n'est plus en jeu.");
             decisions.Remove(d);
             Noter($"{d.Joueur} (Chasseur) tire sur {cible}.");
-            PerdreUneCarte(cible, "tir du Chasseur");
+            PerdreParLeVillage(cible, "tir du Chasseur");
         }
 
         // ------------------------------------------------------------------
@@ -389,15 +457,15 @@ namespace LoupGarou.Moteur
             bool angeGagne = premierVote && j.Race != null && j.Race.Definition.Id == IdsCartes.Ange && !j.Race.Perdue
                 && !j.EstDevenuLoup; // infecté, il gagne avec les loups
 
-            // L'immunité ne joue qu'une fois, et seulement s'il a encore sa carte Idiot.
-            if (j.AEncore(IdsCartes.IdiotDuVillage) && j.PeutVoter)
+            // L'immunité ne joue qu'une fois dans la partie, même si le Fossoyeur déterre ensuite la carte Idiot.
+            if (JoueurAvecCarte(IdsCartes.IdiotDuVillage) == j && Joueurs.All(x => x.PeutVoter))
             {
                 j.PeutVoter = false;
                 j.PeutEtreMaire = false;
                 Noter($"{j} est l'Idiot du village : il ne perd aucune carte mais ne vote plus.");
                 if (Maire == j) decisions.Add(new DecisionEnAttente(TypeDecision.MaireDoitTransmettre, j));
             }
-            else PerdreUneCarte(j, "vote du village");
+            else PerdreParLeVillage(j, "vote du village");
 
             if (angeGagne)
             {
@@ -439,6 +507,8 @@ namespace LoupGarou.Moteur
             var c = j.Cartes.LastOrDefault(x => x.Perdue);
             if (c == null) throw new RegleException($"{j} n'a perdu aucune carte.");
             c.Perdue = false;
+            // L'Ancien n'est finalement pas éliminé : les pouvoirs marchent de nouveau.
+            if (c.Definition.Id == IdsCartes.Ancien) PouvoirsEteints = false;
             Noter($"Correction du MJ : {j} récupère {c.Definition.Nom}.");
         }
 
