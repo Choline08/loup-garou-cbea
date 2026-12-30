@@ -148,6 +148,7 @@ l'Ancien. Guide : [docs/etape-15-ancien-loup-blanc-renard-fossoyeur.md](docs/eta
 
 ## Étape 16 : la préparation de la partie
 
-Variante classique par défaut, bouton Réinitialiser, minimum de joueurs selon la variante (`Partie.JoueursMin`) et
+Variante classique par défaut, « Version Double Cartes » comme nom affiché de la variante CBEA, cartes rangées par camp
+(ordre de `CatalogueCartes.Toutes`), bouton Réinitialiser, minimum de joueurs selon la variante (`Partie.JoueursMin`) et
 2 cartes mises de côté par le MJ pour le Voleur (`PreparationPartie.MettreDeCote`, testé dans
 `Tests/CartesDuVoleurTests.cs`). Guide : [docs/etape-16-preparation.md](docs/etape-16-preparation.md).

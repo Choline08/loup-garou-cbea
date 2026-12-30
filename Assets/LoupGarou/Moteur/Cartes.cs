@@ -157,12 +157,21 @@ namespace LoupGarou.Moteur
         public static readonly DefinitionCarte Fossoyeur = P(IdsCartes.Fossoyeur, "Fossoyeur", null, 1,
             "Une fois par partie, dès la 2e nuit, il déterre un Pouvoir perdu et le garde jusqu'à la fin.");
 
+        /// <summary>
+        /// Ordre d'affichage validé par Coline : par camp, puis des cartes les plus connues aux plus
+        /// « niches ». Une nouvelle carte se place ici à la main.
+        /// </summary>
         public static IReadOnlyList<DefinitionCarte> Toutes { get; } = new[]
         {
-            LoupGarou, Villageois, EnfantSauvage, Soeur, Ange, ChienLoup, VillageoisVillageois, InfectePereDesLoups,
-            Ancien, LoupBlanc,
-            Cupidon, Voleur, Gourgandine, Voyante, Salvateur, Sorciere, Corbeau, MontreurOurs,
-            Chasseur, JugeBegue, IdiotDuVillage, Chevalier, Renard, Fossoyeur,
+            // Village
+            Villageois, Voyante, Sorciere, Chasseur, Cupidon, Voleur, Salvateur, IdiotDuVillage, Ancien,
+            Soeur, Corbeau, Renard, MontreurOurs, Chevalier, VillageoisVillageois, JugeBegue, Gourgandine, Fossoyeur,
+            // Loups
+            LoupGarou, InfectePereDesLoups,
+            // Camp variable
+            EnfantSauvage, ChienLoup,
+            // Solitaires
+            LoupBlanc, Ange,
         };
     }
 }

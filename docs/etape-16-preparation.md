@@ -7,16 +7,18 @@ Demandes de Coline du 30 décembre 2026.
 | Version par défaut | La variante classique est sélectionnée à l'ouverture. |
 | Réinitialiser | Dans **Cartes**, un bouton remet toutes les quantités à 0, cartes du Voleur comprises. Les joueurs, la variante et les options restent. |
 | Nombre de joueurs | 4 au minimum en CBEA, 6 en classique. Le maximum reste 18. |
+| Nom de la variante | « CBEA » s'affiche maintenant **Version Double Cartes**. Dans le code et les guides, le nom CBEA reste. |
+| Rangement | Les cartes sont rangées par camp (village, loups, camp variable, solitaires), des plus connues aux plus niches. En Version Double Cartes, un Pouvoir n'a pas de camp : les Races sont par camp, puis viennent les Pouvoirs. |
 | Cartes du Voleur | Quand le Voleur est choisi, le MJ met 2 cartes de côté pour lui. Elles ne sont pas distribuées et ne comptent pas dans le total. |
 
 ## Les cartes du Voleur
 
-- Le MJ touche **Choisir les cartes du Voleur**, sous la liste des Pouvoirs. Il faut 2 cartes pour lancer la partie.
+- Le MJ touche **Choisir les cartes du Voleur**, en bas de la page. Il faut 2 cartes pour lancer la partie.
 - Une carte déjà choisie quitte les cartes principales. Le bouton **×** l'y remet.
 - En CBEA, seuls des Pouvoirs peuvent être mis de côté. En classique, toutes les cartes, sauf le Voleur lui-même.
 - Retirer le Voleur annule la mise de côté.
 
-## Choix fait en codant, à confirmer
+## Sans carte en trop (validé par Coline)
 
 Avec le Voleur, il faut exactement une carte par joueur (un Pouvoir par joueur en CBEA), sans carte en trop. Sinon, la
 carte en trop s'ajouterait aux 2 cartes du Voleur, ou le Voleur lui-même pourrait ne pas être distribué. Sans Voleur,

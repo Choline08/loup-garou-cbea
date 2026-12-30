@@ -97,6 +97,19 @@ namespace LoupGarou.MJ
             quantites.Clear();
         }
 
+        static readonly (Camp camp, string titre)[] Camps =
+        {
+            (Camp.Village, "Village"), (Camp.Loups, "Loups"), (Camp.Variable, "Camp variable"), (Camp.Solitaire, "Solitaires"),
+        };
+
+        /// <summary>Les cartes à proposer, rangées par camp. Avec deux cartes par joueur, un Pouvoir n'a pas de camp : seules les Races y sont.</summary>
+        public IEnumerable<(string titre, List<DefinitionCarte> cartes)> CartesParCamp() =>
+            Camps.Select(c => (c.titre, CartesDisponibles
+                .Where(x => x.Camp == c.camp && (Variante == Variante.Classique || x.Type == TypeCarte.Race)).ToList()))
+                .Where(g => g.Item2.Count > 0);
+
+        public List<DefinitionCarte> Pouvoirs => CartesDisponibles.Where(c => c.Type == TypeCarte.Pouvoir).ToList();
+
         IEnumerable<DefinitionCarte> CartesChoisies(Func<DefinitionCarte, bool> filtre) =>
             CartesDisponibles.Where(filtre).SelectMany(c => Enumerable.Repeat(c, Quantite(c)));
 

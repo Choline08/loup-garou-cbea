@@ -79,6 +79,26 @@ public class PreparationTests
         Assert.That(new PreparationPartie().Variante, Is.EqualTo(Variante.Classique));
 
     [Test]
+    public void Les_cartes_sont_rangees_par_camp_des_plus_connues_aux_plus_niches()
+    {
+        // Liste validée par Coline le 30/12.
+        var village = new[] { C.Villageois, C.Voyante, C.Sorciere, C.Chasseur, C.Cupidon, C.Voleur, C.Salvateur, C.IdiotDuVillage, C.Ancien,
+            C.Soeur, C.Corbeau, C.Renard, C.MontreurOurs, C.Chevalier, C.VillageoisVillageois, C.JugeBegue, C.Gourgandine, C.Fossoyeur };
+        var p = new PreparationPartie();
+        var groupes = p.CartesParCamp().ToList();
+        Assert.That(groupes.Select(g => g.titre), Is.EqualTo(new[] { "Village", "Loups", "Camp variable", "Solitaires" }));
+        Assert.That(groupes[0].cartes, Is.EqualTo(village));
+        Assert.That(groupes[1].cartes, Is.EqualTo(new[] { C.LoupGarou, C.InfectePereDesLoups }));
+        Assert.That(groupes[2].cartes, Is.EqualTo(new[] { C.EnfantSauvage, C.ChienLoup }));
+        Assert.That(groupes[3].cartes, Is.EqualTo(new[] { C.LoupBlanc, C.Ange }));
+
+        p.Variante = Variante.CBEA;
+        Assert.That(p.CartesParCamp().First().cartes, Is.EqualTo(new[] { C.Villageois, C.Ancien, C.Soeur, C.VillageoisVillageois }));
+        Assert.That(p.Pouvoirs, Is.EqualTo(village.Where(c => c.Type == TypeCarte.Pouvoir)));
+        Assert.That(p.CartesParCamp().SelectMany(g => g.cartes).Concat(p.Pouvoirs), Is.EquivalentTo(C.Toutes));
+    }
+
+    [Test]
     public void Reinitialiser_remet_toutes_les_cartes_a_zero_et_garde_les_joueurs()
     {
         var p = HuitJoueursCBEA();

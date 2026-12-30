@@ -78,7 +78,7 @@ namespace LoupGarou.Ecran
         float debutFondu = -1;
 
         GUISkin peau;
-        GUIStyle titre, petit, erreur, encadre, principal, signe;
+        GUIStyle titre, sousTitre, petit, erreur, encadre, principal, signe;
 
         /// <summary>Une salle ouverte ou une partie lancée : à ne pas perdre en revenant à l'accueil.</summary>
         public bool EnCours => pilote != null || (salleMJ != null && (salleMJ.Ouverte || salleMJ.EnCours));
@@ -209,6 +209,8 @@ namespace LoupGarou.Ecran
             signe = new GUIStyle(principal) { fontSize = 38, padding = new RectOffset(0, 0, 0, 4) };
             titre = new GUIStyle(peau.label) { font = Theme.PoliceTitre, fontSize = 31 };
             Theme.Couleur(titre, Theme.Ocre);
+            sousTitre = new GUIStyle(peau.label) { font = Theme.PoliceTitre, fontSize = 26 };
+            Theme.Couleur(sousTitre, Theme.Orange);
             petit = new GUIStyle(peau.label) { fontSize = 19 };
             erreur = new GUIStyle(peau.box) { wordWrap = true, alignment = TextAnchor.MiddleLeft };
             Theme.Couleur(erreur, new Color(1f, 0.6f, 0.45f));
@@ -522,7 +524,7 @@ namespace LoupGarou.Ecran
             // Dès le choix des cartes ; quand tout est prêt, le bas de l'écran le redit.
             if (p.AvertissementInfecte != null && !p.PeutLancer) GUILayout.Label("Attention : " + p.AvertissementInfecte, encadre);
             if (p.AvertissementLoupBlanc != null && !p.PeutLancer) GUILayout.Label("Attention : " + p.AvertissementLoupBlanc, encadre);
-            int v = Grille(p.Variante == Variante.CBEA ? 0 : 1, new[] { "CBEA\nRace + Pouvoir", "Classique\nune carte" }, 2);
+            int v = Grille(p.Variante == Variante.CBEA ? 0 : 1, new[] { "Version\nDouble Cartes\nRace + Pouvoir", "Classique\nune carte" }, 2);
             p.Variante = v == 0 ? Variante.CBEA : Variante.Classique;
 
             GUI.enabled = p.NombreCartes > 0;
@@ -534,17 +536,16 @@ namespace LoupGarou.Ecran
             if (p.Variante == Variante.CBEA)
             {
                 Section($"Races : {p.NombreRaces} sur {n}");
-                TuilesDeCartes(TypeCarte.Race);
+                TuilesParCamp();
                 Section($"Pouvoirs : {p.NombrePouvoirs}{(p.AvecVoleur ? " sur" : ", au moins")} {n}");
                 GUILayout.Label(enTrop ?? "Les pouvoirs en trop restent hors jeu.", petit);
-                TuilesDeCartes(TypeCarte.Pouvoir);
+                TuilesDeCartes(p.Pouvoirs);
             }
             else
             {
                 Section($"Cartes : {p.NombreCartes}{(p.AvecVoleur ? " sur" : ", au moins")} {n}");
                 GUILayout.Label(enTrop ?? "Les cartes en trop restent hors jeu.", petit);
-                TuilesDeCartes(TypeCarte.Race);
-                TuilesDeCartes(TypeCarte.Pouvoir);
+                TuilesParCamp();
             }
 
             if (!p.AvecVoleur) return;
@@ -574,8 +575,8 @@ namespace LoupGarou.Ecran
             Section(TitreCartesDuVoleur);
             GUILayout.Label("Une carte mise de côté n'est pas distribuée. Si tu l'avais déjà choisie, elle est retirée des cartes principales.", petit);
             bool fini = BoutonPrincipal("Terminé");
-            if (preparation.Variante == Variante.Classique) TuilesDeCartes(TypeCarte.Race, true);
-            TuilesDeCartes(TypeCarte.Pouvoir, true);
+            if (preparation.Variante == Variante.Classique) TuilesParCamp(true);
+            else TuilesDeCartes(preparation.Pouvoirs, true);
             // Redit en bas une fois les 2 cartes choisies, pour ne pas avoir à remonter.
             if (preparation.CartesDuVoleur.Count() == PreparationPartie.NombreCartesDuVoleur) fini |= BoutonPrincipal("Terminé");
             if (!fini) return;
@@ -609,15 +610,24 @@ namespace LoupGarou.Ecran
             if (Bouton("Remplir avec une partie d'essai (8 joueurs)")) RemplirPartieDEssai();
         }
 
+        void TuilesParCamp(bool pourLeVoleur = false)
+        {
+            foreach (var (nom, cartes) in preparation.CartesParCamp())
+            {
+                GUILayout.Label(nom, sousTitre);
+                TuilesDeCartes(cartes, pourLeVoleur);
+            }
+        }
+
         /// <summary>
         /// Trois cartes par ligne, pour en voir le plus possible : l'image avec un (i), qui ouvre le détail
         /// du rôle, puis le nom et − quantité +. Pour le Voleur, la quantité est celle des cartes de côté.
         /// </summary>
-        void TuilesDeCartes(TypeCarte type, bool pourLeVoleur = false)
+        void TuilesDeCartes(List<DefinitionCarte> cartes, bool pourLeVoleur = false)
         {
             const int colonnes = 3;
             const float ecart = 6, image = 62, nom = 26, bouton = 44, bord = 3, chiffre = 24;
-            var cartes = preparation.CartesDisponibles.Where(c => c.Type == type && (!pourLeVoleur || preparation.ConvientAuVoleur(c))).ToList();
+            if (pourLeVoleur) cartes = cartes.Where(preparation.ConvientAuVoleur).ToList();
             float hauteur = image + nom + bouton + 2 * bord + 2;
             for (int i = 0; i < cartes.Count; i += colonnes)
             {
