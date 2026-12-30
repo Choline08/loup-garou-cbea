@@ -1441,7 +1441,12 @@ namespace LoupGarou.Ecran
             if (p.Joueurs.Any(j => j.Cartes.Any(c => c.Definition.Id == IdsCartes.InfectePereDesLoups)))
                 GUILayout.Label($"Infection : {(p.InfectionUtilisee ? "utilisée" : "disponible")}");
             bool Joue(string id) => p.Joueurs.Any(j => j.Cartes.Any(c => c.Definition.Id == id));
-            if (p.PouvoirsEteints) GUILayout.Label("L'Ancien a été éliminé par le village : plus aucun pouvoir ne marche.");
+            if (p.PouvoirsEteints)
+            {
+                var gardent = p.JoueursEnJeu.Where(j => !j.SansPouvoir && j.Pouvoir?.Perdue == false).Select(j => j.Pseudo).ToList();
+                GUILayout.Label("L'Ancien a été tué par le village : les villageois ont perdu leurs pouvoirs. " +
+                                (gardent.Count > 0 ? "Gardent le leur : " + string.Join(", ", gardent) + "." : "Aucun loup n'a encore de Pouvoir."));
+            }
             if (Joue(IdsCartes.Ancien)) GUILayout.Label($"Résistance de l'Ancien : {(p.AncienAResiste ? "utilisée" : "disponible")}");
             if (Joue(IdsCartes.Renard)) GUILayout.Label($"Flair du Renard : {(p.FlairPerdu ? "perdu" : "intact")}");
             if (p.DernierProtege != null) GUILayout.Label($"Dernier protégé du Salvateur : {p.DernierProtege}");

@@ -77,7 +77,7 @@ namespace LoupGarou.Moteur
     {
         internal Action Memoriser()
         {
-            bool vote = PeutVoter, maire = PeutEtreMaire, loup = EstDevenuLoup;
+            bool vote = PeutVoter, maire = PeutEtreMaire, loup = EstDevenuLoup, puni = SansPouvoir;
             bool? choix = ChoisitLoup;
             var deterre = PouvoirDeterre;
             var etats = cartes.Select(c => (Carte: c, c.Definition, c.Perdue)).ToList();
@@ -86,6 +86,7 @@ namespace LoupGarou.Moteur
                 PeutVoter = vote;
                 PeutEtreMaire = maire;
                 EstDevenuLoup = loup;
+                SansPouvoir = puni;
                 ChoisitLoup = choix;
                 PouvoirDeterre = deterre;
                 foreach (var e in etats)

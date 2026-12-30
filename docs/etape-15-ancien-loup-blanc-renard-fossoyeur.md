@@ -4,7 +4,7 @@ Règles validées par Coline le 30 décembre 2026. En classique, ce sont les mê
 
 | Rôle | En CBEA | Ce que fait l'application |
 | --- | --- | --- |
-| Ancien | Race, village | La première attaque des loups ne lui retire rien. Si le village lui prend sa carte Ancien, plus aucun Pouvoir ne marche. |
+| Ancien | Race, village | La première attaque des loups ne lui retire rien. Si le village le tue, il meurt du premier coup et tous les villageois perdent leurs pouvoirs. |
 | Loup blanc | Race, solitaire | Il joue avec les loups. Les nuits 2, 4, 6…, il peut attaquer un autre loup. Il gagne s'il est le dernier en jeu. |
 | Renard | Pouvoir | Chaque nuit, après la Voyante, il désigne un joueur : l'application dit s'il y a un loup parmi ce joueur et ses deux voisins. |
 | Fossoyeur | Pouvoir | Une fois par partie, dès la 2e nuit et en tout premier, il déterre un Pouvoir perdu et le garde jusqu'à la fin. |
@@ -15,8 +15,10 @@ Règles validées par Coline le 30 décembre 2026. En classique, ce sont les mê
 
 - Protégé par le Salvateur ou sauvé par la Sorcière, il garde sa résistance. Une tentative d'infection l'utilise et échoue.
 - Seul le MJ sait qu'il a résisté.
-- « Le village » : un vote, la potion de mort ou le tir du Chasseur. Les loups et la mort de son amoureux ne punissent personne.
-- Les Pouvoirs éteints restent des vies. Les races (loups, sœurs, Enfant sauvage…) ne changent pas.
+- « Le village » : un vote, la potion de mort ou le tir du Chasseur. Il meurt du premier coup : en CBEA, il perd ses deux
+  cartes à la fois (correction de Coline). Les loups et la mort de son amoureux ne punissent personne.
+- Punition : tous les joueurs qui ne sont pas des loups à ce moment-là perdent leur Pouvoir jusqu'à la fin. Les loups gardent
+  le leur, Pouvoir déterré compris. Les cartes éteintes restent des vies. Les races (sœurs, Enfant sauvage…) ne changent pas.
 
 **Loup blanc**
 
@@ -39,7 +41,11 @@ Règles validées par Coline le 30 décembre 2026. En classique, ce sont les mê
 
 - Une carte Chasseur ou Chevalier perdue en même temps que l'Ancien fait encore effet ; ensuite, plus rien. La blessure
   du Chevalier et la marque du Corbeau déjà posées restent.
-- Les loups et la potion de mort touchent l'Ancien la même nuit : l'attaque des loups passe d'abord.
+- Les loups et la potion de mort touchent l'Ancien la même nuit : l'attaque des loups passe d'abord. S'il ne lui restait
+  qu'une carte, ce sont eux qui le tuent, sans punition.
+- Le Salvateur arrête toujours la potion de mort. Un Ancien qui a le Pouvoir Idiot du village survit à son premier vote.
+- Punition : le Loup blanc compte comme un loup et garde son Pouvoir ; l'Ange perd le sien. Devenir loup après ne le rend pas.
+- Les joueurs punis sont encore réveillés, pour la forme : sinon, la table saurait quels pouvoirs restent aux loups.
 - L'attaque du Loup blanc compte comme une attaque des loups pour le Chevalier.
 - Les loups et le Loup blanc attaquent le même joueur : une seule carte perdue.
 - Le MJ appelle « le Fossoyeur », et non le nom du Pouvoir déterré, pour que la table ne devine pas lequel c'est.

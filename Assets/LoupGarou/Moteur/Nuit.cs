@@ -100,7 +100,10 @@ namespace LoupGarou.Moteur
 
             foreach (var role in ordonnees)
             {
-                var porteur = partie.JoueurAvecCarte(role.Id);
+                // Puni par la mort de l'Ancien, il est réveillé pour la forme : n'appeler que les rôles encore actifs
+                // dirait à la table lesquels sont chez les loups.
+                var porteur = partie.JoueurAvecCarte(role.Id) ?? partie.PuniAvecPouvoir(role.Id);
+                bool puni = role.Type == TypeCarte.Pouvoir && porteur?.SansPouvoir == true;
                 List<Joueur> joueurs = role.Id == IdsCartes.LoupGarou
                     ? partie.JoueursEnJeu.Where(j => j.EstLoup).ToList()
                     : role.Type == TypeCarte.Pouvoir ? (porteur == null ? new List<Joueur>() : new List<Joueur> { porteur })
@@ -109,8 +112,8 @@ namespace LoupGarou.Moteur
                 if (role.Id == IdsCartes.InfectePereDesLoups && !InfectionPossible) continue;
                 if (role.Id == IdsCartes.LoupBlanc && !NuitDuLoupBlanc) continue;
                 // Le pouvoir du Juge bègue sert le jour, comme celui du Chasseur : il montre son signe même s'il est bloqué.
-                bool bloque = role.Type == TypeCarte.Pouvoir && role.Id != IdsCartes.JugeBegue && role.Id != IdsCartes.Fossoyeur && joueurs.Contains(CibleGourgandine);
-                bool pourLaForme = (role.Id == IdsCartes.Renard && partie.FlairPerdu && !RenardAFlaire)
+                bool bloque = role.Type == TypeCarte.Pouvoir && role.Id != IdsCartes.JugeBegue && role.Id != IdsCartes.Fossoyeur && !puni && joueurs.Contains(CibleGourgandine);
+                bool pourLaForme = puni || (role.Id == IdsCartes.Renard && partie.FlairPerdu && !RenardAFlaire)
                     || (role.Id == IdsCartes.Fossoyeur && (porteur.PouvoirDeterre != null || partie.PouvoirsADeterrer.Count == 0))
                     || (role.Id == IdsCartes.LoupBlanc && CiblesDuLoupBlanc.Count == 0);
                 etapes.Add(new EtapeReveil(role, joueurs, bloque, pourLaForme));
@@ -361,7 +364,13 @@ namespace LoupGarou.Moteur
         {
             ExigerEnCours();
             var attaques = TouchesParLesLoups();
-            if (CibleSorciere != null && CibleSorciere != Protege) attaques.Add(CibleSorciere);
+            if (CibleSorciere != null && CibleSorciere != Protege)
+            {
+                attaques.Add(CibleSorciere);
+                // L'Ancien meurt de la potion du premier coup, même s'il a encore ses deux cartes.
+                while (CibleSorciere.AEncore(IdsCartes.Ancien) && attaques.Count(j => j == CibleSorciere) < CibleSorciere.CartesRestantes)
+                    attaques.Add(CibleSorciere);
+            }
 
             var resultat = new ResultatAube();
             // La potion de vie et la protection font échouer l'infection.
@@ -417,10 +426,9 @@ namespace LoupGarou.Moteur
             bool punition = false;
             foreach (var j in resultat.PerdentUneCarte)
             {
-                if (j == CibleSorciere && ++coups == rangPotion && Partie.VaPerdreSaCarteAncien(j)) punition = true;
+                if (j == CibleSorciere && ++coups >= rangPotion && Partie.VaPerdreSaCarteAncien(j)) punition = true;
                 partie.PerdreUneCarte(j, "attaque de la nuit");
             }
-            if (punition) partie.EteindreLesPouvoirs();
 
             // Loup dès le réveil, s'il n'a pas été éliminé autrement cette nuit : il compte pour l'ours et la victoire.
             if (Infection) partie.InfectionUtilisee = true;
@@ -431,6 +439,8 @@ namespace LoupGarou.Moteur
                 partie.Noter($"{resultat.Infecte} est infecté et devient Loup-Garou.");
             }
             else if (Infection) partie.Noter($"L'infection de {VictimeLoups} échoue.");
+            // Après l'infection : loup dès ce réveil, l'infecté garde son Pouvoir.
+            if (punition) partie.EteindreLesPouvoirs();
 
             if (devore)
             {

@@ -33,6 +33,11 @@ namespace LoupGarou.Moteur
         /// <summary>Fossoyeur : le Pouvoir qu'il a déterré et qu'il garde tant qu'il a sa carte (null sinon).</summary>
         public DefinitionCarte PouvoirDeterre { get; internal set; }
 
+        /// <summary>
+        /// Puni par la mort de l'Ancien : son Pouvoir, même déterré, ne marche plus jusqu'à la fin. La carte reste une vie.
+        /// </summary>
+        public bool SansPouvoir { get; internal set; }
+
         internal Joueur(int id, string pseudo, int place, List<Carte> cartes)
         {
             Id = id;
@@ -57,9 +62,12 @@ namespace LoupGarou.Moteur
         public bool ADeterre(string idPouvoir) =>
             PouvoirDeterre != null && PouvoirDeterre.Id == idPouvoir && AEncore(IdsCartes.Fossoyeur);
 
-        public bool EstLoup =>
-            EstEnJeu && (EstDevenuLoup || ARace(IdsCartes.LoupGarou) || ARace(IdsCartes.InfectePereDesLoups) || ARace(IdsCartes.LoupBlanc)
-                         || (ARace(IdsCartes.ChienLoup) && ChoisitLoup == true));
+        public bool EstLoup => EstEnJeu && EstOuEtaitLoup;
+
+        /// <summary>Vrai aussi pour un loup éliminé.</summary>
+        internal bool EstOuEtaitLoup =>
+            EstDevenuLoup || ARace(IdsCartes.LoupGarou) || ARace(IdsCartes.InfectePereDesLoups) || ARace(IdsCartes.LoupBlanc)
+            || (ARace(IdsCartes.ChienLoup) && ChoisitLoup == true);
 
         bool ARace(string id) => Race != null && Race.Definition.Id == id;
 

@@ -327,6 +327,9 @@ namespace LoupGarou.MJ
             if (e == null) return "Tous les rôles sont passés. Calcule le réveil du village.";
             string deterre = e.Joueurs.Any(j => j.ADeterre(e.Role.Id))
                 ? $"Ce Pouvoir a été déterré : appelle « le Fossoyeur », sans nommer {e.Role.Nom}. " : "";
+            if (e.PourLaForme && e.Role.Type == TypeCarte.Pouvoir && e.Joueurs[0].SansPouvoir)
+                return deterre + $"{e.Role.Nom} ({e.Joueurs[0]}) a perdu son pouvoir avec la mort de l'Ancien. Réveille ce joueur pour la forme, " +
+                       "sans rien lui demander : la table ne doit pas deviner quels pouvoirs restent aux loups.";
             return deterre + ConsigneDuRole(e);
         }
 
@@ -631,7 +634,8 @@ namespace LoupGarou.MJ
                 annonces.Clear();
                 var annonce = Annoncer("Au réveil du village", avant, liste, "attaque de la nuit",
                     "Personne n'a perdu de carte cette nuit.", toutesLesCauses: true);
-                if (Partie.JoueurAvecCarte(IdsCartes.MontreurOurs) != null)
+                // Dit aussi quand le Montreur est puni : le silence apprendrait qu'il n'est pas un loup.
+                if (Partie.EstEncoreLa(IdsCartes.MontreurOurs))
                     annonce.Lignes.Add(OursAGrogne ? "L'ours grogne !" : "L'ours ne grogne pas.");
                 if (Partie.MarqueCorbeau != null && Partie.MarqueCorbeau.EstEnJeu)
                     annonce.Lignes.Add($"Le Corbeau a désigné {Partie.MarqueCorbeau} : deux voix contre lui au vote.");
@@ -709,7 +713,9 @@ namespace LoupGarou.MJ
             {
                 var aime = Partie.AmoureuxDe(j);
                 string pourquoi;
-                if (nouvelles[j].Count > 1 && cibles.Count(c => c == j) > 1)
+                if (nouvelles[j].Count > 1 && Partie.PouvoirsEteints && cibles.Contains(j) && nouvelles[j].Any(c => c.Definition.Id == IdsCartes.Ancien))
+                    pourquoi = "l'Ancien, tué par le village, meurt du premier coup";
+                else if (nouvelles[j].Count > 1 && cibles.Count(c => c == j) > 1)
                     pourquoi = "deux attaques dans la nuit";
                 else if (cibles.Contains(j))
                     pourquoi = nouvelles[j].Count > 1 && aime != null && !aime.EstEnJeu
@@ -733,11 +739,11 @@ namespace LoupGarou.MJ
             return a;
         }
 
-        /// <summary>Le village vient d'éliminer l'Ancien : tout le monde doit savoir que les pouvoirs ne marchent plus.</summary>
+        /// <summary>Le village vient de tuer l'Ancien : tout le monde doit savoir que les villageois n'ont plus de pouvoir.</summary>
         void AnnoncerLaFinDesPouvoirs(Annonce a, bool dejaEteints)
         {
             if (Partie.PouvoirsEteints && !dejaEteints)
-                a.Lignes.Add("L'Ancien a été éliminé par le village : plus aucun pouvoir ne marche jusqu'à la fin de la partie.");
+                a.Lignes.Add("L'Ancien a été tué par le village : tous les villageois perdent leurs pouvoirs jusqu'à la fin de la partie. Les Loups-Garous gardent les leurs.");
         }
 
         // ==================================================================

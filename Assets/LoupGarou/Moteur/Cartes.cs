@@ -123,7 +123,7 @@ namespace LoupGarou.Moteur
             "Un loup qui, une fois par partie, peut infecter la victime des loups au lieu de l'éliminer : elle devient Loup-Garou.");
 
         public static readonly DefinitionCarte Ancien = R(IdsCartes.Ancien, "Ancien", Camp.Village, null, null,
-            "Il résiste à la première attaque des loups. Si le village l'élimine, plus aucun pouvoir ne marche.");
+            "Il résiste à la première attaque des loups. Si le village le tue, il meurt d'un coup et les villageois perdent leurs pouvoirs.");
         public static readonly DefinitionCarte LoupBlanc = R(IdsCartes.LoupBlanc, "Loup blanc", Camp.Solitaire, null, 7,
             "Il joue avec les loups mais doit finir seul en vie. Une nuit sur deux, il peut attaquer un autre loup.");
 

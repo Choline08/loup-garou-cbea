@@ -189,8 +189,11 @@ namespace LoupGarou.Salon
                 notes.Add($"Infection : {(partie.InfectionUtilisee ? "déjà utilisée" : "encore disponible")}.");
 
             // Rappels de pouvoir : seulement tant que le joueur peut s'en servir.
-            if (partie.PouvoirsEteints) notes.Add("L'Ancien a été éliminé par le village : plus aucun pouvoir ne marche.");
-            else if (joueur.PouvoirDeterre != null && joueur.AEncore(IdsCartes.Fossoyeur))
+            if (partie.PouvoirsEteints)
+                notes.Add("L'Ancien a été tué par le village : " + (joueur.Pouvoir?.Perdue != false ? "les villageois ont perdu leurs pouvoirs."
+                    : joueur.SansPouvoir ? "les villageois, dont toi, ont perdu leurs pouvoirs."
+                    : "les villageois ont perdu leurs pouvoirs, mais tu gardes le tien."));
+            if (!joueur.SansPouvoir && joueur.PouvoirDeterre != null && joueur.AEncore(IdsCartes.Fossoyeur))
                 notes.Add($"Tu as déterré {joueur.PouvoirDeterre.Nom} : {joueur.PouvoirDeterre.Texte}");
             if (partie.JoueurAvecCarte(IdsCartes.Renard) == joueur && partie.FlairPerdu) notes.Add("Tu as perdu ton flair.");
             if (partie.JoueurAvecCarte(IdsCartes.Sorciere) == joueur)
