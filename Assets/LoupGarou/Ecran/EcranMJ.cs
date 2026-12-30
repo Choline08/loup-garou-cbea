@@ -524,7 +524,7 @@ namespace LoupGarou.Ecran
             // Dès le choix des cartes ; quand tout est prêt, le bas de l'écran le redit.
             if (p.AvertissementInfecte != null && !p.PeutLancer) GUILayout.Label("Attention : " + p.AvertissementInfecte, encadre);
             if (p.AvertissementLoupBlanc != null && !p.PeutLancer) GUILayout.Label("Attention : " + p.AvertissementLoupBlanc, encadre);
-            int v = Grille(p.Variante == Variante.CBEA ? 0 : 1, new[] { "Version\nDouble Cartes\nRace + Pouvoir", "Classique\nune carte" }, 2);
+            int v = Grille(p.Variante == Variante.CBEA ? 0 : 1, new[] { "Version\nDouble Cartes", "Classique\nune carte" }, 2);
             p.Variante = v == 0 ? Variante.CBEA : Variante.Classique;
 
             GUI.enabled = p.NombreCartes > 0;
