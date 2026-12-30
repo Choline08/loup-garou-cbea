@@ -69,6 +69,8 @@ namespace LoupGarou.Moteur
         public const string ChienLoup = "chien-loup";
         public const string VillageoisVillageois = "villageois-villageois";
         public const string InfectePereDesLoups = "infecte-pere-des-loups";
+        public const string Ancien = "ancien";
+        public const string LoupBlanc = "loup-blanc";
 
         // Pouvoirs
         public const string Chasseur = "chasseur";
@@ -83,6 +85,8 @@ namespace LoupGarou.Moteur
         public const string Voyante = "voyante";
         public const string IdiotDuVillage = "idiot-du-village";
         public const string Chevalier = "chevalier";
+        public const string Renard = "renard";
+        public const string Fossoyeur = "fossoyeur";
     }
 
     /// <summary>
@@ -90,7 +94,8 @@ namespace LoupGarou.Moteur
     /// Exception validée par Coline : le Voleur agit en tout premier la 1re nuit (avant Cupidon),
     /// pour pouvoir utiliser la carte volée dès cette nuit. Le Juge bègue, absent de cette page, passe en
     /// dernier la 1re nuit pour montrer son signe au MJ (demande de Coline). Ajoutés par Coline : le
-    /// Chien-loup, qui choisit son camp avant le réveil des loups, et l'Infecte père des loups, juste après eux.
+    /// Chien-loup, qui choisit son camp avant le réveil des loups, l'Infecte père des loups, juste après eux, puis
+    /// le Loup blanc ; le Renard, après la Voyante ; et le Fossoyeur, en tout premier à partir de la 2e nuit.
     /// </summary>
     public static class CatalogueCartes
     {
@@ -100,13 +105,13 @@ namespace LoupGarou.Moteur
         static DefinitionCarte P(string id, string nom, int? n1, int? n2, string texte)
             => new DefinitionCarte(id, nom, TypeCarte.Pouvoir, Camp.Village, n1, n2, texte);
 
-        public static readonly DefinitionCarte LoupGarou = R(IdsCartes.LoupGarou, "Loup-garou", Camp.Loups, 6, 3,
+        public static readonly DefinitionCarte LoupGarou = R(IdsCartes.LoupGarou, "Loup-garou", Camp.Loups, 7, 5,
             "Chaque nuit, les Loups-Garous se réveillent ensemble et choisissent un joueur à éliminer.");
         public static readonly DefinitionCarte Villageois = R(IdsCartes.Villageois, "Villageois", Camp.Village, null, null,
             "N'a aucun pouvoir spécial « race ». Il participe aux discussions et aux votes.");
         public static readonly DefinitionCarte EnfantSauvage = R(IdsCartes.EnfantSauvage, "Enfant sauvage", Camp.Variable, 3, null,
             "Choisit un mentor au début. Si ce mentor perd ses deux cartes, il devient Loup-Garou.");
-        public static readonly DefinitionCarte Soeur = R(IdsCartes.Soeur, "Sœur", Camp.Village, 11, 8,
+        public static readonly DefinitionCarte Soeur = R(IdsCartes.Soeur, "Sœur", Camp.Village, 12, 11,
             "Les deux sœurs se connaissent mutuellement. Ce sont des villageoises.");
         public static readonly DefinitionCarte Ange = R(IdsCartes.Ange, "Ange", Camp.Solitaire, null, null,
             "Gagne s'il est éliminé lors du premier vote du village. Sinon, il devient un simple villageois.");
@@ -114,40 +119,50 @@ namespace LoupGarou.Moteur
             "La 1re nuit, il choisit en secret d'être un simple villageois ou un Loup-Garou.");
         public static readonly DefinitionCarte VillageoisVillageois = R(IdsCartes.VillageoisVillageois, "Villageois-villageois", Camp.Village, null, null,
             "Sa carte est visible de tous dès le début : tout le monde sait qu'il est innocent.");
-        public static readonly DefinitionCarte InfectePereDesLoups = R(IdsCartes.InfectePereDesLoups, "Infecte père des loups", Camp.Loups, 7, 4,
+        public static readonly DefinitionCarte InfectePereDesLoups = R(IdsCartes.InfectePereDesLoups, "Infecte père des loups", Camp.Loups, 8, 6,
             "Un loup qui, une fois par partie, peut infecter la victime des loups au lieu de l'éliminer : elle devient Loup-Garou.");
+
+        public static readonly DefinitionCarte Ancien = R(IdsCartes.Ancien, "Ancien", Camp.Village, null, null,
+            "Il résiste à la première attaque des loups. Si le village l'élimine, plus aucun pouvoir ne marche.");
+        public static readonly DefinitionCarte LoupBlanc = R(IdsCartes.LoupBlanc, "Loup blanc", Camp.Solitaire, null, 7,
+            "Il joue avec les loups mais doit finir seul en vie. Une nuit sur deux, il peut attaquer un autre loup.");
 
         public static readonly DefinitionCarte Cupidon = P(IdsCartes.Cupidon, "Cupidon", 1, null,
             "Au début de la partie, il désigne deux amoureux.");
         public static readonly DefinitionCarte Voleur = P(IdsCartes.Voleur, "Voleur", 0, null,
             "Au début de la partie, il peut échanger sa carte Pouvoir avec une carte Pouvoir non distribuée.");
-        public static readonly DefinitionCarte Gourgandine = P(IdsCartes.Gourgandine, "Gourgandine", 4, 1,
+        public static readonly DefinitionCarte Gourgandine = P(IdsCartes.Gourgandine, "Gourgandine", 4, 2,
             "Choisit une personne qui ne pourra pas utiliser son pouvoir cette nuit.");
-        public static readonly DefinitionCarte Voyante = P(IdsCartes.Voyante, "Voyante", 5, 2,
+        public static readonly DefinitionCarte Voyante = P(IdsCartes.Voyante, "Voyante", 5, 3,
             "Chaque nuit, elle regarde une carte d'un joueur de son choix.");
-        public static readonly DefinitionCarte Salvateur = P(IdsCartes.Salvateur, "Salvateur", 8, 5,
+        public static readonly DefinitionCarte Salvateur = P(IdsCartes.Salvateur, "Salvateur", 9, 8,
             "Chaque nuit, il protège un joueur, jamais le même deux nuits de suite.");
-        public static readonly DefinitionCarte Sorciere = P(IdsCartes.Sorciere, "Sorcière", 9, 6,
+        public static readonly DefinitionCarte Sorciere = P(IdsCartes.Sorciere, "Sorcière", 10, 9,
             "Une potion de vie et une potion de mort, chacune utilisable une seule fois.");
-        public static readonly DefinitionCarte Corbeau = P(IdsCartes.Corbeau, "Corbeau", 10, 7,
+        public static readonly DefinitionCarte Corbeau = P(IdsCartes.Corbeau, "Corbeau", 11, 10,
             "Chaque nuit, il désigne un joueur qui aura deux voix contre lui au vote du lendemain.");
-        public static readonly DefinitionCarte MontreurOurs = P(IdsCartes.MontreurOurs, "Montreur d'ours", 12, 9,
+        public static readonly DefinitionCarte MontreurOurs = P(IdsCartes.MontreurOurs, "Montreur d'ours", 13, 12,
             "Chaque matin, si un Loup-Garou est assis à côté de lui, l'ours grogne.");
         public static readonly DefinitionCarte Chasseur = P(IdsCartes.Chasseur, "Chasseur", null, null,
             "Lorsqu'il perd sa carte Chasseur, il désigne un joueur qui perd une carte.");
-        public static readonly DefinitionCarte JugeBegue = P(IdsCartes.JugeBegue, "Juge bègue", 13, null,
+        public static readonly DefinitionCarte JugeBegue = P(IdsCartes.JugeBegue, "Juge bègue", 14, null,
             "La 1re nuit, il montre un signe au MJ. S'il le refait pendant un vote, il y en a un second, une seule fois.");
         public static readonly DefinitionCarte IdiotDuVillage = P(IdsCartes.IdiotDuVillage, "Idiot du village", null, null,
             "S'il est éliminé par vote, il ne perd pas de carte mais ne vote plus et ne peut plus être maire.");
 
         public static readonly DefinitionCarte Chevalier = P(IdsCartes.Chevalier, "Chevalier à l'épée rouillée", null, null,
             "Si les loups lui font perdre cette carte, le premier loup à sa gauche perd une carte au réveil suivant.");
+        public static readonly DefinitionCarte Renard = P(IdsCartes.Renard, "Renard", 6, 4,
+            "La nuit, il désigne un joueur et apprend s'il y a un loup parmi lui et ses deux voisins. Sinon, il perd son flair.");
+        public static readonly DefinitionCarte Fossoyeur = P(IdsCartes.Fossoyeur, "Fossoyeur", null, 1,
+            "Une fois par partie, dès la 2e nuit, il déterre un Pouvoir perdu et le garde jusqu'à la fin.");
 
         public static IReadOnlyList<DefinitionCarte> Toutes { get; } = new[]
         {
             LoupGarou, Villageois, EnfantSauvage, Soeur, Ange, ChienLoup, VillageoisVillageois, InfectePereDesLoups,
+            Ancien, LoupBlanc,
             Cupidon, Voleur, Gourgandine, Voyante, Salvateur, Sorciere, Corbeau, MontreurOurs,
-            Chasseur, JugeBegue, IdiotDuVillage, Chevalier,
+            Chasseur, JugeBegue, IdiotDuVillage, Chevalier, Renard, Fossoyeur,
         };
     }
 }

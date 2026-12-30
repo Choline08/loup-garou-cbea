@@ -30,6 +30,9 @@ namespace LoupGarou.Moteur
         /// <summary>Chien-loup : vrai s'il a choisi d'être un loup, faux un villageois, null pas encore choisi.</summary>
         public bool? ChoisitLoup { get; internal set; }
 
+        /// <summary>Fossoyeur : le Pouvoir qu'il a déterré et qu'il garde tant qu'il a sa carte (null sinon).</summary>
+        public DefinitionCarte PouvoirDeterre { get; internal set; }
+
         internal Joueur(int id, string pseudo, int place, List<Carte> cartes)
         {
             Id = id;
@@ -50,8 +53,12 @@ namespace LoupGarou.Moteur
         /// <summary>Vrai si le joueur possède encore cette carte, face cachée.</summary>
         public bool AEncore(string idCarte) => cartes.Any(c => !c.Perdue && c.Definition.Id == idCarte);
 
+        /// <summary>Vrai si ce Pouvoir vient de la terre : le joueur est le Fossoyeur, encore en possession de sa carte.</summary>
+        public bool ADeterre(string idPouvoir) =>
+            PouvoirDeterre != null && PouvoirDeterre.Id == idPouvoir && AEncore(IdsCartes.Fossoyeur);
+
         public bool EstLoup =>
-            EstEnJeu && (EstDevenuLoup || ARace(IdsCartes.LoupGarou) || ARace(IdsCartes.InfectePereDesLoups)
+            EstEnJeu && (EstDevenuLoup || ARace(IdsCartes.LoupGarou) || ARace(IdsCartes.InfectePereDesLoups) || ARace(IdsCartes.LoupBlanc)
                          || (ARace(IdsCartes.ChienLoup) && ChoisitLoup == true));
 
         bool ARace(string id) => Race != null && Race.Definition.Id == id;

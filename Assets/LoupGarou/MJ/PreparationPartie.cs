@@ -116,11 +116,18 @@ namespace LoupGarou.MJ
             && Quantite(CatalogueCartes.LoupGarou) + Quantite(CatalogueCartes.ChienLoup) > 0
                 ? "avec l'Infecte père des loups, il ne devrait y avoir ni Loup-garou ni Chien-loup." : null;
 
+        /// <summary>Validé par Coline : le Loup blanc est conseillé à 9 joueurs ou plus, avec deux autres loups. On prévient, sans bloquer.</summary>
+        public string AvertissementLoupBlanc =>
+            Quantite(CatalogueCartes.LoupBlanc) > 0
+            && (Pseudos.Count < 9 || Quantite(CatalogueCartes.LoupGarou) + Quantite(CatalogueCartes.InfectePereDesLoups) < 2)
+                ? "le Loup blanc se joue plutôt à 9 joueurs ou plus, avec au moins deux autres loups." : null;
+
         /// <summary>Points à vérifier, qui n'empêchent pas de lancer la partie.</summary>
         public List<string> Avertissements()
         {
             var a = new List<string>();
             if (AvertissementInfecte != null) a.Add(AvertissementInfecte);
+            if (AvertissementLoupBlanc != null) a.Add(AvertissementLoupBlanc);
             if (Quantite(CatalogueCartes.Soeur) == 1) a.Add("Une seule carte Sœur : elle n'aura personne à reconnaître.");
             if (Variante == Variante.Classique && NombreCartes > Pseudos.Count && Quantite(CatalogueCartes.Voleur) == 0)
                 a.Add("Des cartes resteront hors jeu sans Voleur pour les utiliser.");

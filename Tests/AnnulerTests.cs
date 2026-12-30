@@ -74,9 +74,10 @@ public class AnnulerTests
             case Phase.Nuit:
                 p.ValiderEtape(new ChoixEtape
                 {
-                    Joueur1 = Un(r, enJeu), Joueur2 = Un(r, enJeu), Sauver = r.Next(2) == 0,
+                    Joueur1 = Un(r, p.Candidats(p.EtapeCourante).DefaultIfEmpty(enJeu[0]).ToList()), Joueur2 = Un(r, enJeu), Sauver = r.Next(2) == 0,
                     DevenirLoup = r.Next(2) == 0, Infecter = r.Next(2) == 0,
-                    Carte = p.CartesPourLeVoleur.Count == 0 ? null : Un(r, p.CartesPourLeVoleur),
+                    Carte = PiloteMJ.Saisie(p.EtapeCourante) == TypeSaisie.CartePerdue ? Un(r, p.Partie.PouvoirsADeterrer)
+                        : p.CartesPourLeVoleur.Count == 0 ? null : Un(r, p.CartesPourLeVoleur),
                 });
                 break;
             case Phase.Aube: p.ConfirmerAube(); break;
@@ -107,6 +108,7 @@ public class AnnulerTests
             var r = new Random(graine);
             var races = new[] { C.LoupGarou, C.LoupGarou, C.Villageois, C.Villageois, C.Soeur, C.Soeur, C.Ange, C.EnfantSauvage };
             if (graine % 2 == 1) races = new[] { C.InfectePereDesLoups, C.ChienLoup, C.VillageoisVillageois, C.Villageois, C.Soeur, C.Soeur, C.Ange, C.EnfantSauvage };
+            if (graine % 4 == 2) races = new[] { C.LoupGarou, C.LoupGarou, C.LoupBlanc, C.Ancien, C.InfectePereDesLoups, C.Villageois, C.Villageois, C.EnfantSauvage };
             var pouvoirs = C.Toutes.Where(c => c.Type == TypeCarte.Pouvoir).ToList();
             var partie = Distribution.CreerPartieCBEA(races.Select((_, i) => "J" + i).ToList(), races, pouvoirs, new OptionsPartie
             {
