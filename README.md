@@ -134,3 +134,8 @@ Guide : [docs/etape-12-choix-de-coline.md](docs/etape-12-choix-de-coline.md).
 Chevalier à l'épée rouillée (Pouvoir), Chien-loup, Villageois-villageois et Infecte père des loups (Races). Règles dans
 `Nuit`, `Joueur.EstLoup` et `Partie.CampActuel` ; tests : `Tests/NouveauxRolesTests.cs`. Les joueurs sont saisis dans le
 sens des aiguilles d'une montre. Guide : [docs/etape-13-nouveaux-roles.md](docs/etape-13-nouveaux-roles.md).
+
+## Étape 14 : le cadenas des cartes
+
+`CartesEnMain.Verrouille` (dans `Salon/`, testé dans `Tests/EtatJoueurTests.cs`) empêche de retourner les cartes par
+erreur ; rien ne circule sur le réseau. Guide : [docs/etape-14-cadenas.md](docs/etape-14-cadenas.md).

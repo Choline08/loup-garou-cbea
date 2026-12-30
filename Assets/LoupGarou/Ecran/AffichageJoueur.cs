@@ -247,7 +247,7 @@ namespace LoupGarou.Ecran
             for (int i = 0; i < n; i++)
             {
                 var cadre = new Rect(gauche + i * (l + ecart), zone.y, l, h);
-                DessinCarte.Retournee(cadre, etat.Cartes[i], animations.Face(i), animations.Perte(i));
+                DessinCarte.Retournee(cadre, etat.Cartes[i], animations.Face(i), animations.Perte(i), main.Verrouille);
                 // Dès que le doigt se pose : s'il glisse un peu avant de se lever, la carte se retourne quand même.
                 var e = Event.current;
                 if (e.type != EventType.MouseDown || !cadre.Contains(e.mousePosition)) continue;
@@ -280,8 +280,10 @@ namespace LoupGarou.Ecran
 
             // Ce bouton existe chez tous les joueurs, même sans note : le voir n'apprend rien aux voisins.
             const float quitter = 36, notes = 58;
-            var boutonNotes = new Rect(x, zone.yMax - quitter - ecart - notes, large, notes);
-            if (GUI.Button(boutonNotes, "Mes notes", new GUIStyle(Theme.Principal) { fontSize = 24 }))
+            float rang = zone.yMax - quitter - ecart - notes;
+            DessinerCadenas(new Rect(x, rang, notes, notes));
+            var boutonNotes = new Rect(x + notes + ecart, rang, large - notes - ecart, notes);
+            if (GUI.Button(boutonNotes, "Mes notes", new GUIStyle(Theme.Principal) { fontSize = 20, padding = new RectOffset(4, 4, 4, 4) }))
                 main.ToucherNotes();
             // Après chaque annonce, chez tout le monde : elle invite à relire, sans dire à qui cela sert.
             if (main.NotesARelire)
@@ -298,6 +300,18 @@ namespace LoupGarou.Ecran
                     confirmer ? "Touche encore" : "Quitter la salle", new GUIStyle(GUI.skin.button) { fontSize = 16 })) return false;
             finConfirmation = confirmer ? 0 : Time.realtimeSinceStartup + 3;
             return confirmer;
+        }
+
+        /// <summary>Fermé (en ocre), il empêche de retourner une carte par erreur. Présent chez tous les joueurs.</summary>
+        void DessinerCadenas(Rect zone)
+        {
+            bool ferme = main.Verrouille;
+            if (GUI.Toggle(zone, ferme, GUIContent.none, GUI.skin.button) != ferme) main.ToucherCadenas();
+            var avant = GUI.color;
+            GUI.color = Theme.Teinte(ferme ? Theme.Noir : Theme.Creme);
+            float h = zone.height * 0.7f, l = h * 96 / 104;
+            GUI.DrawTexture(new Rect(zone.center.x - l / 2, zone.center.y - h / 2, l, h), Theme.Cadenas(ferme));
+            GUI.color = avant;
         }
 
         /// <summary>Le vainqueur, puis les cartes de tout le monde, face visible.</summary>

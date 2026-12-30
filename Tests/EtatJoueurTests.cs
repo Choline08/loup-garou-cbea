@@ -240,4 +240,41 @@ public class CartesEnMainTests
         main.Actualiser(Etat(MomentPartie.Jour));
         Assert.That(main.EstVisible(1), Is.False);
     }
+
+    [Test]
+    public void Le_cadenas_ferme_recache_les_cartes_et_empeche_de_les_retourner()
+    {
+        main.Toucher(0);
+        main.ToucherCadenas();
+        Assert.That((main.Verrouille, main.EstVisible(0)), Is.EqualTo((true, false)));
+        main.Toucher(0);
+        main.Toucher(1);
+        Assert.That((main.EstVisible(0), main.EstVisible(1)), Is.EqualTo((false, false)));
+        main.ToucherCadenas();
+        Assert.That((main.Verrouille, main.EstVisible(0)), Is.EqualTo((false, false)));
+        main.Toucher(0);
+        Assert.That(main.EstVisible(0), Is.True);
+    }
+
+    [Test]
+    public void Le_cadenas_reste_ferme_apres_la_nuit_et_apres_une_coupure()
+    {
+        main.ToucherCadenas();
+        foreach (var suite in new[] { new EtatJoueur(MomentPartie.Nuit), null })
+        {
+            main.Actualiser(suite);
+            main.Actualiser(Etat(MomentPartie.Jour));
+            main.Toucher(0);
+            Assert.That((main.Verrouille, main.EstVisible(0)), Is.EqualTo((true, false)));
+        }
+    }
+
+    [Test]
+    public void Le_cadenas_ne_cache_ni_les_cartes_perdues_ni_les_notes()
+    {
+        main.ToucherCadenas();
+        main.Actualiser(Etat(MomentPartie.Jour, pouvoirPerdu: true));
+        main.ToucherNotes();
+        Assert.That((main.EstVisible(0), main.EstVisible(1), main.NotesVisibles), Is.EqualTo((false, true, true)));
+    }
 }

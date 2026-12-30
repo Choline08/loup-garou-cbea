@@ -204,6 +204,12 @@ namespace LoupGarou.Salon
         public bool NotesARelire => Etat != null && Etat.Annonce > annonceLue;
         int annonceLue;
 
+        /// <summary>
+        /// Le cadenas du joueur : fermé, toucher une carte ne la retourne plus. Il reste comme le joueur l'a
+        /// laissé, même après une nuit, un vote ou une coupure de connexion.
+        /// </summary>
+        public bool Verrouille { get; private set; }
+
         public EtatJoueur Etat { get; private set; }
 
         /// <summary>À appeler avec le dernier état reçu du MJ (null si aucune partie n'est en cours).</summary>
@@ -217,9 +223,16 @@ namespace LoupGarou.Salon
             else revelees.RemoveWhere(i => i >= etat.Cartes.Count || etat.Cartes[i].Perdue);
         }
 
+        /// <summary>Ferme ou ouvre le cadenas. En le fermant, les cartes encore secrètes se recachent.</summary>
+        public void ToucherCadenas()
+        {
+            Verrouille = !Verrouille;
+            if (Verrouille) revelees.Clear();
+        }
+
         public void Toucher(int carte)
         {
-            if (Etat == null || carte < 0 || carte >= Etat.Cartes.Count || Etat.Cartes[carte].Perdue) return;
+            if (Verrouille || Etat == null || carte < 0 || carte >= Etat.Cartes.Count || Etat.Cartes[carte].Perdue) return;
             if (!revelees.Remove(carte)) revelees.Add(carte);
         }
 

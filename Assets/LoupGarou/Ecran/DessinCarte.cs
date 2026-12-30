@@ -98,7 +98,7 @@ namespace LoupGarou.Ecran
         /// La carte d'un joueur pendant qu'elle se retourne (face : 0 de dos, 1 de face) puis,
         /// si elle est perdue, pendant qu'elle se déchire (perte : 0 intacte, 1 déchirée).
         /// </summary>
-        public static void Retournee(Rect cadre, CarteJoueur carte, float face, float perte)
+        public static void Retournee(Rect cadre, CarteJoueur carte, float face, float perte, bool verrouillee)
         {
             // Au milieu du mouvement, la carte est vue par la tranche : on change alors de côté.
             face = Doux(face);
@@ -106,7 +106,7 @@ namespace LoupGarou.Ecran
             if (perte > 0) cadre.x += Mathf.Sin(perte * 45) * (1 - perte) * cadre.width * 0.025f;
             var avant = Agrandir(cadre.center, largeur, 1);
             if (face > 0.5f) GrandeFace(cadre, carte, perte);
-            else Dos(cadre, carte.Etiquette);
+            else Dos(cadre, carte.Etiquette, verrouillee);
             GUI.matrix = avant;
         }
 
@@ -123,13 +123,13 @@ namespace LoupGarou.Ecran
         }
 
         /// <summary>Le même dos pour tous les joueurs : il ne doit rien laisser deviner.</summary>
-        public static void Dos(Rect cadre, string etiquette)
+        static void Dos(Rect cadre, string etiquette, bool verrouillee)
         {
             float h = cadre.height, cote = Mathf.Min(cadre.width * 0.98f, h * 0.84f);
             Fond(cadre, Theme.Noir);
             Image(new Rect(cadre.center.x - cote / 2, cadre.y + (h * 0.85f - cote) / 2, cote, cote), "dos");
             Titre(new Rect(cadre.x, cadre.y + h * 0.85f, cadre.width, h * 0.085f), etiquette, h * 0.08f, Theme.Creme);
-            Texte(new Rect(cadre.x, cadre.y + h * 0.935f, cadre.width, h * 0.05f), "Touche pour voir", h * 0.042f, Theme.Ocre);
+            Texte(new Rect(cadre.x, cadre.y + h * 0.935f, cadre.width, h * 0.05f), verrouillee ? "Verrouillée" : "Touche pour voir", h * 0.042f, Theme.Ocre);
         }
 
         /// <summary>L'image seule d'une carte. Rien si elle manque : le nom et le texte suffisent pour jouer.</summary>
