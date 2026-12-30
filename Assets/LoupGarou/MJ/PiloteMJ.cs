@@ -243,6 +243,12 @@ namespace LoupGarou.MJ
         /// <summary>Carte que la Voyante vient de regarder, à montrer en plein écran (ou null).</summary>
         public DefinitionCarte CarteAMontrer { get; private set; }
 
+        /// <summary>
+        /// Ce que le Renard vient de flairer, à lui montrer : de la validation du MJ jusqu'à « Suivant ». Null sinon.
+        /// </summary>
+        public Flair ReponseAuRenard =>
+            Phase == Phase.Nuit && InfoAMontrer != null && EtapeCourante?.Role.Id == IdsCartes.Renard ? Partie.Flairs.LastOrDefault() : null;
+
         /// <summary>Joueur dont la Voyante regarde la carte.</summary>
         public Joueur JoueurRegarde { get; private set; }
 
@@ -545,8 +551,8 @@ namespace LoupGarou.MJ
                 case IdsCartes.LoupBlanc: Nuit.LoupBlancAttaque(cible); break;
                 case IdsCartes.Renard:
                     InfoAMontrer = Nuit.RenardFlaire(cible)
-                        ? $"Fais signe au Renard : OUI, il y a au moins un loup autour de {cible}."
-                        : $"Fais signe au Renard : NON, aucun loup autour de {cible}. Il perd son flair.";
+                        ? $"Réponse au Renard : OUI, il y a au moins un loup autour de {cible}."
+                        : $"Réponse au Renard : NON, aucun loup autour de {cible}. Il perd son flair.";
                     break;
                 case IdsCartes.Voyante:
                     var vue = Nuit.VoyanteRegarde(cible);

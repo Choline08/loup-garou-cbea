@@ -153,8 +153,10 @@ Variante classique par défaut, « Version Double Cartes » comme nom affiché d
 2 cartes mises de côté par le MJ pour le Voleur (`PreparationPartie.MettreDeCote`, testé dans
 `Tests/CartesDuVoleurTests.cs`). Guide : [docs/etape-16-preparation.md](docs/etape-16-preparation.md).
 
-## Étape 17 : le Fossoyeur choisit sur son téléphone
+## Étape 17 : le Fossoyeur et le Renard sur leur téléphone
 
 Le système du Voleur sert maintenant aux deux rôles : `PiloteMJ.CartesAuChoix` donne les cartes proposées par l'étape en
-cours, `OffreCartes` et `ChoixCarteJoueur` (dans `Salon/VoleurJoueur.cs`) circulent entre le MJ et le joueur. Tests :
-`Tests/FossoyeurSurTelephoneTests.cs`. Guide : [docs/etape-17-fossoyeur-telephone.md](docs/etape-17-fossoyeur-telephone.md).
+cours, `OffreCartes` et `ChoixCarteJoueur` (dans `Salon/VoleurJoueur.cs`) circulent entre le MJ et le joueur. La réponse
+au Renard (`PiloteMJ.ReponseAuRenard`, `ReponseNuit`) s'affiche chez lui seul, jusqu'à « Suivant ». Tests :
+`FossoyeurSurTelephoneTests.cs` et `RenardSurTelephoneTests.cs`. Guide :
+[docs/etape-17-fossoyeur-renard-telephone.md](docs/etape-17-fossoyeur-renard-telephone.md).

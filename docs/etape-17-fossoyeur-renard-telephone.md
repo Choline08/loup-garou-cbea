@@ -1,6 +1,8 @@
-# Étape 17 : le Fossoyeur choisit sur son téléphone
+# Étape 17 : le Fossoyeur et le Renard sur leur téléphone
 
-Demande de Coline du 30 décembre 2026 : le même système que pour le Voleur (étape 8).
+Demandes de Coline du 30 décembre 2026.
+
+## Le Fossoyeur choisit, comme le Voleur (étape 8)
 
 | Ce que tu fais | Ce que tu dois voir |
 | --- | --- |
@@ -8,6 +10,15 @@ Demande de Coline du 30 décembre 2026 : le même système que pour le Voleur (�
 | Fossoyeur : touche une carte, puis **Confirmer mon choix** | Fossoyeur : « Le MJ a ton choix ». MJ : « … veut déterrer la carte … » |
 | MJ : **Valider : il déterre ce Pouvoir** | MJ : le rôle suivant. Fossoyeur : « Le village dort » |
 | MJ : termine la nuit | Fossoyeur : le Pouvoir déterré est dans « Mes notes » |
+
+## Le Renard lit sa réponse
+
+| Ce que tu fais | Ce que tu dois voir |
+| --- | --- |
+| MJ : choisis le joueur désigné par le Renard, puis valide | Renard : « Tu as flairé un loup » ou « Tu perds ton flair ». Les autres : rien ne change |
+| MJ : laisse-lui le temps de lire, puis touche **Suivant** | Renard : « Le village dort » |
+
+Il retrouve la réponse dans « Mes notes » au réveil. Sans téléphone connecté, l'écran du MJ dit de répondre par un signe.
 
 ## Bon à savoir
 

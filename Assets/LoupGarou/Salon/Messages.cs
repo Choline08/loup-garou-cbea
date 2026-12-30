@@ -46,11 +46,11 @@ namespace LoupGarou.Salon
     public static class Messages
     {
         /// <summary>À augmenter à chaque changement de format.</summary>
-        public const byte Version = 7;
+        public const byte Version = 8;
 
         public const int TailleMax = 8192;
         const int ListeMax = 64;
-        const byte DrapeauMaire = 1, DrapeauNeVotePlus = 2, DrapeauScrutin = 4, DrapeauResultat = 8, DrapeauOffre = 16, DrapeauFin = 32;
+        const byte DrapeauMaire = 1, DrapeauNeVotePlus = 2, DrapeauScrutin = 4, DrapeauResultat = 8, DrapeauOffre = 16, DrapeauFin = 32, DrapeauReponse = 64;
         const byte DrapeauElection = 1, DrapeauAVote = 2, DrapeauAbstention = 4;
 
         enum Genre : byte { Demande = 1, Etat = 2, Refus = 3, Joueur = 4, Bulletin = 5, ChoixCarte = 6 }
@@ -85,7 +85,8 @@ namespace LoupGarou.Salon
                                         | (j.Scrutin != null ? DrapeauScrutin : 0)
                                         | (j.Resultat != null ? DrapeauResultat : 0)
                                         | (j.Offre != null ? DrapeauOffre : 0)
-                                        | (j.Fin != null ? DrapeauFin : 0)));
+                                        | (j.Fin != null ? DrapeauFin : 0)
+                                        | (j.Reponse != null ? DrapeauReponse : 0)));
                     sortie.Write(j.Annonce);
                     sortie.Write(j.Connu);
                     EcrireCartes(sortie, j.Cartes);
@@ -104,6 +105,11 @@ namespace LoupGarou.Salon
                         sortie.Write(j.Offre.Refus);
                         sortie.Write(j.Offre.Recu);
                         EcrireCartes(sortie, j.Offre.Cartes);
+                    }
+                    if (j.Reponse != null)
+                    {
+                        sortie.Write(j.Reponse.Titre);
+                        sortie.Write(j.Reponse.Texte);
                     }
                     if (j.Fin != null)
                     {
@@ -239,6 +245,9 @@ namespace LoupGarou.Salon
                 offre = new OffreCartes(question, refus, proposees, recu);
             }
 
+            ReponseNuit reponse = null;
+            if ((drapeaux & DrapeauReponse) != 0) reponse = new ReponseNuit(entree.ReadString(), entree.ReadString());
+
             FinPartie fin = null;
             if ((drapeaux & DrapeauFin) != 0)
             {
@@ -271,7 +280,7 @@ namespace LoupGarou.Salon
                     (vote & DrapeauAbstention) != 0);
             }
             return new EtatJoueur(moment, cartes, notes,
-                (drapeaux & DrapeauMaire) != 0, (drapeaux & DrapeauNeVotePlus) != 0, scrutin, resultat, offre, annonce, fin, connu);
+                (drapeaux & DrapeauMaire) != 0, (drapeaux & DrapeauNeVotePlus) != 0, scrutin, resultat, offre, annonce, fin, connu, reponse);
         }
     }
 }

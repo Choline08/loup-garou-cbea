@@ -790,6 +790,10 @@ namespace LoupGarou.Ecran
             if (pilote.InfoAMontrer != null)
             {
                 GUILayout.Label(pilote.InfoAMontrer, titre);
+                if (pilote.ReponseAuRenard != null)
+                    GUILayout.Label(ATelephone(e)
+                        ? "La réponse s'affiche sur son téléphone. Laisse-lui le temps de la lire, puis touche « Suivant » : elle disparaîtra."
+                        : "Son téléphone n'est pas connecté : réponds-lui par un signe de la tête.");
                 if (BoutonPrincipal("Suivant")) pilote.Continuer();
             }
             else
@@ -883,7 +887,7 @@ namespace LoupGarou.Ecran
             if (!pilote.PeutChoisirSurTelephone) return false;
             if (pilote.JoueurQuiChoisit != null)
                 GUILayout.Label($"{pilote.JoueurQuiChoisit} choisit sur son téléphone…", encadre);
-            else if (salleMJ.Salle.Joueurs.Any(j => j.EstConnecte && e.Joueurs.Any(v => v.Pseudo == j.Pseudo)))
+            else if (ATelephone(e))
             {
                 GUILayout.Label($"Quand tout le village a les yeux fermés, réveille le {e.Role.Nom}, puis :", petit);
                 if (BoutonPrincipal("Envoyer les cartes sur son téléphone")) pilote.FaireChoisirSurTelephone();
@@ -891,6 +895,9 @@ namespace LoupGarou.Ecran
             GUILayout.Label("Ou saisis son choix toi-même :", petit);
             return false;
         }
+
+        /// <summary>Le joueur réveillé a son téléphone connecté à la salle.</summary>
+        bool ATelephone(EtapeReveil e) => salleMJ.Salle.Joueurs.Any(j => j.EstConnecte && e.Joueurs.Any(v => v.Pseudo == j.Pseudo));
 
         void DessinerCarteAMontrer(float largeur, float hauteur)
         {

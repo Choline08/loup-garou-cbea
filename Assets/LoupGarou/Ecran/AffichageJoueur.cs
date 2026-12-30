@@ -132,7 +132,7 @@ namespace LoupGarou.Ecran
 
         /// <summary>
         /// Décor sombre : les écrans ne doivent pas éclairer la pièce. Le même pour tous, sauf pour le
-        /// Voleur ou le Fossoyeur quand le MJ l'a réveillé.
+        /// Voleur, le Fossoyeur ou le Renard quand le MJ l'a réveillé.
         /// </summary>
         void DessinerNuit(float largeur, float hauteur, float opacite)
         {
@@ -141,6 +141,15 @@ namespace LoupGarou.Ecran
             if (vol.Offre != null && animations.Nuit >= 1)
             {
                 DessinerChoixDeCarte(new Rect(Marge, Marge, largeur - 2 * Marge, hauteur - 2 * Marge), gris);
+                return;
+            }
+            var reponse = main.Etat?.Reponse;
+            if (reponse != null && animations.Nuit >= 1)
+            {
+                float y = hauteur * 0.3f, l = largeur - 2 * Marge;
+                DessinCarte.Titre(new Rect(Marge, y, l, 70), reponse.Titre, 48, gris);
+                DessinCarte.Texte(new Rect(Marge, y + 78, l, 76), reponse.Texte, 28, gris);
+                DessinCarte.Texte(new Rect(Marge, y + 166, l, 40), "Ensuite, ferme les yeux et écoute le MJ.", 22, gris);
                 return;
             }
             DessinCarte.Titre(new Rect(Marge, hauteur * 0.32f, largeur - 2 * Marge, 80), "Le village dort", 56, gris);
