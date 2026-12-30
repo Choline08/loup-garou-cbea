@@ -105,7 +105,7 @@ namespace LoupGarou.Ecran
             salleMJ.Salle = new SalleAttente(preparation);
             salleMJ.EtatPour = j => pilote == null ? null : EtatJoueur.Pour(pilote, j.Pseudo);
             salleMJ.SurBulletin = (j, bulletin) => { if (pilote != null) bulletin.Deposer(pilote, j.Pseudo); };
-            salleMJ.SurChoixVoleur = (j, vol) => { if (pilote != null) vol.Deposer(pilote, j.Pseudo); };
+            salleMJ.SurChoixCarte = (j, vol) => { if (pilote != null) vol.Deposer(pilote, j.Pseudo); };
         }
 
         void Update()
@@ -808,7 +808,7 @@ namespace LoupGarou.Ecran
                         BoutonsValiderOuPasser();
                         break;
                     case TypeSaisie.CarteHorsJeu:
-                        if (DessinerChoixDuVoleur(e)) break;
+                        if (DessinerChoixSurTelephone(e)) break;
                         var cartes = pilote.CartesPourLeVoleur;
                         if (cartes.Count == 0) GUILayout.Label("Aucune carte hors jeu ne peut être prise.");
                         else
@@ -821,6 +821,7 @@ namespace LoupGarou.Ecran
                         if (Bouton("Le Voleur garde sa carte")) pilote.PasserEtape();
                         break;
                     case TypeSaisie.CartePerdue:
+                        if (DessinerChoixSurTelephone(e)) break;
                         var perdues = pilote.Partie.PouvoirsADeterrer.ToList();
                         int choisie = Grille(choix.Carte == null ? -1 : perdues.IndexOf(choix.Carte), perdues.Select(c => c.Nom).ToArray(), 2);
                         choix.Carte = choisie >= 0 && choisie < perdues.Count ? perdues[choisie] : null;
@@ -860,29 +861,32 @@ namespace LoupGarou.Ecran
         }
 
         /// <summary>
-        /// Le Voleur choisit sur son téléphone ; le MJ valide. Renvoie faux tant qu'aucun choix n'est
+        /// Le Voleur ou le Fossoyeur choisit sur son téléphone ; le MJ valide. Renvoie faux tant qu'aucun choix n'est
         /// arrivé : le MJ peut alors le saisir lui-même.
         /// </summary>
-        bool DessinerChoixDuVoleur(EtapeReveil e)
+        bool DessinerChoixSurTelephone(EtapeReveil e)
         {
-            var recu = pilote.ChoixDuVoleur;
+            bool deterrer = PiloteMJ.Saisie(e) == TypeSaisie.CartePerdue;
+            var recu = pilote.ChoixRecu;
             if (recu != null)
             {
-                var voleur = pilote.VoleurQuiChoisit;
-                GUILayout.Label(recu.Carte != null ? $"{voleur} veut prendre la carte {recu.Carte.Nom}." : $"{voleur} veut garder sa carte Voleur.", titre);
+                var joueur = pilote.JoueurQuiChoisit;
+                GUILayout.Label(recu.Carte != null ? $"{joueur} veut {(deterrer ? "déterrer" : "prendre")} la carte {recu.Carte.Nom}."
+                    : deterrer ? $"{joueur} préfère attendre une autre nuit." : $"{joueur} veut garder sa carte Voleur.", titre);
                 if (recu.Carte != null) Vignette(recu.Carte, 112);
-                if (BoutonPrincipal(recu.Carte != null ? "Valider l'échange" : "Valider : il n'y a pas d'échange"))
-                    pilote.ValiderChoixDuVoleur();
-                if (Bouton("Faire rechoisir le Voleur")) pilote.FaireChoisirLeVoleur();
+                if (BoutonPrincipal(deterrer ? recu.Carte != null ? "Valider : il déterre ce Pouvoir" : "Valider : il attend"
+                        : recu.Carte != null ? "Valider l'échange" : "Valider : il n'y a pas d'échange"))
+                    pilote.ValiderChoixRecu();
+                if (Bouton($"Faire rechoisir le {e.Role.Nom}")) pilote.FaireChoisirSurTelephone();
                 return true;
             }
-            if (pilote.CartesPourLeVoleur.Count == 0) return false;
-            if (pilote.VoleurQuiChoisit != null)
-                GUILayout.Label($"{pilote.VoleurQuiChoisit} choisit sur son téléphone…", encadre);
+            if (!pilote.PeutChoisirSurTelephone) return false;
+            if (pilote.JoueurQuiChoisit != null)
+                GUILayout.Label($"{pilote.JoueurQuiChoisit} choisit sur son téléphone…", encadre);
             else if (salleMJ.Salle.Joueurs.Any(j => j.EstConnecte && e.Joueurs.Any(v => v.Pseudo == j.Pseudo)))
             {
-                GUILayout.Label("Quand tout le village a les yeux fermés, réveille le Voleur, puis :", petit);
-                if (BoutonPrincipal("Envoyer les cartes sur son téléphone")) pilote.FaireChoisirLeVoleur();
+                GUILayout.Label($"Quand tout le village a les yeux fermés, réveille le {e.Role.Nom}, puis :", petit);
+                if (BoutonPrincipal("Envoyer les cartes sur son téléphone")) pilote.FaireChoisirSurTelephone();
             }
             GUILayout.Label("Ou saisis son choix toi-même :", petit);
             return false;

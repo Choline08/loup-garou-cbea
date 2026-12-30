@@ -152,3 +152,9 @@ Variante classique par défaut, « Version Double Cartes » comme nom affiché d
 (ordre de `CatalogueCartes.Toutes`), bouton Réinitialiser, minimum de joueurs selon la variante (`Partie.JoueursMin`) et
 2 cartes mises de côté par le MJ pour le Voleur (`PreparationPartie.MettreDeCote`, testé dans
 `Tests/CartesDuVoleurTests.cs`). Guide : [docs/etape-16-preparation.md](docs/etape-16-preparation.md).
+
+## Étape 17 : le Fossoyeur choisit sur son téléphone
+
+Le système du Voleur sert maintenant aux deux rôles : `PiloteMJ.CartesAuChoix` donne les cartes proposées par l'étape en
+cours, `OffreCartes` et `ChoixCarteJoueur` (dans `Salon/VoleurJoueur.cs`) circulent entre le MJ et le joueur. Tests :
+`Tests/FossoyeurSurTelephoneTests.cs`. Guide : [docs/etape-17-fossoyeur-telephone.md](docs/etape-17-fossoyeur-telephone.md).

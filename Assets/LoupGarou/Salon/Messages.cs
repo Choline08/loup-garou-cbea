@@ -46,14 +46,14 @@ namespace LoupGarou.Salon
     public static class Messages
     {
         /// <summary>À augmenter à chaque changement de format.</summary>
-        public const byte Version = 6;
+        public const byte Version = 7;
 
         public const int TailleMax = 8192;
         const int ListeMax = 64;
         const byte DrapeauMaire = 1, DrapeauNeVotePlus = 2, DrapeauScrutin = 4, DrapeauResultat = 8, DrapeauOffre = 16, DrapeauFin = 32;
         const byte DrapeauElection = 1, DrapeauAVote = 2, DrapeauAbstention = 4;
 
-        enum Genre : byte { Demande = 1, Etat = 2, Refus = 3, Joueur = 4, Bulletin = 5, Voleur = 6 }
+        enum Genre : byte { Demande = 1, Etat = 2, Refus = 3, Joueur = 4, Bulletin = 5, ChoixCarte = 6 }
 
         public static byte[] Ecrire(object message)
         {
@@ -100,6 +100,8 @@ namespace LoupGarou.Salon
                     }
                     if (j.Offre != null)
                     {
+                        sortie.Write(j.Offre.Question);
+                        sortie.Write(j.Offre.Refus);
                         sortie.Write(j.Offre.Recu);
                         EcrireCartes(sortie, j.Offre.Cartes);
                     }
@@ -127,8 +129,8 @@ namespace LoupGarou.Salon
                     sortie.Write(b.Scrutin);
                     sortie.Write(b.Choix);
                     break;
-                case ChoixVoleurJoueur v:
-                    sortie.Write((byte)Genre.Voleur);
+                case ChoixCarteJoueur v:
+                    sortie.Write((byte)Genre.ChoixCarte);
                     sortie.Write(v.Carte);
                     break;
                 default:
@@ -187,8 +189,8 @@ namespace LoupGarou.Salon
                         return LireJoueur(entree);
                     case Genre.Bulletin:
                         return new BulletinJoueur(entree.ReadInt32(), entree.ReadString());
-                    case Genre.Voleur:
-                        return new ChoixVoleurJoueur(entree.ReadString());
+                    case Genre.ChoixCarte:
+                        return new ChoixCarteJoueur(entree.ReadString());
                     default:
                         return null;
                 }
@@ -227,13 +229,14 @@ namespace LoupGarou.Salon
                 resultat = new ResultatJoueur(numero, titre, lignes);
             }
 
-            OffreVoleur offre = null;
+            OffreCartes offre = null;
             if ((drapeaux & DrapeauOffre) != 0)
             {
+                string question = entree.ReadString(), refus = entree.ReadString();
                 bool recu = entree.ReadBoolean();
                 var proposees = LireCartes(entree);
                 if (proposees == null) return null;
-                offre = new OffreVoleur(proposees, recu);
+                offre = new OffreCartes(question, refus, proposees, recu);
             }
 
             FinPartie fin = null;

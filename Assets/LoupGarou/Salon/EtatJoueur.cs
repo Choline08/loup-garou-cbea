@@ -45,7 +45,7 @@ namespace LoupGarou.Salon
     /// <summary>
     /// Envoyé par le MJ à un seul joueur : ses propres cartes et ses informations privées.
     /// La nuit, le message ne contient rien d'autre que « c'est la nuit », sauf pour le Voleur
-    /// pendant qu'il choisit sa carte.
+    /// et le Fossoyeur pendant qu'ils choisissent leur carte.
     /// </summary>
     public sealed class EtatJoueur
     {
@@ -69,8 +69,8 @@ namespace LoupGarou.Salon
         /// <summary>Le nombre de voix du dernier vote, si cette partie le montre, ou null.</summary>
         public ResultatJoueur Resultat { get; }
 
-        /// <summary>Les cartes que le Voleur peut prendre. Null pour tous les autres, et hors de son tour.</summary>
-        public OffreVoleur Offre { get; }
+        /// <summary>Les cartes que le Voleur ou le Fossoyeur peut prendre. Null pour tous les autres, et hors de son tour.</summary>
+        public OffreCartes Offre { get; }
 
         /// <summary>
         /// Numéro de la dernière annonce faite au village (0 avant la première). Le même pour tous : le
@@ -85,7 +85,7 @@ namespace LoupGarou.Salon
 
         public EtatJoueur(MomentPartie moment, IEnumerable<CarteJoueur> cartes = null, IEnumerable<string> notes = null,
             bool estMaire = false, bool neVotePlus = false, ScrutinJoueur scrutin = null,
-            ResultatJoueur resultat = null, OffreVoleur offre = null, int annonce = 0, FinPartie fin = null,
+            ResultatJoueur resultat = null, OffreCartes offre = null, int annonce = 0, FinPartie fin = null,
             string connu = null)
         {
             Moment = moment;
@@ -111,7 +111,7 @@ namespace LoupGarou.Salon
             if (joueur == null) return null;
 
             var moment = MomentDe(pilote);
-            if (moment == MomentPartie.Nuit) return new EtatJoueur(moment, offre: OffreVoleur.Pour(pilote, joueur));
+            if (moment == MomentPartie.Nuit) return new EtatJoueur(moment, offre: OffreCartes.Pour(pilote, joueur));
 
             // Les cartes se perdent dans l'ordre Pouvoir puis Race ; à l'écran, la Race vient en premier.
             var cartes = joueur.Cartes.OrderBy(c => c.Definition.Type)

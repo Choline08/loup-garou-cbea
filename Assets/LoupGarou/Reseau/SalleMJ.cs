@@ -36,7 +36,7 @@ namespace LoupGarou.Reseau
         public Action<JoueurSalon, BulletinJoueur> SurBulletin { get; set; }
 
         /// <summary>Appelé quand le téléphone du Voleur envoie la carte choisie.</summary>
-        public Action<JoueurSalon, ChoixVoleurJoueur> SurChoixVoleur { get; set; }
+        public Action<JoueurSalon, ChoixCarteJoueur> SurChoixCarte { get; set; }
 
         public string Code { get; private set; }
         public bool Ouverte => Code != null;
@@ -113,10 +113,10 @@ namespace LoupGarou.Reseau
                 if (votant != null) SurBulletin?.Invoke(votant, bulletin);
                 return;
             }
-            if (message is ChoixVoleurJoueur vol)
+            if (message is ChoixCarteJoueur vol)
             {
                 var voleur = Salle.ParConnexion(expediteur);
-                if (voleur != null) SurChoixVoleur?.Invoke(voleur, vol);
+                if (voleur != null) SurChoixCarte?.Invoke(voleur, vol);
                 return;
             }
             if (!(message is DemandeEntree demande)) return;

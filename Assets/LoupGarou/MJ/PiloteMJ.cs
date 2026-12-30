@@ -71,12 +71,12 @@ namespace LoupGarou.MJ
         public bool Infecter { get; set; }
     }
 
-    /// <summary>Ce que le Voleur a choisi sur son téléphone, avant la validation du MJ.</summary>
-    public sealed class ChoixVoleur
+    /// <summary>Ce que le Voleur ou le Fossoyeur a choisi sur son téléphone, avant la validation du MJ.</summary>
+    public sealed class ChoixDeCarte
     {
-        /// <summary>La carte à prendre, ou null s'il garde la sienne.</summary>
+        /// <summary>La carte à prendre, ou null s'il garde la sienne (Voleur) ou attend (Fossoyeur).</summary>
         public DefinitionCarte Carte { get; }
-        internal ChoixVoleur(DefinitionCarte carte) { Carte = carte; }
+        internal ChoixDeCarte(DefinitionCarte carte) { Carte = carte; }
     }
 
     /// <summary>
@@ -185,13 +185,13 @@ namespace LoupGarou.MJ
             var partie = Partie.Memoriser();
             Phase phase = Phase, avantFin = phaseAvantFin;
             var vainqueur = Vainqueur;
-            bool distribuee = DistributionTerminee, appele = voleurAppele, ours = OursAGrogne, urneOuverte = ouverte, revelee = FinRevelee;
+            bool distribuee = DistributionTerminee, appele = cartesEnvoyees, ours = OursAGrogne, urneOuverte = ouverte, revelee = FinRevelee;
             int rang = dernierRangTraite, votes = VotesRestantsAujourdhui, debut = debutDeLaNuit;
             int? annonceDuVote = voteAnnonce;
             var info = InfoAMontrer;
             var carte = CarteAMontrer;
             var regarde = JoueurRegarde;
-            var vol = ChoixDuVoleur;
+            var vol = ChoixRecu;
             var aube = AubeProposee;
             var pertes = PertesDeLAube;
             var resultat = DernierResultat;
@@ -207,7 +207,7 @@ namespace LoupGarou.MJ
                 phaseAvantFin = avantFin;
                 Vainqueur = vainqueur;
                 DistributionTerminee = distribuee;
-                voleurAppele = appele;
+                cartesEnvoyees = appele;
                 OursAGrogne = ours;
                 ouverte = urneOuverte;
                 FinRevelee = revelee;
@@ -218,7 +218,7 @@ namespace LoupGarou.MJ
                 InfoAMontrer = info;
                 CarteAMontrer = carte;
                 JoueurRegarde = regarde;
-                ChoixDuVoleur = vol;
+                ChoixRecu = vol;
                 AubeProposee = aube;
                 PertesDeLAube = pertes;
                 DernierResultat = resultat;
@@ -267,8 +267,8 @@ namespace LoupGarou.MJ
                 JoueurRegarde = null;
                 AubeProposee = null;
                 DernierResultat = null;
-                voleurAppele = false;
-                ChoixDuVoleur = null;
+                cartesEnvoyees = false;
+                ChoixRecu = null;
                 Phase = Phase.Nuit;
             });
         }
@@ -405,54 +405,67 @@ namespace LoupGarou.MJ
             Partie.CartesHorsJeu.Where(c => Partie.Variante == Variante.Classique || c.Type == TypeCarte.Pouvoir)
                 .Distinct().ToList();
 
-        // --- Le Voleur choisit sur son téléphone, le MJ valide
+        /// <summary>Les cartes que propose l'étape en cours : hors jeu pour le Voleur, Pouvoirs perdus pour le Fossoyeur.</summary>
+        public IReadOnlyList<DefinitionCarte> CartesAuChoix
+        {
+            get
+            {
+                switch (Saisie(EtapeCourante))
+                {
+                    case TypeSaisie.CarteHorsJeu: return CartesPourLeVoleur;
+                    case TypeSaisie.CartePerdue: return Partie.PouvoirsADeterrer;
+                    default: return new List<DefinitionCarte>();
+                }
+            }
+        }
 
-        bool voleurAppele;
+        // --- Le Voleur et le Fossoyeur choisissent sur leur téléphone, le MJ valide
+
+        bool cartesEnvoyees;
 
         /// <summary>
         /// Le joueur qui doit choisir sur son téléphone, ou null. Il n'y en a un qu'entre le moment où le
-        /// MJ envoie les cartes et celui où il valide l'échange.
+        /// MJ envoie les cartes et celui où il valide le choix.
         /// </summary>
-        public Joueur VoleurQuiChoisit => voleurAppele && EstTourDuVoleur ? Partie.JoueurAvecCarte(IdsCartes.Voleur) : null;
+        public Joueur JoueurQuiChoisit => cartesEnvoyees && PeutChoisirSurTelephone ? EtapeCourante.Joueurs[0] : null;
 
         /// <summary>Le choix reçu du téléphone, que le MJ doit encore valider (null sinon).</summary>
-        public ChoixVoleur ChoixDuVoleur { get; private set; }
+        public ChoixDeCarte ChoixRecu { get; private set; }
 
-        bool EstTourDuVoleur => DistributionTerminee && Phase == Phase.Nuit
-                                && Saisie(EtapeCourante) == TypeSaisie.CarteHorsJeu;
+        /// <summary>C'est le tour d'un rôle qui choisit une carte, et il y en a au moins une à proposer.</summary>
+        public bool PeutChoisirSurTelephone => DistributionTerminee && Phase == Phase.Nuit && CartesAuChoix.Count > 0;
 
         /// <summary>
-        /// Le Voleur est réveillé : ses cartes au choix s'affichent sur son téléphone, et pas avant, car
+        /// Le Voleur ou le Fossoyeur est réveillé : ses cartes au choix s'affichent sur son téléphone, et pas avant, car
         /// un écran qui s'allume pendant que le village s'endort le trahirait. Sert aussi à le faire rechoisir.
         /// </summary>
-        public bool FaireChoisirLeVoleur()
+        public bool FaireChoisirSurTelephone()
         {
-            if (!EstTourDuVoleur) { Erreur = "Ce n'est pas le tour du Voleur."; return false; }
-            if (CartesPourLeVoleur.Count == 0) { Erreur = "Aucune carte hors jeu ne peut être prise."; return false; }
+            if (!PeutChoisirSurTelephone) { Erreur = "Aucune carte à faire choisir maintenant."; return false; }
             Erreur = null;
-            ChoixDuVoleur = null;
-            voleurAppele = true;
+            ChoixRecu = null;
+            cartesEnvoyees = true;
             return true;
         }
 
         /// <summary>
-        /// Choix envoyé par le téléphone de ce joueur (carte null = il garde la sienne). Rien n'est échangé
+        /// Choix envoyé par le téléphone de ce joueur (carte null = il garde la sienne, ou attend). Rien ne change
         /// avant la validation du MJ. Un choix refusé est ignoré ; un choix reçu ne change plus, sauf si le
-        /// MJ fait rechoisir le Voleur.
+        /// MJ fait rechoisir le joueur.
         /// </summary>
-        public bool RecevoirChoixDuVoleur(Joueur joueur, DefinitionCarte carte)
+        public bool RecevoirChoixDeCarte(Joueur joueur, DefinitionCarte carte)
         {
-            if (joueur == null || joueur != VoleurQuiChoisit || ChoixDuVoleur != null) return false;
-            if (carte != null && !CartesPourLeVoleur.Contains(carte)) return false;
-            ChoixDuVoleur = new ChoixVoleur(carte);
+            if (joueur == null || joueur != JoueurQuiChoisit || ChoixRecu != null) return false;
+            if (carte != null && !CartesAuChoix.Contains(carte)) return false;
+            ChoixRecu = new ChoixDeCarte(carte);
             return true;
         }
 
-        /// <summary>Le MJ accepte le choix reçu : l'échange a lieu et l'on passe au rôle suivant.</summary>
-        public bool ValiderChoixDuVoleur()
+        /// <summary>Le MJ accepte le choix reçu : il s'applique et l'on passe au rôle suivant.</summary>
+        public bool ValiderChoixRecu()
         {
-            if (VoleurQuiChoisit == null || ChoixDuVoleur == null) { Erreur = "Le Voleur n'a pas encore choisi."; return false; }
-            return ValiderEtape(new ChoixEtape { Carte = ChoixDuVoleur.Carte });
+            if (JoueurQuiChoisit == null || ChoixRecu == null) { Erreur = "Le joueur n'a pas encore choisi."; return false; }
+            return ValiderEtape(new ChoixEtape { Carte = ChoixRecu.Carte });
         }
 
         /// <summary>

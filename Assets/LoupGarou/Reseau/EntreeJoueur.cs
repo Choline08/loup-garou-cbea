@@ -71,7 +71,7 @@ namespace LoupGarou.Reseau
         }
 
         /// <summary>Envoie au MJ, et à lui seul, la carte choisie par le Voleur.</summary>
-        public void Voler(ChoixVoleurJoueur choix)
+        public void ChoisirCarte(ChoixCarteJoueur choix)
         {
             if (Etat != null && RelieAuMJ) Envoyer(NetworkManager.ServerClientId, choix);
         }
