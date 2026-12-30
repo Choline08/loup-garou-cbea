@@ -118,7 +118,7 @@ public class VoleurSurTelephoneTests
     [Test]
     public void En_classique_le_Voleur_voit_aussi_les_Races_sans_que_l_etiquette_le_dise()
     {
-        p = new PiloteMJ(new Partie(Variante.Classique, null, new[] { C.Voleur, C.LoupGarou, C.Voyante, C.Villageois, C.Villageois }
+        p = new PiloteMJ(new Partie(Variante.Classique, null, new[] { C.Voleur, C.LoupGarou, C.Voyante, C.Villageois, C.Villageois, C.Villageois }
             .Select((c, i) => new AttributionJoueur("J" + i, c)), new[] { C.LoupGarou, C.Chasseur }));
         p.TerminerDistribution();
         p.FaireChoisirLeVoleur();

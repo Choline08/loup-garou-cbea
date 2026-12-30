@@ -89,8 +89,10 @@ namespace LoupGarou.Moteur
     /// </summary>
     public sealed partial class Partie
     {
-        public const int JoueursMin = 5;
         public const int JoueursMax = 18;
+
+        /// <summary>Minimum fixé par Coline : 4 joueurs en CBEA (deux vies chacun), 6 en classique.</summary>
+        public static int JoueursMin(Variante variante) => variante == Variante.CBEA ? 4 : 6;
 
         public Variante Variante { get; }
         public OptionsPartie Options { get; }
@@ -170,8 +172,8 @@ namespace LoupGarou.Moteur
             horsJeu = cartesHorsJeu?.ToList() ?? new List<DefinitionCarte>();
 
             var liste = attributions.ToList();
-            if (liste.Count < JoueursMin || liste.Count > JoueursMax)
-                throw new RegleException($"Il faut entre {JoueursMin} et {JoueursMax} joueurs (ici {liste.Count}).");
+            if (liste.Count < JoueursMin(variante) || liste.Count > JoueursMax)
+                throw new RegleException($"Il faut entre {JoueursMin(variante)} et {JoueursMax} joueurs (ici {liste.Count}).");
 
             var joueurs = new List<Joueur>();
             for (int i = 0; i < liste.Count; i++)

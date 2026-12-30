@@ -305,9 +305,9 @@ public class VoteSecretTests
     public void Les_options_choisies_a_la_preparation_arrivent_dans_la_partie([Values] bool oui)
     {
         var prepa = new PreparationPartie { Variante = Variante.Classique };
-        foreach (var n in new[] { "A", "B", "C", "D", "E" }) prepa.AjouterJoueur(n);
+        foreach (var n in new[] { "A", "B", "C", "D", "E", "F" }) prepa.AjouterJoueur(n);
         prepa.ChangerQuantite(CatalogueCartes.LoupGarou, 1);
-        prepa.ChangerQuantite(CatalogueCartes.Villageois, 4);
+        prepa.ChangerQuantite(CatalogueCartes.Villageois, 5);
         prepa.Options.AbstentionPermise = oui;
         prepa.Options.VoixVisibles = oui;
         var options = prepa.Creer(new Random(1)).Options;

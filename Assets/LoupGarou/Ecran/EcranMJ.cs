@@ -24,6 +24,10 @@ namespace LoupGarou.Ecran
         string nouveauPseudo = "";
         int onglet;
         int ongletPreparation;
+
+        // Page ouverte depuis l'onglet Cartes, où le MJ choisit les 2 cartes du Voleur
+        bool choixDuVoleurOuvert;
+        Vector2 defilementDesCartes;
         Vector2 defilement;
         readonly GlisserDuDoigt doigt = new GlisserDuDoigt();
 
@@ -513,28 +517,70 @@ namespace LoupGarou.Ecran
         void DessinerChoixDesCartes()
         {
             var p = preparation;
+            if (choixDuVoleurOuvert && p.AvecVoleur) { DessinerCartesDuVoleur(); return; }
+            choixDuVoleurOuvert = false;
             // Dès le choix des cartes ; quand tout est prêt, le bas de l'écran le redit.
             if (p.AvertissementInfecte != null && !p.PeutLancer) GUILayout.Label("Attention : " + p.AvertissementInfecte, encadre);
             if (p.AvertissementLoupBlanc != null && !p.PeutLancer) GUILayout.Label("Attention : " + p.AvertissementLoupBlanc, encadre);
             int v = Grille(p.Variante == Variante.CBEA ? 0 : 1, new[] { "CBEA\nRace + Pouvoir", "Classique\nune carte" }, 2);
             p.Variante = v == 0 ? Variante.CBEA : Variante.Classique;
 
+            GUI.enabled = p.NombreCartes > 0;
+            if (Bouton("Réinitialiser")) p.ReinitialiserCartes();
+            GUI.enabled = true;
+
             int n = p.Pseudos.Count;
+            string enTrop = p.AvecVoleur ? "Sans compter les 2 cartes mises de côté pour le Voleur." : null;
             if (p.Variante == Variante.CBEA)
             {
                 Section($"Races : {p.NombreRaces} sur {n}");
                 TuilesDeCartes(TypeCarte.Race);
-                Section($"Pouvoirs : {p.NombrePouvoirs}, au moins {n}");
-                GUILayout.Label("Les pouvoirs en trop restent hors jeu.", petit);
+                Section($"Pouvoirs : {p.NombrePouvoirs}{(p.AvecVoleur ? " sur" : ", au moins")} {n}");
+                GUILayout.Label(enTrop ?? "Les pouvoirs en trop restent hors jeu.", petit);
                 TuilesDeCartes(TypeCarte.Pouvoir);
             }
             else
             {
-                Section($"Cartes : {p.NombreCartes}, au moins {n}");
-                GUILayout.Label("Les cartes en trop restent hors jeu.", petit);
+                Section($"Cartes : {p.NombreCartes}{(p.AvecVoleur ? " sur" : ", au moins")} {n}");
+                GUILayout.Label(enTrop ?? "Les cartes en trop restent hors jeu.", petit);
                 TuilesDeCartes(TypeCarte.Race);
                 TuilesDeCartes(TypeCarte.Pouvoir);
             }
+
+            if (!p.AvecVoleur) return;
+            Section(TitreCartesDuVoleur);
+            foreach (var carte in p.CartesDuVoleur.ToList())
+            {
+                GUILayout.BeginHorizontal(peau.box);
+                Vignette(carte, 56);
+                GUILayout.Label(carte.Nom, GUILayout.MinHeight(56));
+                if (GUILayout.Button("×", GUILayout.Width(52), GUILayout.Height(56))) p.RendreDuVoleur(carte);
+                GUILayout.EndHorizontal();
+            }
+            if (p.CartesDuVoleur.Count() < PreparationPartie.NombreCartesDuVoleur && BoutonPrincipal("Choisir les cartes du Voleur"))
+            {
+                choixDuVoleurOuvert = true;
+                defilementDesCartes = defilement;
+                defilement = Vector2.zero;
+            }
+        }
+
+        string TitreCartesDuVoleur =>
+            $"Cartes du Voleur : {preparation.CartesDuVoleur.Count()} sur {PreparationPartie.NombreCartesDuVoleur}";
+
+        /// <summary>Les mêmes tuiles que pour choisir les cartes, mais « + » met la carte de côté pour le Voleur.</summary>
+        void DessinerCartesDuVoleur()
+        {
+            Section(TitreCartesDuVoleur);
+            GUILayout.Label("Une carte mise de côté n'est pas distribuée. Si tu l'avais déjà choisie, elle est retirée des cartes principales.", petit);
+            bool fini = BoutonPrincipal("Terminé");
+            if (preparation.Variante == Variante.Classique) TuilesDeCartes(TypeCarte.Race, true);
+            TuilesDeCartes(TypeCarte.Pouvoir, true);
+            // Redit en bas une fois les 2 cartes choisies, pour ne pas avoir à remonter.
+            if (preparation.CartesDuVoleur.Count() == PreparationPartie.NombreCartesDuVoleur) fini |= BoutonPrincipal("Terminé");
+            if (!fini) return;
+            choixDuVoleurOuvert = false;
+            defilement = defilementDesCartes;
         }
 
         void DessinerOptions()
@@ -565,13 +611,13 @@ namespace LoupGarou.Ecran
 
         /// <summary>
         /// Trois cartes par ligne, pour en voir le plus possible : l'image avec un (i), qui ouvre le détail
-        /// du rôle, puis le nom et − quantité +.
+        /// du rôle, puis le nom et − quantité +. Pour le Voleur, la quantité est celle des cartes de côté.
         /// </summary>
-        void TuilesDeCartes(TypeCarte type)
+        void TuilesDeCartes(TypeCarte type, bool pourLeVoleur = false)
         {
             const int colonnes = 3;
             const float ecart = 6, image = 62, nom = 26, bouton = 44, bord = 3, chiffre = 24;
-            var cartes = preparation.CartesDisponibles.Where(c => c.Type == type).ToList();
+            var cartes = preparation.CartesDisponibles.Where(c => c.Type == type && (!pourLeVoleur || preparation.ConvientAuVoleur(c))).ToList();
             float hauteur = image + nom + bouton + 2 * bord + 2;
             for (int i = 0; i < cartes.Count; i += colonnes)
             {
@@ -580,7 +626,8 @@ namespace LoupGarou.Ecran
                 for (int k = i; k < Mathf.Min(i + colonnes, cartes.Count); k++)
                 {
                     var carte = cartes[k];
-                    int n = preparation.Quantite(carte);
+                    int deCote = preparation.QuantiteDeCote(carte);
+                    int n = pourLeVoleur ? deCote : preparation.Quantite(carte);
                     var t = new Rect(ligne.x + (k - i) * (l + ecart), ligne.y, l, hauteur);
                     // Les cartes choisies ressortent : bord orange et image éclairée.
                     DessinCarte.Fond(t, n > 0 ? Theme.Orange : Theme.Brun);
@@ -588,6 +635,12 @@ namespace LoupGarou.Ecran
                     var dessin = new Rect(t.x + bord, t.y + bord, l - 2 * bord, image);
                     DessinCarte.Image(dessin, carte.Id);
                     if (n == 0) DessinCarte.Fond(dessin, new Color(0, 0, 0, 0.5f));
+                    if (deCote > 0 && !pourLeVoleur)
+                    {
+                        var marque = new Rect(dessin.x, dessin.yMax - 24, dessin.width, 24);
+                        DessinCarte.Fond(marque, Theme.Rouge);
+                        DessinCarte.Texte(marque, deCote > 1 ? $"Voleur : {deCote}" : "Voleur", 17, Theme.Creme, true);
+                    }
                     var info = new Rect(dessin.xMax - 28, dessin.y + 3, 25, 25);
                     GUI.DrawTexture(info, Theme.Rond);
                     DessinCarte.Texte(info, "i", 19, Theme.Noir, true);
@@ -597,9 +650,17 @@ namespace LoupGarou.Ecran
                     float y = dessin.yMax + nom, x = t.x + bord + 1, b = (l - 2 * bord - 2 - chiffre) / 2;
                     DessinCarte.Texte(new Rect(x + b, y, chiffre, bouton), n.ToString(), 26, Theme.Creme, true);
                     GUI.enabled = n > 0;
-                    if (GUI.Button(new Rect(x, y, b, bouton), "−", signe)) preparation.ChangerQuantite(carte, -1);
-                    GUI.enabled = n < PreparationPartie.Maximum(carte);
-                    if (GUI.Button(new Rect(x + b + chiffre, y, b, bouton), "+", signe)) preparation.ChangerQuantite(carte, +1);
+                    if (GUI.Button(new Rect(x, y, b, bouton), "−", signe))
+                    {
+                        if (pourLeVoleur) preparation.RendreDuVoleur(carte);
+                        else preparation.ChangerQuantite(carte, -1);
+                    }
+                    GUI.enabled = pourLeVoleur ? preparation.PeutMettreDeCote(carte) : n < preparation.MaximumRestant(carte);
+                    if (GUI.Button(new Rect(x + b + chiffre, y, b, bouton), "+", signe))
+                    {
+                        if (pourLeVoleur) preparation.MettreDeCote(carte);
+                        else preparation.ChangerQuantite(carte, +1);
+                    }
                     GUI.enabled = true;
                 }
             }

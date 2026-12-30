@@ -368,12 +368,12 @@ public class AncienLoupBlancRenardFossoyeurTests
     {
         PreparationPartie Prepa(int joueurs, int loups)
         {
-            var p = new PreparationPartie();
+            var p = new PreparationPartie { Variante = Variante.CBEA };
             for (int i = 0; i < joueurs; i++) p.AjouterJoueur("J" + i);
             p.ChangerQuantite(C.LoupBlanc, 1);
             p.ChangerQuantite(C.LoupGarou, loups);
             p.ChangerQuantite(C.Villageois, joueurs - loups - 1);
-            foreach (var c in C.Toutes.Where(c => c.Type == TypeCarte.Pouvoir)) p.ChangerQuantite(c, 1);
+            foreach (var c in C.Toutes.Where(c => c.Type == TypeCarte.Pouvoir && c != C.Voleur)) p.ChangerQuantite(c, 1);
             return p;
         }
         Assert.That(Prepa(9, 2).Avertissements(), Is.Empty);
@@ -411,7 +411,7 @@ public class AncienLoupBlancRenardFossoyeurTests
     {
         var p = new Partie(Variante.Classique, new OptionsPartie(), new[]
         {
-            A("Alice", C.LoupBlanc), A("Bruno", C.LoupGarou), A("Chloé", C.LoupGarou), A("David", C.Villageois), A("Emma", C.Villageois),
+            A("Alice", C.LoupBlanc), A("Bruno", C.LoupGarou), A("Chloé", C.LoupGarou), A("David", C.Villageois), A("Emma", C.Villageois), A("Farid", C.Villageois),
         });
         Nuit(p);
         Nuit(p, n => n.LoupBlancAttaque(J(p, "Bruno")));
@@ -698,7 +698,7 @@ public class AncienLoupBlancRenardFossoyeurTests
     {
         var p = new Partie(Variante.Classique, new OptionsPartie(), new[]
         {
-            A("Alice", C.Fossoyeur), A("Bruno", C.Voyante), A("Chloé", C.LoupGarou), A("David", C.Villageois), A("Emma", C.Villageois),
+            A("Alice", C.Fossoyeur), A("Bruno", C.Voyante), A("Chloé", C.LoupGarou), A("David", C.Villageois), A("Emma", C.Villageois), A("Farid", C.Villageois),
         });
         Nuit(p, n => n.LoupsChoisissent(J(p, "Bruno")));
         Nuit(p, n => { n.FossoyeurDeterre(C.Voyante); Assert.That(n.VoyanteRegarde(J(p, "Chloé")), Is.EqualTo(C.LoupGarou)); });
