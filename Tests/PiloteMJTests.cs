@@ -25,7 +25,7 @@ public class PreparationTests
         Assert.That(p.Problemes(), Is.Empty);
         var partie = p.Creer(new System.Random(1));
         Assert.That(partie.Joueurs, Has.Count.EqualTo(8));
-        Assert.That(partie.CartesHorsJeu, Has.Count.EqualTo(1));
+        Assert.That(partie.CartesEcartees, Has.Count.EqualTo(1));
         Assert.That(partie.Joueurs.All(j => j.Race != null && j.Pouvoir != null), Is.True);
     }
 

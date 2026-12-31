@@ -66,7 +66,8 @@ public class FossoyeurSurTelephoneTests
         Assert.That(p.ValiderChoixRecu(), Is.True, p.Erreur);
         Assert.That(Alice.PouvoirDeterre, Is.EqualTo(C.Voyante));
         Assert.That(Vue(Alice).Offre, Is.Null);
-        Assert.That(p.EtapesRestantes.Select(e => e.Role), Does.Contain(C.Voyante));
+        Assert.That(p.EtapeCourante.Role, Is.EqualTo(C.Fossoyeur));
+        Assert.That(p.SaisieCourante, Is.EqualTo(TypeSaisie.UnJoueur), "il peut s'en servir tout de suite");
 
         p.Annuler();
         Assert.That(Alice.PouvoirDeterre, Is.Null);
@@ -102,13 +103,13 @@ public class FossoyeurSurTelephoneTests
     }
 
     [Test]
-    public void Apres_le_Juge_begue_l_offre_disparait_pendant_que_le_MJ_demande_le_signe()
+    public void Apres_le_Juge_begue_l_offre_disparait_et_le_MJ_demande_le_signe()
     {
         Nuit2(C.JugeBegue);
         p.FaireChoisirSurTelephone();
         Envoyer(Alice, C.JugeBegue);
         Assert.That(p.ValiderChoixRecu(), Is.True);
-        Assert.That(p.InfoAMontrer, Does.Contain("signe"));
+        Assert.That(Fossoyeur.AMimer(p.Partie, Alice), Does.Contain("signe"));
         Assert.That(Vue(Alice).Offre, Is.Null);
     }
 

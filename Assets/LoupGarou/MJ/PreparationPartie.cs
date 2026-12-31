@@ -173,16 +173,14 @@ namespace LoupGarou.MJ
             foreach (var d in doublons) p.Add($"Le pseudo « {d.Key} » est utilisé plusieurs fois.");
 
             // Le Chien-loup ne suffit pas : il peut choisir le village.
-            if (Quantite(CatalogueCartes.LoupGarou) + Quantite(CatalogueCartes.InfectePereDesLoups) + Quantite(CatalogueCartes.GrandMechantLoup) == 0)
-                p.Add("Il faut au moins une carte Loup-garou ou Infecte père des loups.");
+            if (!CartesChoisies(Distribution.EstLoupAssure).Any())
+                p.Add("Il faut au moins une carte Loup-garou, Grand méchant loup ou Infecte père des loups.");
 
             if (Variante == Variante.CBEA)
             {
-                if (NombreRaces != n) p.Add($"Il faut exactement {n} cartes Race (une par joueur), actuellement {NombreRaces}.");
-                if (AvecVoleur && NombrePouvoirs != n) p.Add(SansCarteEnTrop("cartes Pouvoir", n, NombrePouvoirs));
-                else if (NombrePouvoirs < n) p.Add($"Il faut au moins {n} cartes Pouvoir, actuellement {NombrePouvoirs}.");
+                if (NombreRaces < n) p.Add($"Il faut au moins {n} cartes Race, actuellement {NombreRaces}.");
+                if (NombrePouvoirs < n) p.Add($"Il faut au moins {n} cartes Pouvoir, actuellement {NombrePouvoirs}.");
             }
-            else if (AvecVoleur && NombreCartes != n) p.Add(SansCarteEnTrop("cartes", n, NombreCartes));
             else if (NombreCartes < n)
             {
                 p.Add($"Il faut au moins {n} cartes, actuellement {NombreCartes}.");
@@ -193,10 +191,9 @@ namespace LoupGarou.MJ
             return p;
         }
 
-        // Une carte en trop serait hors jeu elle aussi : le Voleur aurait plus de 2 cartes au choix, ou ne
-        // serait pas distribué du tout.
-        static string SansCarteEnTrop(string cartes, int voulu, int actuel) =>
-            $"Avec le Voleur, il faut exactement {voulu} {cartes} sans compter les {NombreCartesDuVoleur} mises de côté, actuellement {actuel}.";
+        /// <summary>Ce que devient chaque carte en trop : tirage au hasard à la distribution, sans compter celles du Voleur.</summary>
+        public static string TexteDuTirage(int choisies, int joueurs) => choisies <= joueurs ? null
+            : $"{joueurs} seront tirées au hasard, les autres écartées.";
 
         /// <summary>Demande de Coline : l'Infecte se joue sans autre carte de loup. On prévient, sans bloquer.</summary>
         public string AvertissementInfecte =>
@@ -217,8 +214,6 @@ namespace LoupGarou.MJ
             if (AvertissementInfecte != null) a.Add(AvertissementInfecte);
             if (AvertissementLoupBlanc != null) a.Add(AvertissementLoupBlanc);
             if (Quantite(CatalogueCartes.Soeur) == 1 && QuantiteDeCote(CatalogueCartes.Soeur) == 0) a.Add("Une seule carte Sœur : elle n'aura personne à reconnaître.");
-            if (Variante == Variante.Classique && NombreCartes > Pseudos.Count && Quantite(CatalogueCartes.Voleur) == 0)
-                a.Add("Des cartes resteront hors jeu sans Voleur pour les utiliser.");
             return a;
         }
 

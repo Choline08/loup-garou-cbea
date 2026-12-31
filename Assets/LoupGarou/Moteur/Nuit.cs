@@ -105,6 +105,8 @@ namespace LoupGarou.Moteur
                 // Puni par la mort de l'Ancien, il est réveillé pour la forme : n'appeler que les rôles encore actifs
                 // dirait à la table lesquels sont chez les loups.
                 var porteur = partie.JoueurAvecCarte(role.Id) ?? partie.PuniAvecPouvoir(role.Id);
+                // Un Pouvoir déterré sert pendant le réveil du Fossoyeur : il n'est jamais appelé une seconde fois.
+                if (role.Type == TypeCarte.Pouvoir && porteur?.AEncore(role.Id) == false) continue;
                 bool puni = role.Type == TypeCarte.Pouvoir && porteur?.SansPouvoir == true;
                 List<Joueur> joueurs = role.Id == IdsCartes.LoupGarou
                     ? partie.JoueursEnJeu.Where(j => j.EstLoup).ToList()
@@ -117,7 +119,7 @@ namespace LoupGarou.Moteur
                 // Le pouvoir du Juge bègue sert le jour, comme celui du Chasseur : il montre son signe même s'il est bloqué.
                 bool bloque = role.Type == TypeCarte.Pouvoir && role.Id != IdsCartes.JugeBegue && role.Id != IdsCartes.Fossoyeur && !puni && joueurs.Contains(CibleGourgandine);
                 bool pourLaForme = puni || (role.Id == IdsCartes.Renard && partie.FlairPerdu && !RenardAFlaire)
-                    || (role.Id == IdsCartes.Fossoyeur && (porteur.PouvoirDeterre != null || partie.PouvoirsADeterrer.Count == 0))
+                    || (role.Id == IdsCartes.Fossoyeur && porteur.PouvoirDeterre == null && partie.PouvoirsADeterrer.Count == 0)
                     || (role.Id == IdsCartes.LoupBlanc && CiblesDuLoupBlanc.Count == 0)
                     || (role.Id == IdsCartes.GrandMechantLoup && CiblesDuGrandMechantLoup.Count == 0);
                 etapes.Add(new EtapeReveil(role, joueurs, bloque, pourLaForme));
@@ -332,6 +334,8 @@ namespace LoupGarou.Moteur
         public void SorciereUtilisePotionDeVie(Joueur victime = null)
         {
             var s = DetenteurActif(IdsCartes.Sorciere, "Sorcière");
+            // Il agit avant les loups : il n'y a encore personne à sauver (règle de Coline).
+            if (s.ADeterre(IdsCartes.Sorciere)) throw new RegleException("Le Fossoyeur ne peut utiliser que la potion de mort.");
             if (partie.PotionVieUtilisee) throw new RegleException("La potion de vie a déjà été utilisée.");
             if (VictimesASauver.Count == 0) throw new RegleException("Les loups n'ont désigné personne.");
             victime ??= VictimesASauver[0];

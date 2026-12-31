@@ -7,8 +7,8 @@ Demandes de Coline du 30 décembre 2026.
 | Ce que tu fais | Ce que tu dois voir |
 | --- | --- |
 | MJ : au tour du Fossoyeur, **Envoyer les cartes sur son téléphone** | Fossoyeur : les Pouvoirs perdus. Les autres : rien ne change |
-| Fossoyeur : touche une carte, puis **Confirmer mon choix** | Fossoyeur : « Le MJ a ton choix ». MJ : « … veut déterrer la carte … » |
-| MJ : **Valider : il déterre ce Pouvoir** | MJ : le rôle suivant. Fossoyeur : « Le village dort » |
+| Fossoyeur : touche une carte, puis **Confirmer mon choix** | Fossoyeur : « Le MJ a ton choix ». MJ : « … veut prendre la carte … » |
+| MJ : **Valider : il prend ce pouvoir** | MJ : la seconde question (étape 19). Fossoyeur : « Le village dort » |
 | MJ : termine la nuit | Fossoyeur : le Pouvoir déterré est dans « Mes notes » |
 
 ## Le Renard lit sa réponse

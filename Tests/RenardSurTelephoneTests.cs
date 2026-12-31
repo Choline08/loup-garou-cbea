@@ -103,7 +103,6 @@ public class RenardSurTelephoneTests
         p.EliminerParVote(p.Partie.Joueurs[1]);
         p.PasserALaNuit();
         Assert.That(p.ValiderEtape(new ChoixEtape { Carte = C.Renard }), Is.True, p.Erreur);
-        JusquAuRenard();
         Flairer(2);
         Assert.That(Vue(p.Partie.Joueurs[0]).Reponse.Titre, Is.EqualTo("Tu as flairé un loup"));
         LesAutresDorment();

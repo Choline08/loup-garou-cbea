@@ -18,7 +18,7 @@ Demandes de Coline du 30 décembre 2026.
 - En CBEA, seuls des Pouvoirs peuvent être mis de côté. En classique, toutes les cartes, sauf le Voleur lui-même.
 - Retirer le Voleur annule la mise de côté.
 
-## Sans carte en trop (validé par Coline)
+## Sans carte en trop (remplacé par l'étape 19 : les cartes en trop sont écartées au hasard)
 
 Avec le Voleur, il faut exactement une carte par joueur (un Pouvoir par joueur en CBEA), sans carte en trop. Sinon, la
 carte en trop s'ajouterait aux 2 cartes du Voleur, ou le Voleur lui-même pourrait ne pas être distribué. Sans Voleur,

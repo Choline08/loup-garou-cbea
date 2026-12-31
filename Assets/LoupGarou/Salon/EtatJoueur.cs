@@ -194,11 +194,11 @@ namespace LoupGarou.Salon
                     : joueur.SansPouvoir ? "les villageois, dont toi, ont perdu leurs pouvoirs."
                     : "les villageois ont perdu leurs pouvoirs, mais tu gardes le tien."));
             if (!joueur.SansPouvoir && joueur.PouvoirDeterre != null && joueur.AEncore(IdsCartes.Fossoyeur))
-                notes.Add($"Tu as déterré {joueur.PouvoirDeterre.Nom} : {joueur.PouvoirDeterre.Texte}");
+                notes.Add($"Tu as déterré {joueur.PouvoirDeterre.Nom} : {Fossoyeur.Texte(joueur.PouvoirDeterre)}");
             if (partie.JoueurAvecCarte(IdsCartes.Renard) == joueur && partie.FlairPerdu) notes.Add("Tu as perdu ton flair.");
             if (partie.JoueurAvecCarte(IdsCartes.Sorciere) == joueur)
             {
-                notes.Add($"Potion de vie : {(partie.PotionVieUtilisee ? "déjà utilisée" : "encore disponible")}.");
+                if (!joueur.ADeterre(IdsCartes.Sorciere)) notes.Add($"Potion de vie : {(partie.PotionVieUtilisee ? "déjà utilisée" : "encore disponible")}.");
                 notes.Add($"Potion de mort : {(partie.PotionMortUtilisee ? "déjà utilisée" : "encore disponible")}.");
             }
             if (partie.JoueurAvecCarte(IdsCartes.Salvateur) == joueur && partie.DernierProtege != null)

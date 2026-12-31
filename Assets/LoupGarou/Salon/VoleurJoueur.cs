@@ -35,7 +35,7 @@ namespace LoupGarou.Salon
         public static OffreCartes Pour(PiloteMJ pilote, Joueur joueur)
         {
             if (joueur == null || pilote.JoueurQuiChoisit != joueur) return null;
-            bool deterrer = PiloteMJ.Saisie(pilote.EtapeCourante) == TypeSaisie.CartePerdue;
+            bool deterrer = pilote.SaisieCourante == TypeSaisie.CartePerdue;
             return new OffreCartes(deterrer ? "Quel Pouvoir veux-tu déterrer ?" : "Quelle carte veux-tu voler ?",
                 deterrer ? "Attendre une autre nuit" : "Garder ma carte Voleur",
                 pilote.CartesAuChoix.Select(c => CarteJoueur.De(c, pilote.Partie.Variante)),

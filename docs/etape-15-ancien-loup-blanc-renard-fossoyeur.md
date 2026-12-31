@@ -48,7 +48,7 @@ Règles validées par Coline le 30 décembre 2026. En classique, ce sont les mê
 - Les joueurs punis sont encore réveillés, pour la forme : sinon, la table saurait quels pouvoirs restent aux loups.
 - L'attaque du Loup blanc compte comme une attaque des loups pour le Chevalier.
 - Les loups et le Loup blanc attaquent le même joueur : une seule carte perdue.
-- Le MJ appelle « le Fossoyeur », et non le nom du Pouvoir déterré, pour que la table ne devine pas lequel c'est.
+- Le Fossoyeur est réveillé une seule fois par nuit, avec deux questions : voir l'étape 19.
 - L'immunité de l'Idiot ne sert qu'une fois par partie, même déterrée.
 - Le Renard et le Fossoyeur retrouvent leurs informations dans « Mes notes ».
 

@@ -76,7 +76,7 @@ public class AnnulerTests
                 {
                     Joueur1 = Un(r, p.Candidats(p.EtapeCourante).DefaultIfEmpty(enJeu[0]).ToList()), Joueur2 = Un(r, enJeu), Sauver = r.Next(2) == 0,
                     DevenirLoup = r.Next(2) == 0, Infecter = r.Next(2) == 0,
-                    Carte = PiloteMJ.Saisie(p.EtapeCourante) == TypeSaisie.CartePerdue ? Un(r, p.Partie.PouvoirsADeterrer)
+                    Carte = p.SaisieCourante == TypeSaisie.CartePerdue ? Un(r, p.Partie.PouvoirsADeterrer)
                         : p.CartesPourLeVoleur.Count == 0 ? null : Un(r, p.CartesPourLeVoleur),
                 });
                 break;

@@ -30,7 +30,7 @@ namespace LoupGarou.Ecran
         /// Avant la première nuit, un voile noir atténue les couleurs : la lueur de l'écran ne doit pas
         /// aider les voisins à deviner une carte.
         /// </summary>
-        const float Voile = 0.6f;
+        const float Voile = 0.8f;
         bool voile;
 
         /// <summary>Le joueur a quitté la liste des noms, sans voter, pour revoir ses cartes.</summary>

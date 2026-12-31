@@ -166,3 +166,9 @@ au Renard (`PiloteMJ.ReponseAuRenard`, `ReponseNuit`) s'affiche chez lui seul, j
 Trois rôles de plus, et le MJ touche désormais le joueur choisi par la Gourgandine. Tests :
 `Tests/PetiteFilleGrandMechantLoupNecromancienTests.cs`. Guide :
 [docs/etape-18-petite-fille-grand-mechant-loup-necromancien.md](docs/etape-18-petite-fille-grand-mechant-loup-necromancien.md).
+
+## Étape 19 : journal, Fossoyeur, voile et distribution
+
+Le Fossoyeur est réveillé une fois par nuit, avec deux questions (`MJ/Fossoyeur.cs`). Les cartes en trop sont écartées au
+hasard, avec toujours au moins un loup (`Moteur/Distribution.cs`). Guide :
+[docs/etape-19-ajustements.md](docs/etape-19-ajustements.md).

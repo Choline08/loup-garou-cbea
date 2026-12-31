@@ -74,8 +74,11 @@ namespace LoupGarou.Moteur
         /// <summary>Le rôle qui a agi, pour illustrer la ligne (ou null).</summary>
         public DefinitionCarte Role { get; }
 
-        public EntreeJournal(string moment, string texte, DefinitionCarte role = null)
-        { Moment = moment; Texte = texte; Role = role; }
+        /// <summary>Un joueur n'a plus aucune carte : l'écran montre cette ligne, avec son nom et ses rôles, en rouge.</summary>
+        public bool EstUneMort { get; }
+
+        public EntreeJournal(string moment, string texte, DefinitionCarte role = null, bool estUneMort = false)
+        { Moment = moment; Texte = texte; Role = role; EstUneMort = estUneMort; }
         public override string ToString() => Moment + " – " + Texte;
     }
 
@@ -101,6 +104,9 @@ namespace LoupGarou.Moteur
         /// <summary>Cartes non distribuées (le Voleur peut en prendre une).</summary>
         public IReadOnlyList<DefinitionCarte> CartesHorsJeu => horsJeu;
         readonly List<DefinitionCarte> horsJeu;
+
+        /// <summary>Cartes en trop, non tirées à la distribution : elles ne servent plus à personne, pas même au Voleur.</summary>
+        public IReadOnlyList<DefinitionCarte> CartesEcartees { get; }
 
         public int NumeroNuit { get; private set; }
         public int NombreVotesEffectues { get; private set; }
@@ -170,11 +176,13 @@ namespace LoupGarou.Moteur
         public Nuit NuitEnCours { get; private set; }
 
         public Partie(Variante variante, OptionsPartie options,
-            IEnumerable<AttributionJoueur> attributions, IEnumerable<DefinitionCarte> cartesHorsJeu = null)
+            IEnumerable<AttributionJoueur> attributions, IEnumerable<DefinitionCarte> cartesHorsJeu = null,
+            IEnumerable<DefinitionCarte> cartesEcartees = null)
         {
             Variante = variante;
             Options = options ?? new OptionsPartie();
             horsJeu = cartesHorsJeu?.ToList() ?? new List<DefinitionCarte>();
+            CartesEcartees = cartesEcartees?.ToList() ?? new List<DefinitionCarte>();
 
             var liste = attributions.ToList();
             if (liste.Count < JoueursMin(variante) || liste.Count > JoueursMax)
@@ -260,6 +268,13 @@ namespace LoupGarou.Moteur
 
         internal void Noter(string texte, DefinitionCarte role = null) => journal.Add(new EntreeJournal(MomentActuel, texte, role));
 
+        void NoterSiMort(Joueur j)
+        {
+            if (j.EstEnJeu) return;
+            var roles = string.Join(" et ", j.Cartes.OrderBy(c => c.Definition.Type).Select(c => c.Definition.Nom));
+            journal.Add(new EntreeJournal(MomentActuel, $"{j} ({roles}) est mort.", estUneMort: true));
+        }
+
         // ------------------------------------------------------------------
         // Déroulé
 
@@ -303,7 +318,7 @@ namespace LoupGarou.Moteur
             var carte = j.ProchaineCarteAPerdre;
             carte.Perdue = true;
             Noter($"{j} perd sa carte {carte.Definition.Nom} ({cause}).");
-            if (!j.EstEnJeu) Noter($"{j} est éliminé définitivement.");
+            NoterSiMort(j);
 
             ApresPerte(j, carte);
 
@@ -519,6 +534,7 @@ namespace LoupGarou.Moteur
             var c = j.ProchaineCarteAPerdre;
             c.Perdue = true;
             Noter($"Correction du MJ : {j} perd {c.Definition.Nom}.");
+            NoterSiMort(j);
         }
 
         public void RendreCarteManuellement(Joueur j)
