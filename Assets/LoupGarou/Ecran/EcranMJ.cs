@@ -105,7 +105,7 @@ namespace LoupGarou.Ecran
             salleMJ.Salle = new SalleAttente(preparation);
             salleMJ.EtatPour = j => pilote == null ? null : EtatJoueur.Pour(pilote, j.Pseudo);
             salleMJ.SurBulletin = (j, bulletin) => { if (pilote != null) bulletin.Deposer(pilote, j.Pseudo); };
-            salleMJ.SurChoixVoleur = (j, vol) => { if (pilote != null) vol.Deposer(pilote, j.Pseudo); };
+            salleMJ.SurChoixCarte = (j, vol) => { if (pilote != null) vol.Deposer(pilote, j.Pseudo); };
         }
 
         void Update()
@@ -182,7 +182,7 @@ namespace LoupGarou.Ecran
         {
             if (Event.current.type != EventType.Repaint) return;
             object moment = pilote == null ? (object)ongletPreparation : (onglet, pilote.DistributionTerminee, pilote.Phase,
-                pilote.EtapeCourante?.Role.Id, pilote.CarteAMontrer?.Id, pilote.InfoAMontrer, pilote.EtapeDuJour);
+                pilote.EtapeCourante?.Role.Id, pilote.CarteAMontrer?.Id, pilote.InfoAMontrer, pilote.EtapeDuJour, pilote.SecondeQuestion);
             if (!moment.Equals(momentAffiche))
             {
                 momentAffiche = moment;
@@ -532,19 +532,23 @@ namespace LoupGarou.Ecran
             GUI.enabled = true;
 
             int n = p.Pseudos.Count;
-            string enTrop = p.AvecVoleur ? "Sans compter les 2 cartes mises de côté pour le Voleur." : null;
+            void Total(string nom, int choisies, bool saufVoleur)
+            {
+                Section($"{nom} : {choisies}, au moins {n}");
+                var tirage = PreparationPartie.TexteDuTirage(choisies, n);
+                if (tirage != null) GUILayout.Label((nom != "Pouvoirs" ? "Toujours au moins un loup : " : "") + tirage, petit);
+                if (saufVoleur && p.AvecVoleur) GUILayout.Label("Sans compter les 2 cartes mises de côté pour le Voleur.", petit);
+            }
             if (p.Variante == Variante.CBEA)
             {
-                Section($"Races : {p.NombreRaces} sur {n}");
+                Total("Races", p.NombreRaces, false);
                 TuilesParCamp();
-                Section($"Pouvoirs : {p.NombrePouvoirs}{(p.AvecVoleur ? " sur" : ", au moins")} {n}");
-                GUILayout.Label(enTrop ?? "Les pouvoirs en trop restent hors jeu.", petit);
+                Total("Pouvoirs", p.NombrePouvoirs, true);
                 TuilesDeCartes(p.Pouvoirs);
             }
             else
             {
-                Section($"Cartes : {p.NombreCartes}{(p.AvecVoleur ? " sur" : ", au moins")} {n}");
-                GUILayout.Label(enTrop ?? "Les cartes en trop restent hors jeu.", petit);
+                Total("Cartes", p.NombreCartes, true);
                 TuilesParCamp();
             }
 
@@ -738,8 +742,7 @@ namespace LoupGarou.Ecran
                 GUILayout.Label($"{j.Place + 1}. {j.Pseudo}\n{NomsDesCartes(j)}");
                 GUILayout.EndHorizontal();
             }
-            if (pilote.Partie.CartesHorsJeu.Count > 0)
-                GUILayout.Label("Hors jeu : " + string.Join(", ", pilote.Partie.CartesHorsJeu.Select(c => c.Nom)), petit);
+            DessinerCartesNonDistribuees();
             GUILayout.Space(8);
             if (BoutonPrincipal("Le village s'endort : première nuit"))
                 pilote.TerminerDistribution();
@@ -773,9 +776,10 @@ namespace LoupGarou.Ecran
                 return;
             }
 
-            if (idEtapeDuChoix != e.Role.Id)
+            string idEtape = e.Role.Id + (pilote.SecondeQuestion ? "-2" : "");
+            if (idEtapeDuChoix != idEtape)
             {
-                idEtapeDuChoix = e.Role.Id;
+                idEtapeDuChoix = idEtape;
                 choix = new ChoixEtape();
             }
 
@@ -790,8 +794,13 @@ namespace LoupGarou.Ecran
             if (pilote.InfoAMontrer != null)
             {
                 GUILayout.Label(pilote.InfoAMontrer, titre);
+                if (pilote.ReponseAuRenard != null)
+                    GUILayout.Label(ATelephone(e)
+                        ? "La réponse s'affiche sur son téléphone. Laisse-lui le temps de la lire, puis touche « Suivant » : elle disparaîtra."
+                        : "Son téléphone n'est pas connecté : réponds-lui par un signe de la tête.");
                 if (BoutonPrincipal("Suivant")) pilote.Continuer();
             }
+            else if (e.Role.Id == IdsCartes.Fossoyeur) DessinerFossoyeur(e);
             else
             {
                 switch (PiloteMJ.Saisie(e))
@@ -808,7 +817,7 @@ namespace LoupGarou.Ecran
                         BoutonsValiderOuPasser();
                         break;
                     case TypeSaisie.CarteHorsJeu:
-                        if (DessinerChoixDuVoleur(e)) break;
+                        if (DessinerChoixSurTelephone(e)) break;
                         var cartes = pilote.CartesPourLeVoleur;
                         if (cartes.Count == 0) GUILayout.Label("Aucune carte hors jeu ne peut être prise.");
                         else
@@ -819,14 +828,6 @@ namespace LoupGarou.Ecran
                         }
                         if (BoutonPrincipal("Valider l'échange") && choix.Carte != null) pilote.ValiderEtape(choix);
                         if (Bouton("Le Voleur garde sa carte")) pilote.PasserEtape();
-                        break;
-                    case TypeSaisie.CartePerdue:
-                        var perdues = pilote.Partie.PouvoirsADeterrer.ToList();
-                        int choisie = Grille(choix.Carte == null ? -1 : perdues.IndexOf(choix.Carte), perdues.Select(c => c.Nom).ToArray(), 2);
-                        choix.Carte = choisie >= 0 && choisie < perdues.Count ? perdues[choisie] : null;
-                        if (choix.Carte != null) GUILayout.Label(choix.Carte.Texte, petit);
-                        if (BoutonPrincipal("Déterrer ce Pouvoir") && choix.Carte != null) pilote.ValiderEtape(choix);
-                        if (Bouton("Le Fossoyeur attend")) pilote.PasserEtape();
                         break;
                     case TypeSaisie.Camp:
                         if (Bouton("Simple villageois")) pilote.ValiderEtape(new ChoixEtape());
@@ -860,33 +861,87 @@ namespace LoupGarou.Ecran
         }
 
         /// <summary>
-        /// Le Voleur choisit sur son téléphone ; le MJ valide. Renvoie faux tant qu'aucun choix n'est
+        /// Les deux questions du Fossoyeur, toujours affichées toutes les deux. Celle à poser est éclairée ; dessous, en petit,
+        /// ce que le MJ garde pour lui.
+        /// </summary>
+        void DessinerFossoyeur(EtapeReveil e)
+        {
+            var f = e.Joueurs[0];
+            QuestionDuFossoyeur(1, Fossoyeur.QuestionPrendre, !pilote.SecondeQuestion);
+            if (!pilote.SecondeQuestion)
+            {
+                var aide = Fossoyeur.AidePrendre(pilote.Partie, f);
+                if (aide != null)
+                {
+                    GUILayout.Label("Pour toi seul : " + aide, petit);
+                    if (BoutonPrincipal("Question suivante")) pilote.PasserEtape();
+                }
+                else if (!DessinerChoixSurTelephone(e))
+                {
+                    var perdues = pilote.Partie.PouvoirsADeterrer.ToList();
+                    int choisie = Grille(choix.Carte == null ? -1 : perdues.IndexOf(choix.Carte), perdues.Select(c => c.Nom).ToArray(), 2);
+                    choix.Carte = choisie >= 0 && choisie < perdues.Count ? perdues[choisie] : null;
+                    if (choix.Carte != null)
+                    {
+                        GUILayout.Label(Fossoyeur.Texte(choix.Carte), petit);
+                        if (BoutonPrincipal("Prendre ce pouvoir")) pilote.ValiderEtape(choix);
+                    }
+                    if (Bouton("Il fait non : question suivante")) pilote.PasserEtape();
+                }
+            }
+            QuestionDuFossoyeur(2, Fossoyeur.QuestionUtiliser, pilote.SecondeQuestion);
+            if (!pilote.SecondeQuestion) return;
+            GUILayout.Label($"Pour toi seul. Pouvoir récupéré : {f.PouvoirDeterre?.Nom ?? "aucun"}.\n{Fossoyeur.AMimer(pilote.Partie, f)}", petit);
+            if (pilote.SaisieCourante == TypeSaisie.UnJoueur)
+            {
+                choix.Joueur1 = ChoisirJoueur(choix.Joueur1, pilote.JoueursEnJeu);
+                if (choix.Joueur1 != null && BoutonPrincipal("Valider")) pilote.ValiderEtape(choix);
+                if (Bouton("Il ne l'utilise pas : suivant")) pilote.PasserEtape();
+            }
+            else if (BoutonPrincipal("Suivant")) pilote.PasserEtape();
+        }
+
+        void QuestionDuFossoyeur(int numero, string question, bool aPoser)
+        {
+            GUILayout.Space(6);
+            var style = new GUIStyle(aPoser ? titre : petit) { fontSize = aPoser ? 29 : 21 };
+            GUILayout.Label($"{numero}. «\u00a0{question.Replace(" ?", "\u00a0?")}\u00a0»", style);
+        }
+
+        /// <summary>
+        /// Le Voleur ou le Fossoyeur choisit sur son téléphone ; le MJ valide. Renvoie faux tant qu'aucun choix n'est
         /// arrivé : le MJ peut alors le saisir lui-même.
         /// </summary>
-        bool DessinerChoixDuVoleur(EtapeReveil e)
+        bool DessinerChoixSurTelephone(EtapeReveil e)
         {
-            var recu = pilote.ChoixDuVoleur;
+            bool deterrer = pilote.SaisieCourante == TypeSaisie.CartePerdue;
+            var recu = pilote.ChoixRecu;
             if (recu != null)
             {
-                var voleur = pilote.VoleurQuiChoisit;
-                GUILayout.Label(recu.Carte != null ? $"{voleur} veut prendre la carte {recu.Carte.Nom}." : $"{voleur} veut garder sa carte Voleur.", titre);
+                var joueur = pilote.JoueurQuiChoisit;
+                GUILayout.Label(recu.Carte != null ? $"{joueur} veut prendre la carte {recu.Carte.Nom}."
+                    : deterrer ? $"{joueur} préfère attendre une autre nuit." : $"{joueur} veut garder sa carte Voleur.", titre);
                 if (recu.Carte != null) Vignette(recu.Carte, 112);
-                if (BoutonPrincipal(recu.Carte != null ? "Valider l'échange" : "Valider : il n'y a pas d'échange"))
-                    pilote.ValiderChoixDuVoleur();
-                if (Bouton("Faire rechoisir le Voleur")) pilote.FaireChoisirLeVoleur();
+                if (BoutonPrincipal(deterrer ? recu.Carte != null ? "Valider : il prend ce pouvoir" : "Valider : il attend"
+                        : recu.Carte != null ? "Valider l'échange" : "Valider : il n'y a pas d'échange"))
+                    pilote.ValiderChoixRecu();
+                if (Bouton($"Faire rechoisir le {e.Role.Nom}")) pilote.FaireChoisirSurTelephone();
                 return true;
             }
-            if (pilote.CartesPourLeVoleur.Count == 0) return false;
-            if (pilote.VoleurQuiChoisit != null)
-                GUILayout.Label($"{pilote.VoleurQuiChoisit} choisit sur son téléphone…", encadre);
-            else if (salleMJ.Salle.Joueurs.Any(j => j.EstConnecte && e.Joueurs.Any(v => v.Pseudo == j.Pseudo)))
+            if (!pilote.PeutChoisirSurTelephone) return false;
+            if (pilote.JoueurQuiChoisit != null)
+                GUILayout.Label($"{pilote.JoueurQuiChoisit} choisit sur son téléphone…", encadre);
+            else if (ATelephone(e))
             {
-                GUILayout.Label("Quand tout le village a les yeux fermés, réveille le Voleur, puis :", petit);
-                if (BoutonPrincipal("Envoyer les cartes sur son téléphone")) pilote.FaireChoisirLeVoleur();
+                GUILayout.Label(deterrer ? "S'il fait oui :" : $"Quand tout le village a les yeux fermés, réveille le {e.Role.Nom}, puis :", petit);
+                if (BoutonPrincipal("Envoyer les cartes sur son téléphone")) pilote.FaireChoisirSurTelephone();
             }
             GUILayout.Label("Ou saisis son choix toi-même :", petit);
             return false;
         }
+
+        /// <summary>Le joueur réveillé a son téléphone connecté à la salle.</summary>
+        bool ATelephone(EtapeReveil e) => salleMJ.Salle.Joueurs.Any(j => j.EstConnecte && e.Joueurs.Any(v => v.Pseudo == j.Pseudo));
 
         void DessinerCarteAMontrer(float largeur, float hauteur)
         {
@@ -946,6 +1001,7 @@ namespace LoupGarou.Ecran
             if (n.VictimeLoups != null) lignes.Add((CatalogueCartes.LoupGarou, $"Victime des loups : {n.VictimeLoups}"));
             if (pilote.Partie.LoupBlesse != null) lignes.Add((CatalogueCartes.Chevalier, $"Épée rouillée : {pilote.Partie.LoupBlesse} perdra une carte au réveil"));
             if (n.Infection) lignes.Add((CatalogueCartes.InfectePereDesLoups, $"Infection de {n.VictimeLoups}, au lieu de l'éliminer"));
+            if (n.VictimeGrandMechantLoup != null) lignes.Add((CatalogueCartes.GrandMechantLoup, $"Attaque du Grand méchant loup : {n.VictimeGrandMechantLoup}"));
             if (n.VictimeLoupBlanc != null) lignes.Add((CatalogueCartes.LoupBlanc, $"Attaque du Loup blanc : {n.VictimeLoupBlanc}"));
             if (n.Protege != null) lignes.Add((CatalogueCartes.Salvateur, $"Protection : {n.Protege}"));
             if (n.SorciereSauve) lignes.Add((CatalogueCartes.Sorciere, $"Potion de vie : {n.JoueurSauve}"));
@@ -1430,13 +1486,19 @@ namespace LoupGarou.Ecran
             if (p.Joueurs.Any(j => j.Cartes.Any(c => c.Definition.Id == IdsCartes.InfectePereDesLoups)))
                 GUILayout.Label($"Infection : {(p.InfectionUtilisee ? "utilisée" : "disponible")}");
             bool Joue(string id) => p.Joueurs.Any(j => j.Cartes.Any(c => c.Definition.Id == id));
-            if (p.PouvoirsEteints) GUILayout.Label("L'Ancien a été éliminé par le village : plus aucun pouvoir ne marche.");
+            if (p.PouvoirsEteints)
+            {
+                var gardent = p.JoueursEnJeu.Where(j => !j.SansPouvoir && j.Pouvoir?.Perdue == false).Select(j => j.Pseudo).ToList();
+                GUILayout.Label("L'Ancien a été tué par le village : les villageois ont perdu leurs pouvoirs. " +
+                                (gardent.Count > 0 ? "Gardent le leur : " + string.Join(", ", gardent) + "." : "Aucun loup n'a encore de Pouvoir."));
+            }
             if (Joue(IdsCartes.Ancien)) GUILayout.Label($"Résistance de l'Ancien : {(p.AncienAResiste ? "utilisée" : "disponible")}");
+            if (Joue(IdsCartes.GrandMechantLoup)) GUILayout.Label($"Second réveil du Grand méchant loup : {(p.SecondReveilPerdu ? "perdu" : "possible")}");
             if (Joue(IdsCartes.Renard)) GUILayout.Label($"Flair du Renard : {(p.FlairPerdu ? "perdu" : "intact")}");
             if (p.DernierProtege != null) GUILayout.Label($"Dernier protégé du Salvateur : {p.DernierProtege}");
             if (p.DerniereCibleGourgandine != null) GUILayout.Label($"Dernière cible de la Gourgandine : {p.DerniereCibleGourgandine}");
             if (p.MarqueCorbeau != null) GUILayout.Label($"Marque du Corbeau pour ce vote : {p.MarqueCorbeau}");
-            if (p.CartesHorsJeu.Count > 0) GUILayout.Label("Hors jeu : " + string.Join(", ", p.CartesHorsJeu.Select(c => c.Nom)));
+            DessinerCartesNonDistribuees();
             DessinerEffetsDeLaNuit();
             GUILayout.Space(8);
             if (!confirmerNouvellePartie) BoutonNouvellePartie();
@@ -1460,10 +1522,34 @@ namespace LoupGarou.Ecran
             }
         }
 
+        void DessinerCartesNonDistribuees()
+        {
+            var p = pilote.Partie;
+            if (p.CartesHorsJeu.Count > 0) GUILayout.Label("Cartes du Voleur, non distribuées : " + string.Join(", ", p.CartesHorsJeu.Select(c => c.Nom)), petit);
+            if (p.CartesEcartees.Count > 0) GUILayout.Label("Cartes écartées au hasard : " + string.Join(", ", p.CartesEcartees.Select(c => c.Nom)), petit);
+        }
+
+        /// <summary>
+        /// Un encart par nuit et par jour, le plus récent en haut ; dedans, tout se lit dans l'ordre. Un mort
+        /// ressort en rouge et en gras, avec son nom et ses rôles.
+        /// </summary>
         void DessinerJournal()
         {
-            foreach (var e in pilote.Partie.Journal.Reverse())
-                GUILayout.Label($"{e.Moment} – {e.Texte}", petit);
+            var moments = new List<(string Nom, List<EntreeJournal> Lignes)>();
+            foreach (var e in pilote.Partie.Journal)
+            {
+                if (moments.Count == 0 || moments[moments.Count - 1].Nom != e.Moment) moments.Add((e.Moment, new List<EntreeJournal>()));
+                moments[moments.Count - 1].Lignes.Add(e);
+            }
+            if (moments.Count == 0) GUILayout.Label("Rien pour l'instant.", petit);
+            var mort = new GUIStyle(petit) { font = Theme.PoliceGrasse, fontSize = 23 };
+            Theme.Couleur(mort, Theme.RougeVif);
+            for (int i = moments.Count - 1; i >= 0; i--)
+            {
+                DebutEncart(moments[i].Nom.StartsWith("Nuit") ? Theme.FondNuit : Theme.FondMatin, moments[i].Nom, null);
+                foreach (var e in moments[i].Lignes) GUILayout.Label(e.Texte, e.EstUneMort ? mort : petit);
+                FinEncart();
+            }
         }
 
         // ==================================================================

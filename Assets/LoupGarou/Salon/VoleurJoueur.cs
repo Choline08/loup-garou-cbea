@@ -7,58 +7,69 @@ using LoupGarou.Moteur;
 namespace LoupGarou.Salon
 {
     /// <summary>
-    /// Les cartes hors jeu que le Voleur peut prendre. Envoyées à lui seul, la nuit, entre le moment
-    /// où le MJ l'appelle et celui où il valide l'échange.
+    /// Les cartes que le Voleur (hors jeu) ou le Fossoyeur (Pouvoirs perdus) peut prendre. Envoyées à lui
+    /// seul, la nuit, entre le moment où le MJ l'appelle et celui où il valide son choix.
     /// </summary>
-    public sealed class OffreVoleur
+    public sealed class OffreCartes
     {
         public IReadOnlyList<CarteJoueur> Cartes { get; }
+
+        /// <summary>La question posée : « Quelle carte veux-tu voler ? ».</summary>
+        public string Question { get; }
+
+        /// <summary>Le bouton pour ne rien prendre : « Garder ma carte Voleur ».</summary>
+        public string Refus { get; }
 
         /// <summary>Le MJ a reçu le choix. Le message ne rappelle pas lequel.</summary>
         public bool Recu { get; }
 
-        public OffreVoleur(IEnumerable<CarteJoueur> cartes, bool recu)
+        public OffreCartes(string question, string refus, IEnumerable<CarteJoueur> cartes, bool recu)
         {
+            Question = question ?? "";
+            Refus = refus ?? "";
             Cartes = cartes.ToList();
             Recu = recu;
         }
 
-        /// <summary>Null si ce joueur n'est pas le Voleur en train de choisir.</summary>
-        public static OffreVoleur Pour(PiloteMJ pilote, Joueur joueur)
+        /// <summary>Null si ce joueur n'est pas en train de choisir.</summary>
+        public static OffreCartes Pour(PiloteMJ pilote, Joueur joueur)
         {
-            if (joueur == null || pilote.VoleurQuiChoisit != joueur) return null;
-            return new OffreVoleur(pilote.CartesPourLeVoleur.Select(c => CarteJoueur.De(c, pilote.Partie.Variante)),
-                pilote.ChoixDuVoleur != null);
+            if (joueur == null || pilote.JoueurQuiChoisit != joueur) return null;
+            bool deterrer = pilote.SaisieCourante == TypeSaisie.CartePerdue;
+            return new OffreCartes(deterrer ? "Quel Pouvoir veux-tu déterrer ?" : "Quelle carte veux-tu voler ?",
+                deterrer ? "Attendre une autre nuit" : "Garder ma carte Voleur",
+                pilote.CartesAuChoix.Select(c => CarteJoueur.De(c, pilote.Partie.Variante)),
+                pilote.ChoixRecu != null);
         }
     }
 
     /// <summary>
-    /// Envoyé par le Voleur au MJ. Il ne dit pas qui parle : le MJ le sait par la connexion.
+    /// Envoyé au MJ par le Voleur ou le Fossoyeur. Il ne dit pas qui parle : le MJ le sait par la connexion.
     /// </summary>
-    public sealed class ChoixVoleurJoueur
+    public sealed class ChoixCarteJoueur
     {
-        /// <summary>Identifiant de la carte à prendre, ou vide pour garder la sienne.</summary>
+        /// <summary>Identifiant de la carte à prendre, ou vide pour ne rien prendre.</summary>
         public string Carte { get; }
 
-        public ChoixVoleurJoueur(string carte) { Carte = carte ?? ""; }
+        public ChoixCarteJoueur(string carte) { Carte = carte ?? ""; }
 
         /// <summary>Sur l'appareil du MJ : note ce choix, à valider. Faux s'il est refusé.</summary>
         public bool Deposer(PiloteMJ pilote, string pseudo)
         {
             var joueur = pilote.Partie.Joueurs.FirstOrDefault(j => string.Equals(j.Pseudo, pseudo, StringComparison.OrdinalIgnoreCase));
-            var carte = Carte.Length == 0 ? null : pilote.CartesPourLeVoleur.FirstOrDefault(c => c.Id == Carte);
+            var carte = Carte.Length == 0 ? null : pilote.CartesAuChoix.FirstOrDefault(c => c.Id == Carte);
             if (carte == null && Carte.Length > 0) return false;
-            return pilote.RecevoirChoixDuVoleur(joueur, carte);
+            return pilote.RecevoirChoixDeCarte(joueur, carte);
         }
     }
 
-    /// <summary>Sur le téléphone du Voleur : la carte sélectionnée, puis l'envoi.</summary>
-    public sealed class VolEnMain
+    /// <summary>Sur le téléphone du Voleur ou du Fossoyeur : la carte sélectionnée, puis l'envoi.</summary>
+    public sealed class ChoixEnMain
     {
         /// <summary>Les cartes proposées, ou null si ce joueur n'a rien à choisir.</summary>
-        public OffreVoleur Offre { get; private set; }
+        public OffreCartes Offre { get; private set; }
 
-        /// <summary>Identifiant de la carte sélectionnée, vide pour garder la sienne, null si rien n'est sélectionné.</summary>
+        /// <summary>Identifiant de la carte sélectionnée, vide pour ne rien prendre, null si rien n'est sélectionné.</summary>
         public string Selection { get; private set; }
 
         bool envoye;
@@ -77,7 +88,7 @@ namespace LoupGarou.Salon
             Selection = null;
         }
 
-        /// <summary>Sélectionne une carte, ou "" pour garder la sienne. Retoucher la même la désélectionne.</summary>
+        /// <summary>Sélectionne une carte, ou "" pour ne rien prendre. Retoucher la même la désélectionne.</summary>
         public void Selectionner(string carte)
         {
             if (!DoitChoisir || (carte.Length > 0 && Offre.Cartes.All(c => c.Id != carte))) return;
@@ -85,10 +96,10 @@ namespace LoupGarou.Salon
         }
 
         /// <summary>Le choix à envoyer au MJ, ou null si rien n'est sélectionné.</summary>
-        public ChoixVoleurJoueur Confirmer()
+        public ChoixCarteJoueur Confirmer()
         {
             if (!DoitChoisir || Selection == null) return null;
-            var choix = new ChoixVoleurJoueur(Selection);
+            var choix = new ChoixCarteJoueur(Selection);
             Selection = null;
             envoye = true;
             return choix;

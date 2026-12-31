@@ -631,7 +631,7 @@ public class VoteTests
 public class DistributionTests
 {
     [Test]
-    public void CBEA_une_Race_et_un_Pouvoir_par_joueur_et_les_Pouvoirs_en_trop_hors_jeu()
+    public void CBEA_une_Race_et_un_Pouvoir_par_joueur_et_les_Pouvoirs_en_trop_ecartes()
     {
         var pseudos = new[] { "A", "B", "C", "D", "E" };
         var races = new[] { C.LoupGarou, C.Villageois, C.Villageois, C.Soeur, C.Soeur };
@@ -639,9 +639,33 @@ public class DistributionTests
         var p = Distribution.CreerPartieCBEA(pseudos, races, pouvoirs, new OptionsPartie(), new Random(42));
 
         Assert.That(p.Joueurs.All(j => j.Race != null && j.Pouvoir != null), Is.True);
-        Assert.That(p.CartesHorsJeu.Count, Is.EqualTo(2));
-        var distribuees = p.Joueurs.Select(j => j.Pouvoir.Definition).Concat(p.CartesHorsJeu);
+        Assert.That(p.CartesHorsJeu, Is.Empty);
+        Assert.That(p.CartesEcartees.Count, Is.EqualTo(2));
+        var distribuees = p.Joueurs.Select(j => j.Pouvoir.Definition).Concat(p.CartesEcartees);
         Assert.That(distribuees, Is.EquivalentTo(pouvoirs));
+    }
+
+    /// <summary>Demande de Coline (31/12) : les cartes en trop sont écartées au hasard, mais il reste toujours un loup.</summary>
+    [TestCase(Variante.Classique)]
+    [TestCase(Variante.CBEA)]
+    public void Les_cartes_en_trop_sont_tirees_au_hasard_avec_toujours_un_loup(Variante variante)
+    {
+        var pseudos = new[] { "A", "B", "C", "D", "E", "F" };
+        var cartes = new[] { C.InfectePereDesLoups, C.ChienLoup, C.LoupBlanc, C.Ange, C.Ancien, C.EnfantSauvage, C.Villageois, C.VillageoisVillageois, C.Soeur, C.Soeur };
+        var pouvoirs = new[] { C.Voyante, C.Sorciere, C.Salvateur, C.Corbeau, C.Chasseur, C.Cupidon, C.Renard };
+        var ecartees = new HashSet<DefinitionCarte>();
+        for (int graine = 0; graine < 300; graine++)
+        {
+            var p = variante == Variante.CBEA
+                ? Distribution.CreerPartieCBEA(pseudos, cartes, pouvoirs, new OptionsPartie(), new Random(graine))
+                : Distribution.CreerPartieClassique(pseudos, cartes, new OptionsPartie(), new Random(graine));
+            var main = p.Joueurs.SelectMany(j => j.Cartes).Select(c => c.Definition).ToList();
+            Assert.That(main, Does.Contain(C.InfectePereDesLoups), $"graine {graine}");
+            Assert.That(main.Count(c => c == C.Soeur), Is.Not.EqualTo(1), "jamais une sœur seule");
+            Assert.That(main.Concat(p.CartesEcartees), Is.EquivalentTo(variante == Variante.CBEA ? cartes.Concat(pouvoirs) : cartes));
+            ecartees.UnionWith(p.CartesEcartees);
+        }
+        Assert.That(ecartees, Is.SupersetOf(cartes.Distinct().Where(c => c != C.InfectePereDesLoups)), "toutes les autres peuvent être écartées");
     }
 }
 
@@ -655,6 +679,17 @@ public class JournalEtCorrectionsTests
         var textes = a.Partie.Journal.Select(e => e.ToString()).ToList();
         Assert.That(textes, Has.Some.EqualTo("Nuit 1 – David (Voyante) regarde Alice : Sorcière."));
         Assert.That(textes, Has.Some.Contains("David perd sa carte Voyante"));
+        Assert.That(a.Partie.Journal.Any(e => e.EstUneMort), Is.False, "il lui reste une carte");
+    }
+
+    [Test]
+    public void Le_journal_signale_les_morts_avec_leurs_roles()
+    {
+        var a = new Aide();
+        a.Partie.RetirerCarteManuellement(a.David);
+        a.Partie.RetirerCarteManuellement(a.David);
+        var mort = a.Partie.Journal.Single(e => e.EstUneMort);
+        Assert.That(mort.Texte, Is.EqualTo($"David ({a.David.Race.Definition.Nom} et {a.David.Pouvoir.Definition.Nom}) est mort."));
     }
 
     [Test]

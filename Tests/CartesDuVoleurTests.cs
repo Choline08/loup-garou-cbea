@@ -69,7 +69,7 @@ public class CartesDuVoleurTests
     }
 
     [Test]
-    public void Une_carte_en_trop_est_refusee_avec_le_Voleur()
+    public void Avec_le_Voleur_les_cartes_en_trop_sont_ecartees_sans_jamais_lui_etre_proposees()
     {
         foreach (var p in new[] { Classique(), CBEA() })
         {
@@ -77,10 +77,13 @@ public class CartesDuVoleurTests
             p.MettreDeCote(C.MontreurOurs);
             Assert.That(p.PeutLancer, Is.True);
             p.ChangerQuantite(C.JugeBegue, 1);
-            Assert.That(p.Problemes(), Has.Some.Contains("exactement 6"));
-            p.ChangerQuantite(C.Voleur, -1);
-            p.ChangerQuantite(C.Renard, 1);
-            Assert.That(p.PeutLancer, Is.True, "sans Voleur, les cartes en trop restent permises");
+            Assert.That(p.Problemes(), Is.Empty);
+            for (int graine = 0; graine < 50; graine++)
+            {
+                var partie = p.Creer(new System.Random(graine));
+                Assert.That(partie.CartesHorsJeu, Is.EqualTo(new[] { C.Cupidon, C.MontreurOurs }));
+                Assert.That(partie.CartesEcartees, Has.Count.EqualTo(1));
+            }
         }
     }
 

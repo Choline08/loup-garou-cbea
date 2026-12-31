@@ -13,6 +13,8 @@ namespace LoupGarou.Ecran
         public static readonly Color Creme = new Color32(0xef, 0xe6, 0xc8, 0xff);
         public static readonly Color Orange = new Color32(0xf0, 0x59, 0x2b, 0xff);
         public static readonly Color Rouge = new Color32(0x8f, 0x2a, 0x31, 0xff);
+        /// <summary>Pour du texte sur fond sombre : le rouge de l'interface y serait illisible.</summary>
+        public static readonly Color RougeVif = new Color32(0xff, 0x5c, 0x50, 0xff);
         public static readonly Color Ocre = new Color32(0xdb, 0xa2, 0x3a, 0xff);
         public static readonly Color Vert = new Color32(0x22, 0x60, 0x5c, 0xff);
         /// <summary>Les fonds des trois encarts du matin, chez le MJ : la nuit, ce qui se révèle, la journée.</summary>

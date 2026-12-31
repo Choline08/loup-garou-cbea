@@ -42,10 +42,29 @@ namespace LoupGarou.Salon
             c.Nom, avecTexte ? c.Texte : "", perdue);
     }
 
+    /// <summary>La réponse au rôle réveillé, affichée la nuit sur son seul téléphone : ce que le Renard a flairé.</summary>
+    public sealed class ReponseNuit
+    {
+        public string Titre { get; }
+        public string Texte { get; }
+
+        public ReponseNuit(string titre, string texte) { Titre = titre ?? ""; Texte = texte ?? ""; }
+
+        /// <summary>Null si ce joueur n'attend pas de réponse en ce moment.</summary>
+        public static ReponseNuit Pour(PiloteMJ pilote, Joueur joueur)
+        {
+            var f = pilote.ReponseAuRenard;
+            if (f == null || f.Renard != joueur) return null;
+            return f.Loup
+                ? new ReponseNuit("Tu as flairé un loup", $"Il y a au moins un loup parmi {f.Cible} et ses deux voisins.")
+                : new ReponseNuit("Tu perds ton flair", $"Il n'y a aucun loup parmi {f.Cible} et ses deux voisins.");
+        }
+    }
+
     /// <summary>
     /// Envoyé par le MJ à un seul joueur : ses propres cartes et ses informations privées.
     /// La nuit, le message ne contient rien d'autre que « c'est la nuit », sauf pour le Voleur
-    /// pendant qu'il choisit sa carte.
+    /// et le Fossoyeur pendant qu'ils choisissent leur carte, et pour le Renard quand le MJ lui répond.
     /// </summary>
     public sealed class EtatJoueur
     {
@@ -69,8 +88,11 @@ namespace LoupGarou.Salon
         /// <summary>Le nombre de voix du dernier vote, si cette partie le montre, ou null.</summary>
         public ResultatJoueur Resultat { get; }
 
-        /// <summary>Les cartes que le Voleur peut prendre. Null pour tous les autres, et hors de son tour.</summary>
-        public OffreVoleur Offre { get; }
+        /// <summary>Les cartes que le Voleur ou le Fossoyeur peut prendre. Null pour tous les autres, et hors de son tour.</summary>
+        public OffreCartes Offre { get; }
+
+        /// <summary>Ce que le Renard vient de flairer. Null pour tous les autres, et hors de son tour.</summary>
+        public ReponseNuit Reponse { get; }
 
         /// <summary>
         /// Numéro de la dernière annonce faite au village (0 avant la première). Le même pour tous : le
@@ -85,8 +107,8 @@ namespace LoupGarou.Salon
 
         public EtatJoueur(MomentPartie moment, IEnumerable<CarteJoueur> cartes = null, IEnumerable<string> notes = null,
             bool estMaire = false, bool neVotePlus = false, ScrutinJoueur scrutin = null,
-            ResultatJoueur resultat = null, OffreVoleur offre = null, int annonce = 0, FinPartie fin = null,
-            string connu = null)
+            ResultatJoueur resultat = null, OffreCartes offre = null, int annonce = 0, FinPartie fin = null,
+            string connu = null, ReponseNuit reponse = null)
         {
             Moment = moment;
             Cartes = (cartes ?? Enumerable.Empty<CarteJoueur>()).ToList();
@@ -99,6 +121,7 @@ namespace LoupGarou.Salon
             Annonce = annonce;
             Fin = fin;
             Connu = connu ?? "";
+            Reponse = reponse;
         }
 
         /// <summary>
@@ -111,7 +134,8 @@ namespace LoupGarou.Salon
             if (joueur == null) return null;
 
             var moment = MomentDe(pilote);
-            if (moment == MomentPartie.Nuit) return new EtatJoueur(moment, offre: OffreVoleur.Pour(pilote, joueur));
+            if (moment == MomentPartie.Nuit)
+                return new EtatJoueur(moment, offre: OffreCartes.Pour(pilote, joueur), reponse: ReponseNuit.Pour(pilote, joueur));
 
             // Les cartes se perdent dans l'ordre Pouvoir puis Race ; à l'écran, la Race vient en premier.
             var cartes = joueur.Cartes.OrderBy(c => c.Definition.Type)
@@ -165,13 +189,16 @@ namespace LoupGarou.Salon
                 notes.Add($"Infection : {(partie.InfectionUtilisee ? "déjà utilisée" : "encore disponible")}.");
 
             // Rappels de pouvoir : seulement tant que le joueur peut s'en servir.
-            if (partie.PouvoirsEteints) notes.Add("L'Ancien a été éliminé par le village : plus aucun pouvoir ne marche.");
-            else if (joueur.PouvoirDeterre != null && joueur.AEncore(IdsCartes.Fossoyeur))
-                notes.Add($"Tu as déterré {joueur.PouvoirDeterre.Nom} : {joueur.PouvoirDeterre.Texte}");
+            if (partie.PouvoirsEteints)
+                notes.Add("L'Ancien a été tué par le village : " + (joueur.Pouvoir?.Perdue != false ? "les villageois ont perdu leurs pouvoirs."
+                    : joueur.SansPouvoir ? "les villageois, dont toi, ont perdu leurs pouvoirs."
+                    : "les villageois ont perdu leurs pouvoirs, mais tu gardes le tien."));
+            if (!joueur.SansPouvoir && joueur.PouvoirDeterre != null && joueur.AEncore(IdsCartes.Fossoyeur))
+                notes.Add($"Tu as déterré {joueur.PouvoirDeterre.Nom} : {Fossoyeur.Texte(joueur.PouvoirDeterre)}");
             if (partie.JoueurAvecCarte(IdsCartes.Renard) == joueur && partie.FlairPerdu) notes.Add("Tu as perdu ton flair.");
             if (partie.JoueurAvecCarte(IdsCartes.Sorciere) == joueur)
             {
-                notes.Add($"Potion de vie : {(partie.PotionVieUtilisee ? "déjà utilisée" : "encore disponible")}.");
+                if (!joueur.ADeterre(IdsCartes.Sorciere)) notes.Add($"Potion de vie : {(partie.PotionVieUtilisee ? "déjà utilisée" : "encore disponible")}.");
                 notes.Add($"Potion de mort : {(partie.PotionMortUtilisee ? "déjà utilisée" : "encore disponible")}.");
             }
             if (partie.JoueurAvecCarte(IdsCartes.Salvateur) == joueur && partie.DernierProtege != null)

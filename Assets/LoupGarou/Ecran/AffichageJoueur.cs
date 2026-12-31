@@ -17,20 +17,20 @@ namespace LoupGarou.Ecran
         /// <summary>Taille de l'écran en unités de l'interface : tout grandit avec le téléphone.</summary>
         const float Hauteur = 360, LargeurMin = 620;
 
-        /// <summary>Largeur de la colonne de droite dans la liste de vote et le choix du Voleur.</summary>
+        /// <summary>Largeur de la colonne de droite dans la liste de vote et le choix d'une carte.</summary>
         const float Colonne = 240;
 
         readonly CartesEnMain main = new CartesEnMain();
         readonly AnimationsJoueur animations;
         readonly BulletinEnMain bulletin = new BulletinEnMain();
-        readonly VolEnMain vol = new VolEnMain();
+        readonly ChoixEnMain vol = new ChoixEnMain();
         float finConfirmation;
 
         /// <summary>
         /// Avant la première nuit, un voile noir atténue les couleurs : la lueur de l'écran ne doit pas
         /// aider les voisins à deviner une carte.
         /// </summary>
-        const float Voile = 0.6f;
+        const float Voile = 0.8f;
         bool voile;
 
         /// <summary>Le joueur a quitté la liste des noms, sans voter, pour revoir ses cartes.</summary>
@@ -46,8 +46,8 @@ namespace LoupGarou.Ecran
         /// <summary>Appelé quand le joueur confirme son vote : à envoyer au MJ.</summary>
         public Action<BulletinJoueur> EnvoyerBulletin { get; set; }
 
-        /// <summary>Appelé quand le Voleur confirme son choix : à envoyer au MJ.</summary>
-        public Action<ChoixVoleurJoueur> EnvoyerVol { get; set; }
+        /// <summary>Appelé quand le Voleur ou le Fossoyeur confirme son choix : à envoyer au MJ.</summary>
+        public Action<ChoixCarteJoueur> EnvoyerChoix { get; set; }
 
         public AffichageJoueur() => animations = new AnimationsJoueur(main);
 
@@ -132,7 +132,7 @@ namespace LoupGarou.Ecran
 
         /// <summary>
         /// Décor sombre : les écrans ne doivent pas éclairer la pièce. Le même pour tous, sauf pour le
-        /// Voleur quand le MJ l'a réveillé.
+        /// Voleur, le Fossoyeur ou le Renard quand le MJ l'a réveillé.
         /// </summary>
         void DessinerNuit(float largeur, float hauteur, float opacite)
         {
@@ -140,15 +140,24 @@ namespace LoupGarou.Ecran
             var gris = new Color(0.62f, 0.59f, 0.5f, opacite);
             if (vol.Offre != null && animations.Nuit >= 1)
             {
-                DessinerVol(new Rect(Marge, Marge, largeur - 2 * Marge, hauteur - 2 * Marge), gris);
+                DessinerChoixDeCarte(new Rect(Marge, Marge, largeur - 2 * Marge, hauteur - 2 * Marge), gris);
+                return;
+            }
+            var reponse = main.Etat?.Reponse;
+            if (reponse != null && animations.Nuit >= 1)
+            {
+                float y = hauteur * 0.3f, l = largeur - 2 * Marge;
+                DessinCarte.Titre(new Rect(Marge, y, l, 70), reponse.Titre, 48, gris);
+                DessinCarte.Texte(new Rect(Marge, y + 78, l, 76), reponse.Texte, 28, gris);
+                DessinCarte.Texte(new Rect(Marge, y + 166, l, 40), "Ensuite, ferme les yeux et écoute le MJ.", 22, gris);
                 return;
             }
             DessinCarte.Titre(new Rect(Marge, hauteur * 0.32f, largeur - 2 * Marge, 80), "Le village dort", 56, gris);
             DessinCarte.Texte(new Rect(Marge, hauteur * 0.32f + 84, largeur - 2 * Marge, 40), "Ferme les yeux et écoute le MJ.", 26, gris);
         }
 
-        /// <summary>Le Voleur choisit parmi les cartes hors jeu. Tout reste sombre, sauf la carte sélectionnée.</summary>
-        void DessinerVol(Rect zone, Color gris)
+        /// <summary>Le Voleur ou le Fossoyeur choisit une carte. Tout reste sombre, sauf la carte sélectionnée.</summary>
+        void DessinerChoixDeCarte(Rect zone, Color gris)
         {
             const float ecart = 10, bouton = 60;
             if (!vol.DoitChoisir)
@@ -162,7 +171,7 @@ namespace LoupGarou.Ecran
 
             // Les cartes à gauche, la consigne et les boutons à droite.
             var droite = new Rect(zone.xMax - Colonne, zone.y, Colonne, zone.height);
-            DessinCarte.Titre(new Rect(droite.x, droite.y, Colonne, 90), "Quelle carte veux-tu voler ?", 34, gris);
+            DessinCarte.Titre(new Rect(droite.x, droite.y, Colonne, 90), vol.Offre.Question, 34, gris);
             DessinCarte.Texte(new Rect(droite.x, droite.y + 94, Colonne, 50), "Touche une carte, puis confirme.", 20, gris);
 
             // Pas de défilement : on prend le nombre de colonnes qui donne les plus grandes cartes.
@@ -192,7 +201,7 @@ namespace LoupGarou.Ecran
 
             y = zone.yMax - 2 * bouton - ecart;
             bool garde = vol.Selection == "";
-            if (GUI.Toggle(new Rect(droite.x, y, Colonne, bouton), garde, "Garder ma carte Voleur",
+            if (GUI.Toggle(new Rect(droite.x, y, Colonne, bouton), garde, vol.Offre.Refus,
                     new GUIStyle(GUI.skin.button) { fontSize = 20 }) != garde) vol.Selectionner("");
 
             var actif = GUI.enabled;
@@ -201,7 +210,7 @@ namespace LoupGarou.Ecran
                     new GUIStyle(Theme.Principal) { fontSize = 25 }))
             {
                 var envoi = vol.Confirmer();
-                if (envoi != null) EnvoyerVol?.Invoke(envoi);
+                if (envoi != null) EnvoyerChoix?.Invoke(envoi);
             }
             GUI.enabled = actif;
         }

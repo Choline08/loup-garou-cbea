@@ -90,15 +90,86 @@ public class AncienLoupBlancRenardFossoyeurTests
     }
 
     [Test]
-    public void La_resistance_n_arrete_ni_la_potion_ni_le_vote()
+    public void Le_village_le_tue_du_premier_coup_meme_avec_ses_deux_cartes()
+    {
+        var vote = AvecAncien();
+        Nuit(vote);
+        vote.EliminerParVote(J(vote, "Alice"));
+
+        var potion = AvecAncien();
+        Nuit(potion, n =>
+        {
+            n.SorciereUtilisePotionDeMort(J(potion, "Alice"));
+            Assert.That(potion.CartesPerduesParAttaques(n.CalculerAube().PerdentUneCarte)[J(potion, "Alice")], Is.EqualTo(2), "le MJ le voit avant le réveil");
+        });
+
+        // Résister aux loups la même nuit n'arrête pas la potion.
+        var lesDeux = AvecAncien();
+        Nuit(lesDeux, n => { n.LoupsChoisissent(J(lesDeux, "Alice")); n.SorciereUtilisePotionDeMort(J(lesDeux, "Alice")); });
+
+        var tir = AvecAncien();
+        Nuit(tir, n => n.LoupsChoisissent(J(tir, "Emma")));
+        tir.ChasseurTire(J(tir, "Alice"));
+
+        foreach (var p in new[] { vote, potion, lesDeux, tir })
+        {
+            Assert.That(J(p, "Alice").EstEnJeu, Is.False);
+            Assert.That(p.PouvoirsEteints, Is.True);
+        }
+
+        var protege = AvecAncien();
+        Nuit(protege, n => { n.SalvateurProtege(J(protege, "Alice")); n.SorciereUtilisePotionDeMort(J(protege, "Alice")); });
+        Assert.That(Vies(protege, "Alice"), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void Son_amoureux_meurt_avec_lui_et_sa_carte_Chasseur_tire_encore()
     {
         var p = AvecAncien();
-        Nuit(p, n => { n.LoupsChoisissent(J(p, "Alice")); n.SorciereUtilisePotionDeMort(J(p, "Alice")); });
-        Assert.That(Vies(p, "Alice"), Is.EqualTo(1));
-        Assert.That(p.PouvoirsEteints, Is.False, "il n'a perdu que son Pouvoir");
+        Nuit(p, n => n.CupidonLie(J(p, "Alice"), J(p, "Farid")));
         p.EliminerParVote(J(p, "Alice"));
-        Assert.That(J(p, "Alice").EstEnJeu, Is.False);
-        Assert.That(p.PouvoirsEteints, Is.True);
+        Assert.That(J(p, "Farid").EstEnJeu, Is.False);
+
+        p = new Partie(Variante.CBEA, new OptionsPartie(), new[]
+        {
+            A("Alice", C.Ancien, C.Chasseur), A("Bruno", C.LoupGarou, C.Voyante), A("Chloé", C.Villageois, C.Salvateur), A("David", C.Villageois, C.IdiotDuVillage),
+        });
+        Nuit(p);
+        p.EliminerParVote(J(p, "Alice"));
+        Assert.That(p.DecisionsEnAttente.Single().Type, Is.EqualTo(TypeDecision.ChasseurDoitTirer));
+    }
+
+    [Test]
+    public void Les_loups_gardent_leur_Pouvoir_et_les_autres_sont_reveilles_pour_la_forme()
+    {
+        var p = AvecAncien();
+        Nuit(p);
+        p.EliminerParVote(J(p, "Alice"));
+        Assert.That(p.Joueurs.Where(j => !j.SansPouvoir).Select(j => j.Pseudo), Is.EqualTo(new[] { "Bruno" }));
+
+        var n = p.CommencerNuit();
+        var etapes = n.EtapesDeReveil();
+        Assert.That(etapes.Where(e => !e.PourLaForme).Select(e => e.Role), Is.EqualTo(new[] { C.Voyante, C.LoupGarou }));
+        Assert.That(etapes.Where(e => e.PourLaForme).Select(e => e.Role), Is.EqualTo(new[] { C.Salvateur, C.Sorciere, C.MontreurOurs }));
+        Assert.That(n.VoyanteRegarde(J(p, "Chloé")), Is.EqualTo(C.Salvateur));
+        Assert.Throws<RegleException>(() => n.SalvateurProtege(J(p, "Bruno")));
+    }
+
+    [Test]
+    public void Devenir_loup_apres_la_punition_ne_rend_pas_le_Pouvoir()
+    {
+        var p = AvecAncien(raceDeBruno: C.InfectePereDesLoups);
+        Nuit(p);
+        p.EliminerParVote(J(p, "Alice"));
+        Nuit(p, n => { n.LoupsChoisissent(J(p, "David")); n.InfecterLaVictime(); });
+        Assert.That(J(p, "David").EstLoup, Is.True);
+        Assert.That(p.JoueurAvecCarte(IdsCartes.Sorciere), Is.Null);
+
+        // Infecté avant, il fait partie des loups : il garde le sien.
+        p = AvecAncien(raceDeBruno: C.InfectePereDesLoups);
+        Nuit(p, n => { n.LoupsChoisissent(J(p, "David")); n.InfecterLaVictime(); });
+        p.EliminerParVote(J(p, "Alice"));
+        Assert.That(p.JoueurAvecCarte(IdsCartes.Sorciere), Is.EqualTo(J(p, "David")));
     }
 
     [Test]
@@ -160,8 +231,8 @@ public class AncienLoupBlancRenardFossoyeurTests
         p.EliminerParVote(J(p, "Alice"));
 
         var nuit = p.CommencerNuit();
-        Assert.That(nuit.EtapesDeReveil().Select(e => e.Role), Is.EqualTo(new[] { C.LoupGarou }), "seuls les loups se réveillent");
-        Assert.Throws<RegleException>(() => nuit.VoyanteRegarde(J(p, "Bruno")));
+        Assert.That(nuit.EtapesDeReveil().Select(e => e.Role), Is.EqualTo(new[] { C.Voyante, C.LoupGarou, C.Salvateur, C.Sorciere, C.MontreurOurs }));
+        Assert.Throws<RegleException>(() => nuit.SorciereUtilisePotionDeMort(J(p, "Bruno")));
         nuit.LoupsChoisissent(J(p, "Emma"));
         var r = nuit.ConfirmerAube();
         Assert.That(Vies(p, "Emma"), Is.EqualTo(1), "la carte Chasseur est une vie");
@@ -198,7 +269,7 @@ public class AncienLoupBlancRenardFossoyeurTests
         Nuit(p);
         p.EliminerParVote(J(p, "Alice"));
         Assert.That(p.PouvoirsEteints, Is.True);
-        Assert.That(p.CommencerNuit().EtapesDeReveil().Select(e => e.Role), Is.EqualTo(new[] { C.LoupGarou }));
+        Assert.That(p.CommencerNuit().EtapesDeReveil().Where(e => !e.PourLaForme).Select(e => e.Role), Is.EqualTo(new[] { C.LoupGarou }));
     }
 
     [Test]
@@ -216,13 +287,24 @@ public class AncienLoupBlancRenardFossoyeurTests
         Assert.That(annonce.PourLeMJ.Single(), Does.StartWith("Alice (Ancien) a résisté"));
         Assert.That(string.Join(" ", EtatJoueur.Pour(p, "Alice").Notes), Does.Not.Contain("résist"));
 
-        p.RetirerCarte(J(partie, "Alice"));
         p.EliminerParVote(J(partie, "Alice"));
-        Assert.That(p.AnnoncesDuJour.Last().Lignes.Last(), Does.Contain("plus aucun pouvoir ne marche"));
-        Assert.That(EtatJoueur.Pour(p, "David").Notes, Is.EqualTo(new[] { "L'Ancien a été éliminé par le village : plus aucun pouvoir ne marche." }));
+        Assert.That(p.AnnoncesDuJour.Last().Lignes[0], Is.EqualTo("Alice perd ses cartes Corbeau et Ancien. Alice est éliminé."));
+        Assert.That(p.AnnoncesDuJour.Last().Lignes.Last(), Does.Contain("tous les villageois perdent leurs pouvoirs"));
+        Assert.That(p.AnnoncesDuJour.Last().PourLeMJ.Single(), Does.Contain("premier coup"));
+        Assert.That(EtatJoueur.Pour(p, "David").Notes, Is.EqualTo(new[] { "L'Ancien a été tué par le village : les villageois, dont toi, ont perdu leurs pouvoirs." }));
+        Assert.That(EtatJoueur.Pour(p, "Bruno").Notes, Is.EqualTo(new[] { "L'Ancien a été tué par le village : les villageois ont perdu leurs pouvoirs, mais tu gardes le tien." }));
         Assert.That(p.FaitsDeLaNuit.Select(f => f.Texte), Has.None.Contains("éliminé"), "un vote n'est pas un fait de la nuit");
         p.Annuler();
-        Assert.That(partie.PouvoirsEteints, Is.False);
+        Assert.That(partie.PouvoirsEteints || partie.Joueurs.Any(j => j.SansPouvoir), Is.False);
+
+        // La nuit suivante, le MJ sait qui réveiller pour la forme, et l'ours reste annoncé.
+        p.EliminerParVote(J(partie, "Alice"));
+        p.PasserALaNuit();
+        Jusqua(p, IdsCartes.Sorciere);
+        Assert.That(p.Consigne(p.EtapeCourante), Does.Contain("pour la forme"));
+        Assert.That(PiloteMJ.Saisie(p.EtapeCourante), Is.EqualTo(TypeSaisie.Aucune));
+        Matin(p);
+        Assert.That(p.AnnoncesDuJour.Single().Lignes.Any(l => l.StartsWith("L'ours")), Is.True);
     }
 
     // ================================================================== Loup blanc
@@ -530,7 +612,7 @@ public class AncienLoupBlancRenardFossoyeurTests
         n = p.CommencerNuit();
         Assert.That(n.EtapesDeReveil()[0].Role, Is.EqualTo(C.Fossoyeur));
         n.FossoyeurDeterre(C.Voyante);
-        Assert.That(n.EtapesDeReveil().Single(e => e.Role == C.Voyante).Joueurs, Is.EqualTo(new[] { J(p, "Alice") }));
+        Assert.That(n.EtapesDeReveil().Count(e => e.Role == C.Fossoyeur || e.Role == C.Voyante), Is.EqualTo(1), "un seul réveil par nuit");
         n.VoyanteRegarde(J(p, "Bruno"));
         Assert.That(p.Visions.Single().Voyante, Is.EqualTo(J(p, "Alice")));
         Assert.Throws<RegleException>(() => n.FossoyeurDeterre(C.Voyante), "une seule fois");
@@ -578,10 +660,10 @@ public class AncienLoupBlancRenardFossoyeurTests
         {
             n.FossoyeurDeterre(C.Sorciere);
             Assert.Throws<RegleException>(() => n.SorciereUtilisePotionDeMort(J(p, "Bruno")));
-            n.LoupsChoisissent(J(p, "Farid"));
-            n.SorciereUtilisePotionDeVie();
+            n.LoupsChoisissent(J(p, "Emma"));
+            Assert.Throws<RegleException>(() => n.SorciereUtilisePotionDeVie(), "la potion de vie n'est pas pour lui, même si elle n'a pas servi");
         });
-        Assert.That(Vies(p, "Farid"), Is.EqualTo(1));
+        Assert.That(Vies(p, "Emma"), Is.EqualTo(1));
     }
 
     [Test]
@@ -590,7 +672,6 @@ public class AncienLoupBlancRenardFossoyeurTests
         var p = Deterre(C.Voyante);
         var n = p.CommencerNuit();
         n.GourgandineBloque(J(p, "Alice"));
-        Assert.That(n.EtapesDeReveil().Single(e => e.Role == C.Voyante).Bloque, Is.True);
         Assert.Throws<RegleException>(() => n.VoyanteRegarde(J(p, "Bruno")));
     }
 
@@ -645,10 +726,8 @@ public class AncienLoupBlancRenardFossoyeurTests
         p.EliminerParVote(J(p, "Bruno"));
         Nuit(p, n => n.FossoyeurDeterre(C.Voyante));
         p.EliminerParVote(J(p, "Chloé"));
-        Nuit(p);
-        p.EliminerParVote(J(p, "Chloé"));
         Assert.That(p.JoueurAvecCarte(IdsCartes.Voyante), Is.Null);
-        Assert.That(p.CommencerNuit().EtapesDeReveil().Select(e => e.Role), Is.EqualTo(new[] { C.LoupGarou }));
+        Assert.That(p.CommencerNuit().EtapesDeReveil().Where(e => !e.PourLaForme).Select(e => e.Role), Is.EqualTo(new[] { C.LoupGarou }));
     }
 
     [Test]
@@ -660,13 +739,17 @@ public class AncienLoupBlancRenardFossoyeurTests
         Matin(p);
         p.EliminerParVote(J(partie, "Bruno"));
         p.PasserALaNuit();
-        Assert.That(PiloteMJ.Saisie(p.EtapeCourante), Is.EqualTo(TypeSaisie.CartePerdue));
+        Assert.That(p.SaisieCourante, Is.EqualTo(TypeSaisie.CartePerdue));
         Assert.That(p.ValiderEtape(new ChoixEtape { Carte = C.Voyante }), Is.True, p.Erreur);
         p.Annuler();
         Assert.That(J(partie, "Alice").PouvoirDeterre, Is.Null);
         p.ValiderEtape(new ChoixEtape { Carte = C.Voyante });
-        Jusqua(p, IdsCartes.Voyante);
-        Assert.That(p.Consigne(p.EtapeCourante), Does.Contain("appelle « le Fossoyeur »"));
+        Assert.That(p.EtapeCourante.Role, Is.EqualTo(C.Fossoyeur), "la seconde question se pose au même réveil");
+        Assert.That(p.EtapesRestantes.Select(e => e.Role), Does.Not.Contain(C.Voyante));
+        Assert.That(p.ValiderEtape(new ChoixEtape { Joueur1 = J(partie, "Bruno") }), Is.True, p.Erreur);
+        Assert.That(p.InfoAMontrer, Does.Contain("au Fossoyeur").And.Contain("Loup-garou"));
+        p.Continuer();
+        Assert.That(p.EtapeCourante.Role, Is.Not.EqualTo(C.Fossoyeur));
         Matin(p);
         Assert.That(string.Join(" ", p.AnnoncesDuJour.SelectMany(a => a.Lignes)), Does.Not.Contain("Fossoyeur"));
         Assert.That(EtatJoueur.Pour(p, "Alice").Notes[0], Does.StartWith("Tu as déterré Voyante"));
@@ -674,7 +757,11 @@ public class AncienLoupBlancRenardFossoyeurTests
         p.PersonneElimine();
         p.PasserALaNuit();
         Assert.That(p.EtapeCourante.Role, Is.EqualTo(C.Fossoyeur));
-        Assert.That(p.Consigne(p.EtapeCourante), Does.Contain("pour la forme"));
+        Assert.That(p.EtapeCourante.PourLaForme, Is.False);
+        Assert.That(p.SaisieCourante, Is.EqualTo(TypeSaisie.Aucune), "il a déjà pris son pouvoir");
+        p.PasserEtape();
+        Assert.That(p.EtapeCourante.Role, Is.EqualTo(C.Fossoyeur));
+        Assert.That(p.SaisieCourante, Is.EqualTo(TypeSaisie.UnJoueur), "il peut s'en servir chaque nuit");
     }
 
     [Test]
@@ -687,10 +774,66 @@ public class AncienLoupBlancRenardFossoyeurTests
         p.EliminerParVote(J(partie, "Bruno"));
         p.PasserALaNuit();
         p.ValiderEtape(new ChoixEtape { Carte = C.JugeBegue });
-        Assert.That(p.InfoAMontrer, Does.Contain("signe"));
-        p.Continuer();
+        Assert.That(Fossoyeur.AMimer(partie, J(partie, "Alice")), Does.Contain("signe"));
         Matin(p);
         Assert.That(p.JugeBeguePeutAgir, Is.True);
+    }
+
+    [Test]
+    public void Les_deux_questions_se_posent_chaque_nuit_meme_sans_aucun_pouvoir()
+    {
+        var p = new PiloteMJ(AvecFossoyeur(C.Voyante));
+        p.TerminerDistribution();
+        Matin(p);
+        for (int nuit = 2; nuit <= 3; nuit++)
+        {
+            p.PersonneElimine();
+            p.PasserALaNuit();
+            Assert.That((p.EtapeCourante.Role, p.SecondeQuestion), Is.EqualTo((C.Fossoyeur, false)));
+            p.PasserEtape();
+            Assert.That((p.EtapeCourante.Role, p.SecondeQuestion), Is.EqualTo((C.Fossoyeur, true)));
+            Assert.That(Fossoyeur.AMimer(p.Partie, J(p.Partie, "Alice")), Does.StartWith("Rien à mimer"));
+            p.Annuler();
+            Assert.That(p.SecondeQuestion, Is.False);
+            p.PasserEtape();
+            p.PasserEtape();
+            Assert.That((p.EtapeCourante.Role != C.Fossoyeur, p.SecondeQuestion), Is.EqualTo((true, false)));
+            Matin(p);
+        }
+    }
+
+    [Test]
+    public void Avec_la_Sorciere_seule_la_potion_de_mort_sert()
+    {
+        var partie = AvecFossoyeur(C.Sorciere);
+        var p = new PiloteMJ(partie);
+        p.TerminerDistribution();
+        Matin(p);
+        p.EliminerParVote(J(partie, "Bruno"));
+        p.PasserALaNuit();
+        p.ValiderEtape(new ChoixEtape { Carte = C.Sorciere });
+        Assert.That(p.SaisieCourante, Is.EqualTo(TypeSaisie.UnJoueur));
+        Assert.That(p.ValiderEtape(new ChoixEtape { Joueur1 = J(partie, "Farid") }), Is.True, p.Erreur);
+        Assert.That(p.EtapesRestantes.Select(e => e.Role), Does.Not.Contain(C.Sorciere));
+        Matin(p);
+        Assert.That(Vies(partie, "Farid"), Is.EqualTo(1));
+        Assert.That(string.Join(" ", EtatJoueur.Pour(p, "Alice").Notes), Does.Not.Contain("Potion de vie").And.Contain("potion de mort seulement"));
+        p.PersonneElimine();
+        p.PasserALaNuit();
+        p.PasserEtape();
+        Assert.That(p.SaisieCourante, Is.EqualTo(TypeSaisie.Aucune), "la potion a servi");
+    }
+
+    [Test]
+    public void Chaque_Pouvoir_a_son_texte_a_mimer()
+    {
+        foreach (var c in new[] { C.Voyante, C.Salvateur, C.Corbeau, C.Gourgandine, C.Renard, C.Sorciere, C.JugeBegue, C.PetiteFille })
+        {
+            var p = Deterre(c);
+            Assert.That(Fossoyeur.AMimer(p, J(p, "Alice")), Does.Not.StartWith("Rien à mimer"), c.Nom);
+        }
+        var chasseur = Deterre(C.Chasseur);
+        Assert.That(Fossoyeur.AMimer(chasseur, J(chasseur, "Alice")), Does.Contain("tout seul"));
     }
 
     [Test]

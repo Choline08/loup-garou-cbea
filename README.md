@@ -152,3 +152,23 @@ Variante classique par défaut, « Version Double Cartes » comme nom affiché d
 (ordre de `CatalogueCartes.Toutes`), bouton Réinitialiser, minimum de joueurs selon la variante (`Partie.JoueursMin`) et
 2 cartes mises de côté par le MJ pour le Voleur (`PreparationPartie.MettreDeCote`, testé dans
 `Tests/CartesDuVoleurTests.cs`). Guide : [docs/etape-16-preparation.md](docs/etape-16-preparation.md).
+
+## Étape 17 : le Fossoyeur et le Renard sur leur téléphone
+
+Le système du Voleur sert maintenant aux deux rôles : `PiloteMJ.CartesAuChoix` donne les cartes proposées par l'étape en
+cours, `OffreCartes` et `ChoixCarteJoueur` (dans `Salon/VoleurJoueur.cs`) circulent entre le MJ et le joueur. La réponse
+au Renard (`PiloteMJ.ReponseAuRenard`, `ReponseNuit`) s'affiche chez lui seul, jusqu'à « Suivant ». Tests :
+`FossoyeurSurTelephoneTests.cs` et `RenardSurTelephoneTests.cs`. Guide :
+[docs/etape-17-fossoyeur-renard-telephone.md](docs/etape-17-fossoyeur-renard-telephone.md).
+
+## Étape 18 : Petite fille, Grand méchant loup et Nécromancien
+
+Trois rôles de plus, et le MJ touche désormais le joueur choisi par la Gourgandine. Tests :
+`Tests/PetiteFilleGrandMechantLoupNecromancienTests.cs`. Guide :
+[docs/etape-18-petite-fille-grand-mechant-loup-necromancien.md](docs/etape-18-petite-fille-grand-mechant-loup-necromancien.md).
+
+## Étape 19 : journal, Fossoyeur, voile et distribution
+
+Le Fossoyeur est réveillé une fois par nuit, avec deux questions (`MJ/Fossoyeur.cs`). Les cartes en trop sont écartées au
+hasard, avec toujours au moins un loup (`Moteur/Distribution.cs`). Guide :
+[docs/etape-19-ajustements.md](docs/etape-19-ajustements.md).

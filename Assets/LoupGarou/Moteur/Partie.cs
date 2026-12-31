@@ -74,8 +74,11 @@ namespace LoupGarou.Moteur
         /// <summary>Le rôle qui a agi, pour illustrer la ligne (ou null).</summary>
         public DefinitionCarte Role { get; }
 
-        public EntreeJournal(string moment, string texte, DefinitionCarte role = null)
-        { Moment = moment; Texte = texte; Role = role; }
+        /// <summary>Un joueur n'a plus aucune carte : l'écran montre cette ligne, avec son nom et ses rôles, en rouge.</summary>
+        public bool EstUneMort { get; }
+
+        public EntreeJournal(string moment, string texte, DefinitionCarte role = null, bool estUneMort = false)
+        { Moment = moment; Texte = texte; Role = role; EstUneMort = estUneMort; }
         public override string ToString() => Moment + " – " + Texte;
     }
 
@@ -101,6 +104,9 @@ namespace LoupGarou.Moteur
         /// <summary>Cartes non distribuées (le Voleur peut en prendre une).</summary>
         public IReadOnlyList<DefinitionCarte> CartesHorsJeu => horsJeu;
         readonly List<DefinitionCarte> horsJeu;
+
+        /// <summary>Cartes en trop, non tirées à la distribution : elles ne servent plus à personne, pas même au Voleur.</summary>
+        public IReadOnlyList<DefinitionCarte> CartesEcartees { get; }
 
         public int NumeroNuit { get; private set; }
         public int NombreVotesEffectues { get; private set; }
@@ -135,8 +141,13 @@ namespace LoupGarou.Moteur
         /// <summary>L'Ancien a déjà résisté à une attaque des loups. Seul le MJ le sait.</summary>
         public bool AncienAResiste { get; internal set; }
 
-        /// <summary>Le village a éliminé l'Ancien : plus aucune carte Pouvoir ne marche (elles restent des vies).</summary>
+        /// <summary>Le village a tué l'Ancien : tous ceux qui n'étaient pas des loups ont perdu leur Pouvoir (voir Joueur.SansPouvoir).</summary>
         public bool PouvoirsEteints { get; private set; }
+
+        /// <summary>
+        /// Un autre loup est éliminé (plus aucune carte) : le Grand méchant loup ne se réveille plus une seconde fois.
+        /// </summary>
+        public bool SecondReveilPerdu => Joueurs.Any(j => !j.EstEnJeu && j.EstOuEtaitLoup);
 
         /// <summary>Le Renard n'a senti aucun loup : il ne flaire plus jusqu'à la fin de la partie.</summary>
         public bool FlairPerdu { get; internal set; }
@@ -165,11 +176,13 @@ namespace LoupGarou.Moteur
         public Nuit NuitEnCours { get; private set; }
 
         public Partie(Variante variante, OptionsPartie options,
-            IEnumerable<AttributionJoueur> attributions, IEnumerable<DefinitionCarte> cartesHorsJeu = null)
+            IEnumerable<AttributionJoueur> attributions, IEnumerable<DefinitionCarte> cartesHorsJeu = null,
+            IEnumerable<DefinitionCarte> cartesEcartees = null)
         {
             Variante = variante;
             Options = options ?? new OptionsPartie();
             horsJeu = cartesHorsJeu?.ToList() ?? new List<DefinitionCarte>();
+            CartesEcartees = cartesEcartees?.ToList() ?? new List<DefinitionCarte>();
 
             var liste = attributions.ToList();
             if (liste.Count < JoueursMin(variante) || liste.Count > JoueursMax)
@@ -201,11 +214,18 @@ namespace LoupGarou.Moteur
 
         /// <summary>
         /// Le joueur qui peut se servir de cette carte : celui qui l'a encore, ou le Fossoyeur s'il l'a
-        /// déterrée. Null pour un Pouvoir quand l'Ancien a éteint les pouvoirs.
+        /// déterrée. Un joueur puni par la mort de l'Ancien ne peut plus se servir de son Pouvoir.
         /// </summary>
         public Joueur JoueurAvecCarte(string idCarte) =>
-            Joueurs.FirstOrDefault(j => j.AEncore(idCarte) && !(PouvoirsEteints && EstPouvoir(j, idCarte)))
-            ?? (PouvoirsEteints ? null : Joueurs.FirstOrDefault(j => j.ADeterre(idCarte)));
+            Joueurs.FirstOrDefault(j => j.AEncore(idCarte) && !(j.SansPouvoir && EstPouvoir(j, idCarte)))
+            ?? Joueurs.FirstOrDefault(j => j.ADeterre(idCarte) && !j.SansPouvoir);
+
+        /// <summary>Le joueur puni qui a encore ce Pouvoir sans pouvoir s'en servir (null sinon).</summary>
+        internal Joueur PuniAvecPouvoir(string idCarte) =>
+            Joueurs.FirstOrDefault(j => j.SansPouvoir && ((j.AEncore(idCarte) && EstPouvoir(j, idCarte)) || j.ADeterre(idCarte)));
+
+        /// <summary>Quelqu'un a encore cette carte ou l'a déterrée, qu'il puisse s'en servir ou non.</summary>
+        public bool EstEncoreLa(string idCarte) => JoueurAvecCarte(idCarte) != null || PuniAvecPouvoir(idCarte) != null;
 
         static bool EstPouvoir(Joueur j, string idCarte) =>
             j.Cartes.Any(c => c.Definition.Id == idCarte && c.Definition.Type == TypeCarte.Pouvoir);
@@ -247,6 +267,13 @@ namespace LoupGarou.Moteur
         string MomentActuel => NuitEnCours != null ? "Nuit " + NumeroNuit : "Jour " + Math.Max(NumeroNuit, 1);
 
         internal void Noter(string texte, DefinitionCarte role = null) => journal.Add(new EntreeJournal(MomentActuel, texte, role));
+
+        void NoterSiMort(Joueur j)
+        {
+            if (j.EstEnJeu) return;
+            var roles = string.Join(" et ", j.Cartes.OrderBy(c => c.Definition.Type).Select(c => c.Definition.Nom));
+            journal.Add(new EntreeJournal(MomentActuel, $"{j} ({roles}) est mort.", estUneMort: true));
+        }
 
         // ------------------------------------------------------------------
         // Déroulé
@@ -291,7 +318,7 @@ namespace LoupGarou.Moteur
             var carte = j.ProchaineCarteAPerdre;
             carte.Perdue = true;
             Noter($"{j} perd sa carte {carte.Definition.Nom} ({cause}).");
-            if (!j.EstEnJeu) Noter($"{j} est éliminé définitivement.");
+            NoterSiMort(j);
 
             ApresPerte(j, carte);
 
@@ -335,23 +362,30 @@ namespace LoupGarou.Moteur
         }
 
         /// <summary>
-        /// Une perte due au village (vote, potion de mort, tir du Chasseur). Si elle prend sa dernière carte
-        /// à l'Ancien, tous les pouvoirs s'éteignent, une fois les pertes en chaîne terminées.
+        /// Une perte due au village (vote ou tir du Chasseur ; la potion de mort passe par l'aube). L'Ancien en
+        /// meurt du premier coup, même avec ses deux cartes, puis les pouvoirs s'éteignent.
         /// </summary>
         void PerdreParLeVillage(Joueur j, string cause)
         {
-            bool punition = VaPerdreSaCarteAncien(j);
+            bool ancien = j.AEncore(IdsCartes.Ancien);
             PerdreUneCarte(j, cause);
-            if (punition) EteindreLesPouvoirs();
+            if (!ancien) return;
+            while (j.EstEnJeu) PerdreUneCarte(j, cause);
+            EteindreLesPouvoirs();
         }
 
         internal static bool VaPerdreSaCarteAncien(Joueur j) => j.ProchaineCarteAPerdre?.Definition.Id == IdsCartes.Ancien;
 
+        /// <summary>
+        /// Punition : les Pouvoirs de tous ceux qui ne sont pas des loups à cet instant ne marchent plus. Elle est
+        /// définitive : devenir loup plus tard ne les rend pas.
+        /// </summary>
         internal void EteindreLesPouvoirs()
         {
             if (PouvoirsEteints) return;
             PouvoirsEteints = true;
-            Noter("Le village a éliminé l'Ancien : plus aucun pouvoir ne marche.",
+            foreach (var j in Joueurs) j.SansPouvoir = !j.EstOuEtaitLoup;
+            Noter("Le village a tué l'Ancien : les villageois perdent leurs pouvoirs, les loups gardent les leurs.",
                 NuitEnCours != null ? CatalogueCartes.Ancien : null); // le jour, ce n'est pas un fait de la nuit
         }
 
@@ -360,7 +394,7 @@ namespace LoupGarou.Moteur
             // Le Chasseur est un pouvoir de jour : il tire au matin, même s'il était bloqué.
             bool chasseur = carte.Definition.Id == IdsCartes.Chasseur
                 || (carte.Definition.Id == IdsCartes.Fossoyeur && j.PouvoirDeterre?.Id == IdsCartes.Chasseur);
-            if (chasseur && !PouvoirsEteints)
+            if (chasseur && !j.SansPouvoir)
                 decisions.Add(new DecisionEnAttente(TypeDecision.ChasseurDoitTirer, j));
 
             if (j.EstEnJeu) return;
@@ -500,6 +534,7 @@ namespace LoupGarou.Moteur
             var c = j.ProchaineCarteAPerdre;
             c.Perdue = true;
             Noter($"Correction du MJ : {j} perd {c.Definition.Nom}.");
+            NoterSiMort(j);
         }
 
         public void RendreCarteManuellement(Joueur j)
@@ -508,7 +543,11 @@ namespace LoupGarou.Moteur
             if (c == null) throw new RegleException($"{j} n'a perdu aucune carte.");
             c.Perdue = false;
             // L'Ancien n'est finalement pas éliminé : les pouvoirs marchent de nouveau.
-            if (c.Definition.Id == IdsCartes.Ancien) PouvoirsEteints = false;
+            if (c.Definition.Id == IdsCartes.Ancien)
+            {
+                PouvoirsEteints = false;
+                foreach (var x in Joueurs) x.SansPouvoir = false;
+            }
             Noter($"Correction du MJ : {j} récupère {c.Definition.Nom}.");
         }
 

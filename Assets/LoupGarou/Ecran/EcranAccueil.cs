@@ -33,7 +33,7 @@ namespace LoupGarou.Ecran
         void Start()
         {
             affichage.EnvoyerBulletin = b => { if (entree != null) entree.Voter(b); };
-            affichage.EnvoyerVol = v => { if (entree != null) entree.Voler(v); };
+            affichage.EnvoyerChoix = v => { if (entree != null) entree.ChoisirCarte(v); };
             zoom = PageWeb.Zoom();
             pseudo = PlayerPrefs.GetString(ClePseudo, "");
         }
