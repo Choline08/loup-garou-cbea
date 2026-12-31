@@ -78,7 +78,7 @@ namespace LoupGarou.Ecran
         float debutFondu = -1;
 
         GUISkin peau;
-        GUIStyle titre, sousTitre, petit, erreur, encadre, principal, signe;
+        GUIStyle titre, sousTitre, petit, erreur, encadre, principal, signe, voix, silence;
 
         /// <summary>Une salle ouverte ou une partie lancée : à ne pas perdre en revenant à l'accueil.</summary>
         public bool EnCours => pilote != null || (salleMJ != null && (salleMJ.Ouverte || salleMJ.EnCours));
@@ -212,6 +212,9 @@ namespace LoupGarou.Ecran
             sousTitre = new GUIStyle(peau.label) { font = Theme.PoliceTitre, fontSize = 26 };
             Theme.Couleur(sousTitre, Theme.Orange);
             petit = new GUIStyle(peau.label) { fontSize = 19 };
+            voix = new GUIStyle(peau.label) { fontSize = 25 };
+            silence = new GUIStyle(peau.label) { font = Theme.PoliceItalique, fontSize = 21 };
+            Theme.Couleur(silence, Theme.Ocre);
             erreur = new GUIStyle(peau.box) { wordWrap = true, alignment = TextAnchor.MiddleLeft };
             Theme.Couleur(erreur, new Color(1f, 0.6f, 0.45f));
             encadre = new GUIStyle(peau.box) { wordWrap = true, alignment = TextAnchor.MiddleLeft };
@@ -764,12 +767,23 @@ namespace LoupGarou.Ecran
             DessinerAnnuler();
         }
 
+        /// <summary>Jamais un « ? » ou un « : » seul au début d'une ligne.</summary>
+        static string Insecable(string texte) => texte.Replace(" ?", "\u00a0?").Replace(" :", "\u00a0:");
+
+        /// <summary>Ce que le MJ lit à voix haute, en normal, et ce qu'il fait sans le dire, en italique.</summary>
+        void DessinerTextes(EtapeReveil e)
+        {
+            GUILayout.BeginVertical(GUI.skin.box);
+            foreach (var ligne in pilote.TextesDe(e)) GUILayout.Label(Insecable(ligne.Texte), ligne.VoixHaute ? voix : silence);
+            GUILayout.EndVertical();
+        }
+
         void DessinerNuit()
         {
             var e = pilote.EtapeCourante;
             if (e == null)
             {
-                GUILayout.Label(pilote.Consigne(null), encadre);
+                DessinerTextes(null);
                 DessinerEffetsDeLaNuit();
                 if (BoutonPrincipal("Calculer le réveil du village") && pilote.CalculerAube())
                     pertesAube = new PertesDuReveil(pilote.Partie, pilote.AubeProposee.PerdentUneCarte);
@@ -789,15 +803,15 @@ namespace LoupGarou.Ecran
             GUILayout.Label(e.Role.Nom + (e.Bloque ? " (bloqué)" : ""), new GUIStyle(titre) { fontSize = 38, alignment = TextAnchor.MiddleLeft },
                 GUILayout.MinHeight(112));
             GUILayout.EndHorizontal();
-            GUILayout.Label(pilote.Consigne(e), encadre);
+            DessinerTextes(e);
 
             if (pilote.InfoAMontrer != null)
             {
-                GUILayout.Label(pilote.InfoAMontrer, titre);
+                GUILayout.Label(pilote.InfoAMontrer, new GUIStyle(silence) { fontSize = 28 });
                 if (pilote.ReponseAuRenard != null)
                     GUILayout.Label(ATelephone(e)
                         ? "La réponse s'affiche sur son téléphone. Laisse-lui le temps de la lire, puis touche « Suivant » : elle disparaîtra."
-                        : "Son téléphone n'est pas connecté : réponds-lui par un signe de la tête.");
+                        : "Son téléphone n'est pas connecté : fais oui ou non de la tête.", silence);
                 if (BoutonPrincipal("Suivant")) pilote.Continuer();
             }
             else if (e.Role.Id == IdsCartes.Fossoyeur) DessinerFossoyeur(e);
@@ -873,7 +887,7 @@ namespace LoupGarou.Ecran
                 var aide = Fossoyeur.AidePrendre(pilote.Partie, f);
                 if (aide != null)
                 {
-                    GUILayout.Label("Pour toi seul : " + aide, petit);
+                    GUILayout.Label("Pour toi seul : " + aide, silence);
                     if (BoutonPrincipal("Question suivante")) pilote.PasserEtape();
                 }
                 else if (!DessinerChoixSurTelephone(e))
@@ -891,7 +905,8 @@ namespace LoupGarou.Ecran
             }
             QuestionDuFossoyeur(2, Fossoyeur.QuestionUtiliser, pilote.SecondeQuestion);
             if (!pilote.SecondeQuestion) return;
-            GUILayout.Label($"Pour toi seul. Pouvoir récupéré : {f.PouvoirDeterre?.Nom ?? "aucun"}.\n{Fossoyeur.AMimer(pilote.Partie, f)}", petit);
+            GUILayout.Label($"Pour toi seul. Pouvoir récupéré : {f.PouvoirDeterre?.Nom ?? "aucun"}.\n{Fossoyeur.AMimer(pilote.Partie, f)}", silence);
+            GUILayout.Label("Rendors-toi.", voix);
             if (pilote.SaisieCourante == TypeSaisie.UnJoueur)
             {
                 choix.Joueur1 = ChoisirJoueur(choix.Joueur1, pilote.JoueursEnJeu);
@@ -904,7 +919,7 @@ namespace LoupGarou.Ecran
         void QuestionDuFossoyeur(int numero, string question, bool aPoser)
         {
             GUILayout.Space(6);
-            var style = new GUIStyle(aPoser ? titre : petit) { fontSize = aPoser ? 29 : 21 };
+            var style = new GUIStyle(aPoser ? voix : petit) { fontSize = aPoser ? 27 : 21 };
             GUILayout.Label($"{numero}. «\u00a0{question.Replace(" ?", "\u00a0?")}\u00a0»", style);
         }
 
@@ -933,7 +948,7 @@ namespace LoupGarou.Ecran
                 GUILayout.Label($"{pilote.JoueurQuiChoisit} choisit sur son téléphone…", encadre);
             else if (ATelephone(e))
             {
-                GUILayout.Label(deterrer ? "S'il fait oui :" : $"Quand tout le village a les yeux fermés, réveille le {e.Role.Nom}, puis :", petit);
+                GUILayout.Label(deterrer ? "S'il fait oui :" : "Quand tout le village a les yeux fermés :", silence);
                 if (BoutonPrincipal("Envoyer les cartes sur son téléphone")) pilote.FaireChoisirSurTelephone();
             }
             GUILayout.Label("Ou saisis son choix toi-même :", petit);

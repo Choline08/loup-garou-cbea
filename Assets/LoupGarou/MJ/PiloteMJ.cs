@@ -344,105 +344,10 @@ namespace LoupGarou.MJ
             e?.Role.Id == IdsCartes.LoupBlanc ? Nuit.CiblesDuLoupBlanc
             : e?.Role.Id == IdsCartes.GrandMechantLoup ? Nuit.CiblesDuGrandMechantLoup : JoueursEnJeu;
 
-        /// <summary>Ce que le MJ doit dire ou faire pour cette étape.</summary>
-        public string Consigne(EtapeReveil e)
-        {
-            if (e == null) return "Tous les rôles sont passés. Calcule le réveil du village.";
-            if (e.Role.Id == IdsCartes.Fossoyeur)
-                return $"Réveille le Fossoyeur ({e.Joueurs[0]}). Pose-lui toujours les deux questions : il répond par gestes. " +
-                       "Ne nomme jamais un pouvoir à voix haute.";
-            if (e.PourLaForme && e.Role.Type == TypeCarte.Pouvoir && e.Joueurs[0].SansPouvoir)
-                return $"{e.Role.Nom} ({e.Joueurs[0]}) a perdu son pouvoir avec la mort de l'Ancien. Réveille ce joueur pour la forme, " +
-                       "sans rien lui demander : la table ne doit pas deviner quels pouvoirs restent aux loups.";
-            return ConsigneDuRole(e);
-        }
-
-        string ConsigneDuRole(EtapeReveil e)
-        {
-            var noms = string.Join(", ", e.Joueurs);
-            if (e.Bloque)
-                return $"{e.Role.Nom} ({noms}) est bloqué par la Gourgandine : réveille-le et indique-lui " +
-                       "qu'il ne peut pas utiliser son pouvoir cette nuit.";
-
-            switch (e.Role.Id)
-            {
-                case IdsCartes.Renard:
-                    return e.PourLaForme
-                        ? $"Le Renard ({noms}) a perdu son flair. Réveille-le pour la forme, sans rien lui demander : la table ne doit pas le deviner."
-                        : $"Le Renard ({noms}) désigne un joueur. L'application regarde ce joueur et ses deux voisins encore en jeu, " +
-                          "puis te dit quoi répondre. S'il n'y a aucun loup, il perd son flair. Il peut aussi passer son tour.";
-                case IdsCartes.GrandMechantLoup:
-                    return !e.PourLaForme
-                        ? $"Les autres loups se rendorment. Le Grand méchant loup ({noms}) reste seul éveillé : il désigne une autre victime, ou ne fait rien."
-                        : Partie.SecondReveilPerdu
-                            ? $"Un autre loup est éliminé : le Grand méchant loup ({noms}) n'attaque plus seul. Réveille-le pour la forme, sans rien lui demander : la table ne doit pas le deviner."
-                            : $"Le Grand méchant loup ({noms}) n'a pas d'autre victime possible. Réveille-le pour la forme.";
-                case IdsCartes.Necromancien:
-                    return $"Réveille le Nécromancien ({noms}). Il pose ses questions aux morts, qui ouvrent les yeux et lui répondent par des gestes : " +
-                           string.Join(", ", Partie.Joueurs.Where(j => !j.EstEnJeu)) + ". Rien à saisir.";
-                case IdsCartes.LoupBlanc:
-                    return e.PourLaForme
-                        ? $"Les autres loups se rendorment. Réveille le Loup blanc ({noms}) pour la forme : il n'y a plus d'autre loup à attaquer."
-                        : $"Les autres loups se rendorment. Le Loup blanc ({noms}) reste seul éveillé : il peut attaquer un autre loup, ou ne rien faire.";
-                case IdsCartes.Cupidon:
-                    return $"Cupidon ({noms}) désigne deux amoureux. Touche ensuite l'épaule des amoureux pour qu'ils se reconnaissent.";
-                case IdsCartes.Voleur:
-                    return Partie.Variante == Variante.CBEA
-                        ? $"Le Voleur ({noms}) peut échanger sa carte Pouvoir avec une carte Pouvoir hors jeu."
-                        : $"Le Voleur ({noms}) peut échanger sa carte avec une carte hors jeu.";
-                case IdsCartes.ChienLoup:
-                    return $"Le Chien-loup ({noms}) t'indique en secret s'il veut être un simple villageois ou un Loup-Garou. " +
-                           "S'il choisit les loups, il se réveille avec eux dès cette nuit.";
-                case IdsCartes.InfectePereDesLoups:
-                    return $"Les loups gardent les yeux ouverts. L'Infecte père des loups ({noms}) t'indique s'il infecte {Nuit.VictimeLoups} " +
-                           "au lieu de l'éliminer (une seule fois dans la partie).";
-                case IdsCartes.EnfantSauvage:
-                    return $"L'Enfant sauvage ({noms}) choisit son mentor.";
-                case IdsCartes.Gourgandine:
-                    var veille = Partie.DerniereCibleGourgandine;
-                    return $"La Gourgandine ({noms}) choisit chez qui elle passe la nuit : le pouvoir de ce joueur est bloqué." +
-                           (veille != null ? $" Elle ne peut pas rechoisir {veille}." : "") +
-                           " Touche l'épaule du joueur choisi, qui garde les yeux fermés : il sait ainsi qu'il est bloqué, même si son rôle ne se réveille pas.";
-                case IdsCartes.Voyante:
-                    return $"La Voyante ({noms}) désigne un joueur. L'application te dira quelle carte lui montrer.";
-                case IdsCartes.LoupGarou:
-                    return $"Les loups ({noms}) désignent leur victime." + RappelPetiteFille();
-                case IdsCartes.Salvateur:
-                    var protege = Partie.DernierProtege;
-                    return $"Le Salvateur ({noms}) protège un joueur." +
-                           (protege != null ? $" Il ne peut pas reprotéger {protege}." : "");
-                case IdsCartes.Sorciere:
-                    var victimes = Nuit.VictimesASauver;
-                    return $"La Sorcière ({noms}) se réveille. " +
-                           (victimes.Count > 1 ? $"Montre-lui les victimes des loups : {string.Join(" et ", victimes)}. Elle ne peut en sauver qu'une. "
-                               : victimes.Count == 1 ? $"Montre-lui la victime des loups : {victimes[0]}. " : "Les loups n'ont désigné personne. ") +
-                           (Nuit.Infection ? "Ne lui parle pas de l'infection. " : "") +
-                           $"Potion de vie : {(Partie.PotionVieUtilisee ? "déjà utilisée" : "disponible")}. " +
-                           $"Potion de mort : {(Partie.PotionMortUtilisee ? "déjà utilisée" : "disponible")}.";
-                case IdsCartes.Corbeau:
-                    return $"Le Corbeau ({noms}) désigne un joueur qui aura deux voix contre lui au vote de demain.";
-                case IdsCartes.Soeur:
-                    return $"Les sœurs ({noms}) se réveillent et se reconnaissent.";
-                case IdsCartes.JugeBegue:
-                    return $"Le Juge bègue ({noms}) se réveille et te montre le signe qu'il a choisi. Retiens-le : s'il le " +
-                           "refait discrètement pendant un vote, il y aura un second vote ce jour-là (une seule fois dans la partie).";
-                case IdsCartes.MontreurOurs:
-                    return $"Montreur d'ours ({noms}) : rien à saisir. Au réveil, l'application dira si l'ours grogne.";
-                default:
-                    return $"Réveille {e.Role.Nom} ({noms}). L'application ne gère pas d'action pour cette carte.";
-            }
-        }
-
-        /// <summary>Elle n'est jamais appelée : le MJ sait seulement qui a le droit d'espionner les loups.</summary>
-        string RappelPetiteFille()
-        {
-            var espionne = Partie.JoueurAvecCarte(IdsCartes.PetiteFille);
-            if (espionne == null || espionne.EstLoup) return "";
-            string qui = espionne.ADeterre(IdsCartes.PetiteFille) ? $"{espionne}, qui a déterré la Petite fille," : $"La Petite fille ({espionne})";
-            return Nuit.CibleGourgandine == espionne
-                ? $" {qui} ne peut pas espionner cette nuit, à cause de la Gourgandine."
-                : $" {qui} peut entrouvrir les yeux. Si les loups s'en aperçoivent, ils peuvent choisir ce joueur.";
-        }
+        /// <summary>Ce que le MJ dit à voix haute et ce qu'il fait en silence pour cette étape, dans l'ordre.</summary>
+        public IReadOnlyList<LigneDuReveil> TextesDe(EtapeReveil e) =>
+            e == null ? new[] { new LigneDuReveil("Tous les rôles sont passés. Calcule le réveil du village.", false) }
+                : TextesDuReveil.Pour(Partie, e, EtapesRestantes.SkipWhile(x => x.Role != e.Role).ToList());
 
         /// <summary>Joueurs que le MJ peut désigner (ceux qui ont encore au moins une carte).</summary>
         public IReadOnlyList<Joueur> JoueursEnJeu => Partie.JoueursEnJeu.ToList();
@@ -1071,7 +976,8 @@ namespace LoupGarou.MJ
         void VerifierVictoire()
         {
             if (Phase == Phase.Fin) return;
-            if (Partie.DecisionsEnAttente.Any(d => d.Type == TypeDecision.ChasseurDoitTirer)) return;
+            // Le Chasseur tire d'abord, sauf s'il ne reste personne à viser.
+            if (Partie.DecisionsEnAttente.Any(d => d.Type == TypeDecision.ChasseurDoitTirer && JoueursEnJeu.Any(j => j != d.Joueur))) return;
             var v = Partie.Vainqueur();
             if (v == Victoire.EnCours) return;
             Vainqueur = v;

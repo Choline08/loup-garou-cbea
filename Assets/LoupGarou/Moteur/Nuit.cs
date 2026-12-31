@@ -17,7 +17,7 @@ namespace LoupGarou.Moteur
 
         /// <summary>
         /// Vrai si ce rôle n'a plus rien à faire, mais que le MJ le réveille quand même : ne plus l'appeler
-        /// apprendrait à la table que le Renard a perdu son flair ou que le Fossoyeur a déterré une carte.
+        /// apprendrait à la table que le Renard a perdu son flair ou que l'infection a déjà servi.
         /// </summary>
         public bool PourLaForme { get; }
 
@@ -113,13 +113,13 @@ namespace LoupGarou.Moteur
                     : role.Type == TypeCarte.Pouvoir ? (porteur == null ? new List<Joueur>() : new List<Joueur> { porteur })
                     : partie.JoueursEnJeu.Where(j => j.AEncore(role.Id)).ToList();
                 if (joueurs.Count == 0) continue;
-                if (role.Id == IdsCartes.InfectePereDesLoups && !InfectionPossible) continue;
                 if (role.Id == IdsCartes.LoupBlanc && !NuitDuLoupBlanc) continue;
                 if (role.Id == IdsCartes.Necromancien && partie.Joueurs.All(j => j.EstEnJeu)) continue;
                 // Le pouvoir du Juge bègue sert le jour, comme celui du Chasseur : il montre son signe même s'il est bloqué.
                 bool bloque = role.Type == TypeCarte.Pouvoir && role.Id != IdsCartes.JugeBegue && role.Id != IdsCartes.Fossoyeur && !puni && joueurs.Contains(CibleGourgandine);
                 bool pourLaForme = puni || (role.Id == IdsCartes.Renard && partie.FlairPerdu && !RenardAFlaire)
                     || (role.Id == IdsCartes.Fossoyeur && porteur.PouvoirDeterre == null && partie.PouvoirsADeterrer.Count == 0)
+                    || (role.Id == IdsCartes.InfectePereDesLoups && !InfectionPossible)
                     || (role.Id == IdsCartes.LoupBlanc && CiblesDuLoupBlanc.Count == 0)
                     || (role.Id == IdsCartes.GrandMechantLoup && CiblesDuGrandMechantLoup.Count == 0);
                 etapes.Add(new EtapeReveil(role, joueurs, bloque, pourLaForme));

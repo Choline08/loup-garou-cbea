@@ -286,7 +286,7 @@ public class NouveauxRolesTests
         Assert.That(p.EtapeCourante.Role, Is.EqualTo(C.InfectePereDesLoups), "juste après les loups");
         p.ValiderEtape(new ChoixEtape { Infecter = true });
         Jusqua(p, IdsCartes.Sorciere);
-        Assert.That(p.Consigne(p.EtapeCourante), Does.Contain("Bruno"));
+        Assert.That(Textes(p, p.EtapeCourante), Does.Contain("Bruno"));
         FinirLaNuit(p);
 
         var bruno = J(p.Partie, "Bruno");
@@ -303,7 +303,8 @@ public class NouveauxRolesTests
         Assert.That(p.EtapesRestantes.Select(e => e.Role.Id), Has.Some.EqualTo(IdsCartes.Salvateur), "il garde son Pouvoir");
         Jusqua(p, IdsCartes.LoupGarou);
         p.ValiderEtape(new ChoixEtape { Joueur1 = J(p.Partie, "David") });
-        Assert.That(p.EtapeCourante.Role, Is.Not.EqualTo(C.InfectePereDesLoups), "une seule fois par partie");
+        Assert.That(p.EtapeCourante.Role, Is.EqualTo(C.InfectePereDesLoups), "appelé pour la forme");
+        Assert.That(PiloteMJ.Saisie(p.EtapeCourante), Is.EqualTo(TypeSaisie.Aucune), "une seule fois par partie");
     }
 
     [Test]

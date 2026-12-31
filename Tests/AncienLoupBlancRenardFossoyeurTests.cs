@@ -301,7 +301,7 @@ public class AncienLoupBlancRenardFossoyeurTests
         p.EliminerParVote(J(partie, "Alice"));
         p.PasserALaNuit();
         Jusqua(p, IdsCartes.Sorciere);
-        Assert.That(p.Consigne(p.EtapeCourante), Does.Contain("pour la forme"));
+        Assert.That(Textes(p, p.EtapeCourante), Does.Contain("pour la forme"));
         Assert.That(PiloteMJ.Saisie(p.EtapeCourante), Is.EqualTo(TypeSaisie.Aucune));
         Matin(p);
         Assert.That(p.AnnoncesDuJour.Single().Lignes.Any(l => l.StartsWith("L'ours")), Is.True);
@@ -481,7 +481,7 @@ public class AncienLoupBlancRenardFossoyeurTests
         Assert.That(p.Candidats(p.EtapeCourante).Select(j => j.Pseudo), Is.EqualTo(new[] { "Bruno", "Chloé" }));
         p.ValiderEtape(new ChoixEtape { Joueur1 = J(partie, "Bruno") });
         Jusqua(p, IdsCartes.Sorciere);
-        Assert.That(p.Consigne(p.EtapeCourante), Does.Contain("Hugo et Bruno"));
+        Assert.That(Textes(p, p.EtapeCourante), Does.Contain("Hugo et Bruno"));
         Assert.That(p.ValiderEtape(new ChoixEtape { Sauver = true, Victime = J(partie, "Bruno") }), Is.True, p.Erreur);
         Matin(p);
         Assert.That(Vies(partie, "Bruno"), Is.EqualTo(2));
@@ -577,7 +577,7 @@ public class AncienLoupBlancRenardFossoyeurTests
         p.PasserALaNuit();
         Jusqua(p, IdsCartes.Renard);
         Assert.That(PiloteMJ.Saisie(p.EtapeCourante), Is.EqualTo(TypeSaisie.Aucune));
-        Assert.That(p.Consigne(p.EtapeCourante), Does.Contain("pour la forme"));
+        Assert.That(Textes(p, p.EtapeCourante), Does.Contain("pour la forme"));
     }
 
     // ================================================================== Fossoyeur

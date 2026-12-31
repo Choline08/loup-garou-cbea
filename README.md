@@ -172,3 +172,9 @@ Trois rôles de plus, et le MJ touche désormais le joueur choisi par la Gourgan
 Le Fossoyeur est réveillé une fois par nuit, avec deux questions (`MJ/Fossoyeur.cs`). Les cartes en trop sont écartées au
 hasard, avec toujours au moins un loup (`Moteur/Distribution.cs`). Guide :
 [docs/etape-19-ajustements.md](docs/etape-19-ajustements.md).
+
+## Étape 20 : ce que le MJ dit, ce qu'il fait sans le dire
+
+`MJ/TextesDuReveil.cs` donne, pour chaque réveil, les lignes à lire à voix haute (en normal) et les gestes silencieux (en
+italique). L'Infecte père des loups est appelé chaque nuit. Tests : `Tests/TextesDuReveilTests.cs`. Guide :
+[docs/etape-20-textes-du-mj.md](docs/etape-20-textes-du-mj.md).

@@ -142,7 +142,7 @@ public class PiloteMJTests
         Assert.That(voyante.Role.Id, Is.EqualTo(IdsCartes.Voyante));
         Assert.That(voyante.Bloque, Is.True);
         Assert.That(PiloteMJ.Saisie(voyante), Is.EqualTo(TypeSaisie.Aucune));
-        Assert.That(p.Consigne(voyante), Does.Contain("ne peut pas utiliser son pouvoir"));
+        Assert.That(Textes(p, voyante), Does.Contain("ne peut pas utiliser son pouvoir"));
     }
 
     [Test]
@@ -228,7 +228,7 @@ public class PiloteMJTests
         p.ValiderEtape(new ChoixEtape { Joueur1 = a.David });
         PasserJusquA(p, IdsCartes.Sorciere);
         Assert.That(PiloteMJ.Saisie(p.EtapeCourante), Is.EqualTo(TypeSaisie.Sorciere));
-        Assert.That(p.Consigne(p.EtapeCourante), Does.Contain("David"));
+        Assert.That(Textes(p, p.EtapeCourante), Does.Contain("David"));
         Assert.That(p.ValiderEtape(new ChoixEtape { Sauver = true, Joueur1 = a.Chloe }), Is.True);
         PasserJusquA(p, null!);
         p.CalculerAube();
@@ -308,7 +308,7 @@ public class PiloteMJTests
         Assert.That(p.EtapesRestantes.Select(e => e.Role), Is.EqualTo(new[] { C.JugeBegue }));
         Assert.That(p.EtapeCourante.Bloque, Is.False);
         Assert.That(PiloteMJ.Saisie(p.EtapeCourante), Is.EqualTo(TypeSaisie.Aucune));
-        Assert.That(p.Consigne(p.EtapeCourante), Does.Contain("Chloé").And.Contain("signe"));
+        Assert.That(Textes(p, p.EtapeCourante), Does.Contain("Chloé").And.Contain("signe"));
         NuitVide(p);
         Assert.That(p.JugeBeguePeutAgir, Is.True);
         p.PersonneElimine();

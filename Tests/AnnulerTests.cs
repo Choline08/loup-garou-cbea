@@ -84,7 +84,7 @@ public class AnnulerTests
             case Phase.Fin: if (r.Next(2) == 0) p.RevelerLaFin(); else p.ContinuerMalgreLaVictoire(); break;
             default:
                 if (r.Next(5) == 0) p.JugeBegueDemandeUnSecondVote();
-                else if (p.EtapeDuJour == EtapeJour.Decision) p.SaisirDecision(Un(r, enJeu));
+                else if (p.EtapeDuJour == EtapeJour.Decision) { if (enJeu.Count > 0) p.SaisirDecision(Un(r, enJeu)); }
                 else if (p.EtapeDuJour == EtapeJour.FinDeJour) p.PasserALaNuit();
                 else if (p.Urne == null) p.OuvrirUrne();
                 else
