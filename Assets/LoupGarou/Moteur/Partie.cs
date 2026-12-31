@@ -138,6 +138,11 @@ namespace LoupGarou.Moteur
         /// <summary>Le village a tué l'Ancien : tous ceux qui n'étaient pas des loups ont perdu leur Pouvoir (voir Joueur.SansPouvoir).</summary>
         public bool PouvoirsEteints { get; private set; }
 
+        /// <summary>
+        /// Un autre loup est éliminé (plus aucune carte) : le Grand méchant loup ne se réveille plus une seconde fois.
+        /// </summary>
+        public bool SecondReveilPerdu => Joueurs.Any(j => !j.EstEnJeu && j.EstOuEtaitLoup);
+
         /// <summary>Le Renard n'a senti aucun loup : il ne flaire plus jusqu'à la fin de la partie.</summary>
         public bool FlairPerdu { get; internal set; }
 

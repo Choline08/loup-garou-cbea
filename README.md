@@ -160,3 +160,9 @@ cours, `OffreCartes` et `ChoixCarteJoueur` (dans `Salon/VoleurJoueur.cs`) circul
 au Renard (`PiloteMJ.ReponseAuRenard`, `ReponseNuit`) s'affiche chez lui seul, jusqu'à « Suivant ». Tests :
 `FossoyeurSurTelephoneTests.cs` et `RenardSurTelephoneTests.cs`. Guide :
 [docs/etape-17-fossoyeur-renard-telephone.md](docs/etape-17-fossoyeur-renard-telephone.md).
+
+## Étape 18 : Petite fille, Grand méchant loup et Nécromancien
+
+Trois rôles de plus, et le MJ touche désormais le joueur choisi par la Gourgandine. Tests :
+`Tests/PetiteFilleGrandMechantLoupNecromancienTests.cs`. Guide :
+[docs/etape-18-petite-fille-grand-mechant-loup-necromancien.md](docs/etape-18-petite-fille-grand-mechant-loup-necromancien.md).

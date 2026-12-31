@@ -173,7 +173,7 @@ namespace LoupGarou.MJ
             foreach (var d in doublons) p.Add($"Le pseudo « {d.Key} » est utilisé plusieurs fois.");
 
             // Le Chien-loup ne suffit pas : il peut choisir le village.
-            if (Quantite(CatalogueCartes.LoupGarou) + Quantite(CatalogueCartes.InfectePereDesLoups) == 0)
+            if (Quantite(CatalogueCartes.LoupGarou) + Quantite(CatalogueCartes.InfectePereDesLoups) + Quantite(CatalogueCartes.GrandMechantLoup) == 0)
                 p.Add("Il faut au moins une carte Loup-garou ou Infecte père des loups.");
 
             if (Variante == Variante.CBEA)
@@ -201,13 +201,13 @@ namespace LoupGarou.MJ
         /// <summary>Demande de Coline : l'Infecte se joue sans autre carte de loup. On prévient, sans bloquer.</summary>
         public string AvertissementInfecte =>
             Quantite(CatalogueCartes.InfectePereDesLoups) > 0
-            && Quantite(CatalogueCartes.LoupGarou) + Quantite(CatalogueCartes.ChienLoup) > 0
-                ? "avec l'Infecte père des loups, il ne devrait y avoir ni Loup-garou ni Chien-loup." : null;
+            && Quantite(CatalogueCartes.LoupGarou) + Quantite(CatalogueCartes.ChienLoup) + Quantite(CatalogueCartes.GrandMechantLoup) > 0
+                ? "avec l'Infecte père des loups, il ne devrait y avoir ni Loup-garou, ni Grand méchant loup, ni Chien-loup." : null;
 
         /// <summary>Validé par Coline : le Loup blanc est conseillé à 9 joueurs ou plus, avec deux autres loups. On prévient, sans bloquer.</summary>
         public string AvertissementLoupBlanc =>
             Quantite(CatalogueCartes.LoupBlanc) > 0
-            && (Pseudos.Count < 9 || Quantite(CatalogueCartes.LoupGarou) + Quantite(CatalogueCartes.InfectePereDesLoups) < 2)
+            && (Pseudos.Count < 9 || Quantite(CatalogueCartes.LoupGarou) + Quantite(CatalogueCartes.InfectePereDesLoups) + Quantite(CatalogueCartes.GrandMechantLoup) < 2)
                 ? "le Loup blanc se joue plutôt à 9 joueurs ou plus, avec au moins deux autres loups." : null;
 
         /// <summary>Points à vérifier, qui n'empêchent pas de lancer la partie.</summary>

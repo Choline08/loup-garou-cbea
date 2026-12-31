@@ -81,14 +81,14 @@ public class PreparationTests
     [Test]
     public void Les_cartes_sont_rangees_par_camp_des_plus_connues_aux_plus_niches()
     {
-        // Liste validée par Coline le 30/12.
-        var village = new[] { C.Villageois, C.Voyante, C.Sorciere, C.Chasseur, C.Cupidon, C.Voleur, C.Salvateur, C.IdiotDuVillage, C.Ancien,
-            C.Soeur, C.Corbeau, C.Renard, C.MontreurOurs, C.Chevalier, C.VillageoisVillageois, C.JugeBegue, C.Gourgandine, C.Fossoyeur };
+        // Liste validée par Coline le 30/12 ; Petite fille, Grand méchant loup et Nécromancien ajoutés ensuite.
+        var village = new[] { C.Villageois, C.Voyante, C.Sorciere, C.Chasseur, C.Cupidon, C.PetiteFille, C.Voleur, C.Salvateur, C.IdiotDuVillage, C.Ancien,
+            C.Soeur, C.Corbeau, C.Renard, C.MontreurOurs, C.Chevalier, C.VillageoisVillageois, C.JugeBegue, C.Gourgandine, C.Fossoyeur, C.Necromancien };
         var p = new PreparationPartie();
         var groupes = p.CartesParCamp().ToList();
         Assert.That(groupes.Select(g => g.titre), Is.EqualTo(new[] { "Village", "Loups", "Camp variable", "Solitaires" }));
         Assert.That(groupes[0].cartes, Is.EqualTo(village));
-        Assert.That(groupes[1].cartes, Is.EqualTo(new[] { C.LoupGarou, C.InfectePereDesLoups }));
+        Assert.That(groupes[1].cartes, Is.EqualTo(new[] { C.LoupGarou, C.GrandMechantLoup, C.InfectePereDesLoups }));
         Assert.That(groupes[2].cartes, Is.EqualTo(new[] { C.EnfantSauvage, C.ChienLoup }));
         Assert.That(groupes[3].cartes, Is.EqualTo(new[] { C.LoupBlanc, C.Ange }));
 

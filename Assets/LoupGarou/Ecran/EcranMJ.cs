@@ -957,6 +957,7 @@ namespace LoupGarou.Ecran
             if (n.VictimeLoups != null) lignes.Add((CatalogueCartes.LoupGarou, $"Victime des loups : {n.VictimeLoups}"));
             if (pilote.Partie.LoupBlesse != null) lignes.Add((CatalogueCartes.Chevalier, $"Épée rouillée : {pilote.Partie.LoupBlesse} perdra une carte au réveil"));
             if (n.Infection) lignes.Add((CatalogueCartes.InfectePereDesLoups, $"Infection de {n.VictimeLoups}, au lieu de l'éliminer"));
+            if (n.VictimeGrandMechantLoup != null) lignes.Add((CatalogueCartes.GrandMechantLoup, $"Attaque du Grand méchant loup : {n.VictimeGrandMechantLoup}"));
             if (n.VictimeLoupBlanc != null) lignes.Add((CatalogueCartes.LoupBlanc, $"Attaque du Loup blanc : {n.VictimeLoupBlanc}"));
             if (n.Protege != null) lignes.Add((CatalogueCartes.Salvateur, $"Protection : {n.Protege}"));
             if (n.SorciereSauve) lignes.Add((CatalogueCartes.Sorciere, $"Potion de vie : {n.JoueurSauve}"));
@@ -1448,6 +1449,7 @@ namespace LoupGarou.Ecran
                                 (gardent.Count > 0 ? "Gardent le leur : " + string.Join(", ", gardent) + "." : "Aucun loup n'a encore de Pouvoir."));
             }
             if (Joue(IdsCartes.Ancien)) GUILayout.Label($"Résistance de l'Ancien : {(p.AncienAResiste ? "utilisée" : "disponible")}");
+            if (Joue(IdsCartes.GrandMechantLoup)) GUILayout.Label($"Second réveil du Grand méchant loup : {(p.SecondReveilPerdu ? "perdu" : "possible")}");
             if (Joue(IdsCartes.Renard)) GUILayout.Label($"Flair du Renard : {(p.FlairPerdu ? "perdu" : "intact")}");
             if (p.DernierProtege != null) GUILayout.Label($"Dernier protégé du Salvateur : {p.DernierProtege}");
             if (p.DerniereCibleGourgandine != null) GUILayout.Label($"Dernière cible de la Gourgandine : {p.DerniereCibleGourgandine}");

@@ -306,6 +306,7 @@ namespace LoupGarou.MJ
                 case IdsCartes.Fossoyeur: return TypeSaisie.CartePerdue;
                 case IdsCartes.Renard:
                 case IdsCartes.LoupBlanc:
+                case IdsCartes.GrandMechantLoup:
                 case IdsCartes.EnfantSauvage:
                 case IdsCartes.Gourgandine:
                 case IdsCartes.Voyante:
@@ -319,7 +320,8 @@ namespace LoupGarou.MJ
 
         /// <summary>Joueurs que ce rôle peut désigner.</summary>
         public IReadOnlyList<Joueur> Candidats(EtapeReveil e) =>
-            e?.Role.Id == IdsCartes.LoupBlanc ? Nuit.CiblesDuLoupBlanc : JoueursEnJeu;
+            e?.Role.Id == IdsCartes.LoupBlanc ? Nuit.CiblesDuLoupBlanc
+            : e?.Role.Id == IdsCartes.GrandMechantLoup ? Nuit.CiblesDuGrandMechantLoup : JoueursEnJeu;
 
         /// <summary>Ce que le MJ doit dire ou faire pour cette étape.</summary>
         public string Consigne(EtapeReveil e)
@@ -347,6 +349,15 @@ namespace LoupGarou.MJ
                         ? $"Le Renard ({noms}) a perdu son flair. Réveille-le pour la forme, sans rien lui demander : la table ne doit pas le deviner."
                         : $"Le Renard ({noms}) désigne un joueur. L'application regarde ce joueur et ses deux voisins encore en jeu, " +
                           "puis te dit quoi répondre. S'il n'y a aucun loup, il perd son flair. Il peut aussi passer son tour.";
+                case IdsCartes.GrandMechantLoup:
+                    return !e.PourLaForme
+                        ? $"Les autres loups se rendorment. Le Grand méchant loup ({noms}) reste seul éveillé : il désigne une autre victime, ou ne fait rien."
+                        : Partie.SecondReveilPerdu
+                            ? $"Un autre loup est éliminé : le Grand méchant loup ({noms}) n'attaque plus seul. Réveille-le pour la forme, sans rien lui demander : la table ne doit pas le deviner."
+                            : $"Le Grand méchant loup ({noms}) n'a pas d'autre victime possible. Réveille-le pour la forme.";
+                case IdsCartes.Necromancien:
+                    return $"Réveille le Nécromancien ({noms}). Il pose ses questions aux morts, qui ouvrent les yeux et lui répondent par des gestes : " +
+                           string.Join(", ", Partie.Joueurs.Where(j => !j.EstEnJeu)) + ". Rien à saisir.";
                 case IdsCartes.LoupBlanc:
                     return e.PourLaForme
                         ? $"Les autres loups se rendorment. Réveille le Loup blanc ({noms}) pour la forme : il n'y a plus d'autre loup à attaquer."
@@ -375,11 +386,12 @@ namespace LoupGarou.MJ
                 case IdsCartes.Gourgandine:
                     var veille = Partie.DerniereCibleGourgandine;
                     return $"La Gourgandine ({noms}) choisit chez qui elle passe la nuit : le pouvoir de ce joueur est bloqué." +
-                           (veille != null ? $" Elle ne peut pas rechoisir {veille}." : "");
+                           (veille != null ? $" Elle ne peut pas rechoisir {veille}." : "") +
+                           " Touche l'épaule du joueur choisi, qui garde les yeux fermés : il sait ainsi qu'il est bloqué, même si son rôle ne se réveille pas.";
                 case IdsCartes.Voyante:
                     return $"La Voyante ({noms}) désigne un joueur. L'application te dira quelle carte lui montrer.";
                 case IdsCartes.LoupGarou:
-                    return $"Les loups ({noms}) désignent leur victime.";
+                    return $"Les loups ({noms}) désignent leur victime." + RappelPetiteFille();
                 case IdsCartes.Salvateur:
                     var protege = Partie.DernierProtege;
                     return $"Le Salvateur ({noms}) protège un joueur." +
@@ -404,6 +416,17 @@ namespace LoupGarou.MJ
                 default:
                     return $"Réveille {e.Role.Nom} ({noms}). L'application ne gère pas d'action pour cette carte.";
             }
+        }
+
+        /// <summary>Elle n'est jamais appelée : le MJ sait seulement qui a le droit d'espionner les loups.</summary>
+        string RappelPetiteFille()
+        {
+            var espionne = Partie.JoueurAvecCarte(IdsCartes.PetiteFille);
+            if (espionne == null || espionne.EstLoup) return "";
+            string qui = espionne.ADeterre(IdsCartes.PetiteFille) ? $"{espionne}, qui a déterré la Petite fille," : $"La Petite fille ({espionne})";
+            return Nuit.CibleGourgandine == espionne
+                ? $" {qui} ne peut pas espionner cette nuit, à cause de la Gourgandine."
+                : $" {qui} peut entrouvrir les yeux. Si les loups s'en aperçoivent, ils peuvent choisir ce joueur.";
         }
 
         /// <summary>Joueurs que le MJ peut désigner (ceux qui ont encore au moins une carte).</summary>
@@ -552,6 +575,7 @@ namespace LoupGarou.MJ
                 case IdsCartes.Salvateur: Nuit.SalvateurProtege(cible); break;
                 case IdsCartes.Corbeau: Nuit.CorbeauDesigne(cible); break;
                 case IdsCartes.LoupBlanc: Nuit.LoupBlancAttaque(cible); break;
+                case IdsCartes.GrandMechantLoup: Nuit.GrandMechantLoupAttaque(cible); break;
                 case IdsCartes.Renard:
                     InfoAMontrer = Nuit.RenardFlaire(cible)
                         ? $"Réponse au Renard : OUI, il y a au moins un loup autour de {cible}."

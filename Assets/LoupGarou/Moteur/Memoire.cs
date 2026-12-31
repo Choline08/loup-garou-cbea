@@ -103,7 +103,7 @@ namespace LoupGarou.Moteur
         internal Action Memoriser()
         {
             Joueur bloque = CibleGourgandine, protege = Protege, victime = VictimeLoups, poison = CibleSorciere, marque = CibleCorbeau,
-                sauve = JoueurSauve, victimeDuBlanc = VictimeLoupBlanc;
+                sauve = JoueurSauve, victimeDuBlanc = VictimeLoupBlanc, victimeDuGrand = VictimeGrandMechantLoup;
             bool aFlaire = RenardAFlaire, infecter = Infection, terminee = Terminee;
             return () =>
             {
@@ -114,6 +114,7 @@ namespace LoupGarou.Moteur
                 CibleCorbeau = marque;
                 JoueurSauve = sauve;
                 VictimeLoupBlanc = victimeDuBlanc;
+                VictimeGrandMechantLoup = victimeDuGrand;
                 RenardAFlaire = aFlaire;
                 Infection = infecter;
                 Terminee = terminee;

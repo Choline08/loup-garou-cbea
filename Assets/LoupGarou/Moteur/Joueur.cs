@@ -67,6 +67,7 @@ namespace LoupGarou.Moteur
         /// <summary>Vrai aussi pour un loup éliminé.</summary>
         internal bool EstOuEtaitLoup =>
             EstDevenuLoup || ARace(IdsCartes.LoupGarou) || ARace(IdsCartes.InfectePereDesLoups) || ARace(IdsCartes.LoupBlanc)
+            || ARace(IdsCartes.GrandMechantLoup)
             || (ARace(IdsCartes.ChienLoup) && ChoisitLoup == true);
 
         bool ARace(string id) => Race != null && Race.Definition.Id == id;

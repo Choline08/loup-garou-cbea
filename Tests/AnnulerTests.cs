@@ -109,6 +109,7 @@ public class AnnulerTests
             var races = new[] { C.LoupGarou, C.LoupGarou, C.Villageois, C.Villageois, C.Soeur, C.Soeur, C.Ange, C.EnfantSauvage };
             if (graine % 2 == 1) races = new[] { C.InfectePereDesLoups, C.ChienLoup, C.VillageoisVillageois, C.Villageois, C.Soeur, C.Soeur, C.Ange, C.EnfantSauvage };
             if (graine % 4 == 2) races = new[] { C.LoupGarou, C.LoupGarou, C.LoupBlanc, C.Ancien, C.InfectePereDesLoups, C.Villageois, C.Villageois, C.EnfantSauvage };
+            if (graine % 4 == 0) races = new[] { C.GrandMechantLoup, C.LoupGarou, C.Ancien, C.Villageois, C.Soeur, C.Soeur, C.Ange, C.EnfantSauvage };
             var pouvoirs = C.Toutes.Where(c => c.Type == TypeCarte.Pouvoir).ToList();
             var partie = Distribution.CreerPartieCBEA(races.Select((_, i) => "J" + i).ToList(), races, pouvoirs, new OptionsPartie
             {
