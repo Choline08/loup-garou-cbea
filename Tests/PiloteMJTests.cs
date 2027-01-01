@@ -116,7 +116,7 @@ public class PiloteMJTests
     static (Aide a, PiloteMJ pilote) Nouvelle(OptionsPartie? options = null)
     {
         var a = new Aide(options);
-        return (a, new PiloteMJ(a.Partie, new System.Random(1)));
+        return (a, new PiloteMJ(a.Partie, 1));
     }
 
     static string[] Roles(PiloteMJ p) => p.EtapesRestantes.Select(e => e.Role.Id).ToArray();
@@ -127,8 +127,8 @@ public class PiloteMJTests
         var (_, p) = Nouvelle();
         Assert.That(Roles(p), Is.EqualTo(new[]
         {
-            IdsCartes.EnfantSauvage, IdsCartes.Gourgandine, IdsCartes.Voyante, IdsCartes.LoupGarou,
-            IdsCartes.Salvateur, IdsCartes.Sorciere, IdsCartes.Corbeau, IdsCartes.Soeur, IdsCartes.MontreurOurs,
+            IdsCartes.EnfantSauvage, IdsCartes.Gourgandine, IdsCartes.Voyante, IdsCartes.Salvateur,
+            IdsCartes.LoupGarou, IdsCartes.Sorciere, IdsCartes.Corbeau, IdsCartes.Soeur, IdsCartes.MontreurOurs,
         }));
     }
 
@@ -158,13 +158,13 @@ public class PiloteMJTests
         Assert.That(p.EtapeCourante.Role.Id, Is.EqualTo(IdsCartes.Voyante));
         p.Continuer();
         Assert.That(p.CarteAMontrer, Is.Null);
-        Assert.That(p.EtapeCourante.Role.Id, Is.EqualTo(IdsCartes.LoupGarou));
+        Assert.That(p.EtapeCourante.Role.Id, Is.EqualTo(IdsCartes.Salvateur));
     }
 
     [Test]
     public void Classique_la_Voyante_voit_l_unique_carte_du_joueur()
     {
-        var partie = new Partie(Variante.Classique, new OptionsPartie(), new[]
+        var partie = new Partie(Variante.Classique, Aide.SansMaire, new[]
         {
             new AttributionJoueur("A", C.LoupGarou), new AttributionJoueur("B", C.Voyante),
             new AttributionJoueur("C", C.Villageois), new AttributionJoueur("D", C.Villageois),
@@ -299,7 +299,7 @@ public class PiloteMJTests
     [Test]
     public void Le_Juge_begue_montre_son_signe_la_premiere_nuit_seulement([Values] bool bloque)
     {
-        var a = new Aide(new OptionsPartie(), C.JugeBegue);
+        var a = new Aide(Aide.SansMaire, C.JugeBegue);
         var p = new PiloteMJ(a.Partie);
         p.TerminerDistribution();
         PasserJusquA(p, IdsCartes.Gourgandine);
@@ -359,7 +359,7 @@ public class PiloteMJTests
         p.SaisirBulletin(a.Bruno, a.David); // David : 2 voix ; Bruno : 2 voix du Corbeau
         Assert.That(vote.Decompter().Egalite, Is.True);
         Assert.That(p.ValiderVote(), Is.False);
-        Assert.That(p.Erreur, Does.Contain("maire"));
+        Assert.That(p.Erreur, Does.Contain("Capitaine"));
         Assert.That(p.ValiderVote(a.Bruno), Is.True);
         Assert.That(a.Bruno.Pouvoir.Perdue, Is.True);
         Assert.That(p.EtapeDuJour, Is.EqualTo(EtapeJour.FinDeJour));
@@ -390,7 +390,7 @@ public class PiloteMJTests
     [Test]
     public void Le_Voleur_ne_voit_que_les_Pouvoirs_hors_jeu_en_CBEA()
     {
-        var partie = new Partie(Variante.CBEA, new OptionsPartie(), new[]
+        var partie = new Partie(Variante.CBEA, Aide.SansMaire, new[]
         {
             new AttributionJoueur("A", C.LoupGarou, C.Voleur), new AttributionJoueur("B", C.Villageois, C.Voyante),
             new AttributionJoueur("C", C.Villageois, C.Salvateur), new AttributionJoueur("D", C.Villageois, C.Corbeau),
@@ -414,7 +414,7 @@ public class AnnoncesTests
     [Test]
     public void CBEA_au_reveil_l_amoureux_perd_une_carte_et_c_est_annonce_avant_le_tir_du_Chasseur()
     {
-        var partie = new Partie(Variante.CBEA, new OptionsPartie(), new[]
+        var partie = new Partie(Variante.CBEA, Aide.SansMaire, new[]
         {
             new AttributionJoueur("Alice", C.LoupGarou, C.Cupidon), new AttributionJoueur("Bruno", C.Villageois, C.Voyante),
             new AttributionJoueur("Chloé", C.Villageois, C.Salvateur), new AttributionJoueur("David", C.Villageois, C.Corbeau),
@@ -449,7 +449,7 @@ public class AnnoncesTests
     [Test]
     public void Classique_quand_un_amoureux_meurt_l_autre_meurt_au_reveil_puis_le_Chasseur_tire()
     {
-        var partie = new Partie(Variante.Classique, new OptionsPartie(), new[]
+        var partie = new Partie(Variante.Classique, Aide.SansMaire, new[]
         {
             new AttributionJoueur("A", C.LoupGarou), new AttributionJoueur("B", C.Cupidon),
             new AttributionJoueur("C", C.Chasseur), new AttributionJoueur("D", C.Villageois),
@@ -504,7 +504,7 @@ public class VoleurEnPremierTests
     [Test]
     public void Le_Voleur_agit_en_tout_premier_et_peut_utiliser_Cupidon_la_meme_nuit()
     {
-        var partie = new Partie(Variante.CBEA, new OptionsPartie(), new[]
+        var partie = new Partie(Variante.CBEA, Aide.SansMaire, new[]
         {
             new AttributionJoueur("A", C.LoupGarou, C.Voleur), new AttributionJoueur("B", C.Villageois, C.Voyante),
             new AttributionJoueur("C", C.Villageois, C.Salvateur), new AttributionJoueur("D", C.Villageois, C.Corbeau),
@@ -527,7 +527,7 @@ public class VoleurEnPremierTests
     [Test]
     public void Si_Cupidon_est_distribue_le_Voleur_passe_quand_meme_avant_lui()
     {
-        var partie = new Partie(Variante.CBEA, new OptionsPartie(), new[]
+        var partie = new Partie(Variante.CBEA, Aide.SansMaire, new[]
         {
             new AttributionJoueur("A", C.LoupGarou, C.Voleur), new AttributionJoueur("B", C.Villageois, C.Cupidon),
             new AttributionJoueur("C", C.Villageois, C.Salvateur), new AttributionJoueur("D", C.Villageois, C.Corbeau),

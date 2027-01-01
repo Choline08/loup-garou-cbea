@@ -13,7 +13,7 @@ public class FossoyeurSurTelephoneTests
     /// <summary>Nuit 2 : Bruno a perdu son Pouvoir au vote, et Chloé peut l'avoir perdu aussi.</summary>
     void Nuit2(DefinitionCarte pouvoirDeBruno, bool chloePerd = false)
     {
-        p = new PiloteMJ(new Partie(Variante.CBEA, new OptionsPartie(), new[]
+        p = new PiloteMJ(new Partie(Variante.CBEA, Aide.SansMaire, new[]
         {
             new AttributionJoueur("Alice", C.Villageois, C.Fossoyeur), new AttributionJoueur("Bruno", C.LoupGarou, pouvoirDeBruno),
             new AttributionJoueur("Chloé", C.Villageois, C.Corbeau), new AttributionJoueur("David", C.Villageois, C.Cupidon),

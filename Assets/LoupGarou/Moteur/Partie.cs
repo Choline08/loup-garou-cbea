@@ -11,7 +11,8 @@ namespace LoupGarou.Moteur
     public sealed class OptionsPartie
     {
         public ModeVote ModeVote { get; set; } = ModeVote.Physique;
-        public ModeEgalite ModeEgalite { get; set; } = ModeEgalite.PersonneElimine;
+        /// <summary>Demande de Coline : le Capitaine tranche toujours. L'autre règle reste dans le moteur, mais l'application ne la propose plus.</summary>
+        public ModeEgalite ModeEgalite { get; set; } = ModeEgalite.MaireTranche;
 
         /// <summary>Vote dans l'application : les joueurs ont un bouton « Je m'abstiens ».</summary>
         public bool AbstentionPermise { get; set; } = true;
@@ -89,6 +90,8 @@ namespace LoupGarou.Moteur
 
     /// <summary>
     /// État complet d'une partie, détenu par l'hôte (le MJ). Toutes les règles passent par ici.
+    /// « Maire », dans le code, est ce que l'application appelle partout le Capitaine : renommer les fichiers laisserait
+    /// les anciens à côté des nouveaux dans le projet Unity de Coline.
     /// </summary>
     public sealed partial class Partie
     {
@@ -112,8 +115,7 @@ namespace LoupGarou.Moteur
         public int NombreVotesEffectues { get; private set; }
 
         /// <summary>
-        /// Le maire sert seulement à départager une égalité : si une égalité n'élimine personne, il n'y
-        /// a ni élection ni maire (demande de Coline).
+        /// Le maire sert seulement à départager une égalité. Toujours vrai dans les parties lancées par l'application.
         /// </summary>
         public bool AvecMaire => Options.ModeEgalite == ModeEgalite.MaireTranche;
 
@@ -434,31 +436,31 @@ namespace LoupGarou.Moteur
 
         void VerifierElectionPossible()
         {
-            if (!AvecMaire) throw new RegleException("Il n'y a pas de maire dans cette partie : une égalité n'élimine personne.");
-            if (MaireDejaElu) throw new RegleException("Le maire a déjà été élu.");
-            if (NumeroNuit < 1) throw new RegleException("Le maire est élu après la première nuit.");
+            if (!AvecMaire) throw new RegleException("Il n'y a pas de Capitaine dans cette partie : une égalité n'élimine personne.");
+            if (MaireDejaElu) throw new RegleException("Le Capitaine a déjà été élu.");
+            if (NumeroNuit < 1) throw new RegleException("Le Capitaine est élu après la première nuit.");
         }
 
         public void ElireMaire(Joueur j)
         {
             ExigerJour();
             VerifierElectionPossible();
-            if (!j.EstEnJeu || !j.PeutEtreMaire) throw new RegleException($"{j} ne peut pas être maire.");
+            if (!j.EstEnJeu || !j.PeutEtreMaire) throw new RegleException($"{j} ne peut pas être Capitaine.");
             Maire = j;
             MaireDejaElu = true;
-            Noter($"{j} est élu maire.");
+            Noter($"{j} est élu Capitaine.");
         }
 
         /// <summary>Le maire (éliminé ou destitué) donne la carte Maire au joueur de son choix.</summary>
         public void TransmettreMaire(Joueur successeur)
         {
             var d = decisions.FirstOrDefault(x => x.Type == TypeDecision.MaireDoitTransmettre);
-            if (d == null) throw new RegleException("Le maire n'a pas à transmettre sa carte.");
+            if (d == null) throw new RegleException("Le Capitaine n'a pas à transmettre sa carte.");
             if (successeur == d.Joueur || !successeur.EstEnJeu || !successeur.PeutEtreMaire)
-                throw new RegleException($"{successeur} ne peut pas recevoir la carte Maire.");
+                throw new RegleException($"{successeur} ne peut pas recevoir la carte de Capitaine.");
             decisions.Remove(d);
             Maire = successeur;
-            Noter($"{d.Joueur} donne la carte Maire à {successeur}.");
+            Noter($"{d.Joueur} donne la carte de Capitaine à {successeur}.");
         }
 
         // ------------------------------------------------------------------
@@ -469,7 +471,7 @@ namespace LoupGarou.Moteur
             ExigerJour();
             ExigerAucuneDecisionEnAttente();
             if (NumeroNuit < 1) throw new RegleException("Le premier vote a lieu après la première nuit.");
-            if (AvecMaire && !MaireDejaElu) throw new RegleException("Il faut d'abord élire le maire.");
+            if (AvecMaire && !MaireDejaElu) throw new RegleException("Il faut d'abord élire le Capitaine.");
             return new Vote(this);
         }
 
@@ -481,7 +483,7 @@ namespace LoupGarou.Moteur
         {
             ExigerJour();
             ExigerAucuneDecisionEnAttente();
-            if (AvecMaire && !MaireDejaElu) throw new RegleException("Il faut d'abord élire le maire.");
+            if (AvecMaire && !MaireDejaElu) throw new RegleException("Il faut d'abord élire le Capitaine.");
             if (!j.EstEnJeu) throw new RegleException($"{j} n'est plus en jeu.");
             bool premierVote = NombreVotesEffectues == 0;
             NombreVotesEffectues++;

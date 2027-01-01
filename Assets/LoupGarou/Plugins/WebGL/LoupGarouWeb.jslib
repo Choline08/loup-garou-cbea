@@ -175,6 +175,26 @@ mergeInto(LibraryManager.library, {
     e.style.display = 'none';
   },
 
+  // Gardé par le navigateur même si la page est fermée. Renvoie 1 si c'est fait, 0 s'il refuse.
+  LG_Garder: function (clePtr, valeurPtr) {
+    try {
+      var cle = UTF8ToString(clePtr), valeur = UTF8ToString(valeurPtr);
+      if (valeur) window.localStorage.setItem(cle, valeur);
+      else window.localStorage.removeItem(cle);
+      return 1;
+    } catch (e) { return 0; }
+  },
+
+  LG_Relire: function (clePtr) {
+    var valeur = '';
+    try { valeur = window.localStorage.getItem(UTF8ToString(clePtr)) || ''; } catch (e) { }
+    var taille = lengthBytesUTF8(valeur) + 1;
+    var tampon = _malloc(taille);
+    stringToUTF8(valeur, tampon, taille);
+    return tampon; // libéré par Unity
+  },
+
+  LG_Relire__deps: ['malloc'],
   $LG__deps: ['malloc'],
   LG_Demarrer__deps: ['$LG'],
   LG_Masquages__deps: ['$LG'],

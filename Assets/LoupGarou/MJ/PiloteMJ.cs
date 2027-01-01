@@ -85,20 +85,26 @@ namespace LoupGarou.MJ
     /// Classe en C# pur, sans Unity : l'écran (aujourd'hui OnGUI, plus tard une vraie interface)
     /// ne fait qu'afficher ce qu'elle expose et appeler ses méthodes.
     /// </summary>
-    public sealed class PiloteMJ
+    public sealed partial class PiloteMJ
     {
         public Partie Partie { get; }
         readonly Random hasard;
+
+        /// <summary>Tout ce que le MJ a fait depuis le début : de quoi reprendre la partie après une coupure.</summary>
+        public EnregistrementPartie Enregistrement { get; }
 
         public Phase Phase { get; private set; }
 
         /// <summary>Dernier message d'erreur de règle (ou null), à afficher au MJ.</summary>
         public string Erreur { get; private set; }
 
-        public PiloteMJ(Partie partie, Random hasard = null)
+        /// <param name="partie">Une partie qui vient d'être distribuée.</param>
+        /// <param name="graine">Fixe le tirage au sort du Capitaine, pour qu'une partie reprise donne le même.</param>
+        public PiloteMJ(Partie partie, int? graine = null)
         {
             Partie = partie ?? throw new ArgumentNullException(nameof(partie));
-            this.hasard = hasard ?? new Random();
+            Enregistrement = new EnregistrementPartie(partie, graine ?? new Random().Next());
+            hasard = new Random(Enregistrement.Graine);
             CommencerNuit();
         }
 
@@ -114,6 +120,7 @@ namespace LoupGarou.MJ
         /// <summary>Tout le monde a vu ses cartes : le village s'endort.</summary>
         public void TerminerDistribution()
         {
+            using var geste = Geste(TypeGeste.TerminerDistribution);
             if (!DistributionTerminee) Agir("le village s'endort", () => DistributionTerminee = true);
         }
 
@@ -155,6 +162,7 @@ namespace LoupGarou.MJ
         /// </summary>
         public bool Annuler()
         {
+            using var geste = Geste(TypeGeste.Annuler);
             if (faites.Count == 0) { Erreur = "Il n'y a rien à annuler."; return false; }
             faites.Pop().Remettre();
             Erreur = null;
@@ -393,6 +401,7 @@ namespace LoupGarou.MJ
         /// </summary>
         public bool FaireChoisirSurTelephone()
         {
+            using var geste = Geste(TypeGeste.FaireChoisir);
             if (!PeutChoisirSurTelephone) { Erreur = "Aucune carte à faire choisir maintenant."; return false; }
             Erreur = null;
             ChoixRecu = null;
@@ -409,6 +418,7 @@ namespace LoupGarou.MJ
         {
             if (joueur == null || joueur != JoueurQuiChoisit || ChoixRecu != null) return false;
             if (carte != null && !CartesAuChoix.Contains(carte)) return false;
+            using var geste = Geste(TypeGeste.ChoixDeCarte, joueur.Id, carte?.Id);
             ChoixRecu = new ChoixDeCarte(carte);
             return true;
         }
@@ -416,6 +426,7 @@ namespace LoupGarou.MJ
         /// <summary>Le MJ accepte le choix reçu : il s'applique et l'on passe au rôle suivant.</summary>
         public bool ValiderChoixRecu()
         {
+            using var geste = Geste(TypeGeste.ValiderChoixRecu);
             if (JoueurQuiChoisit == null || ChoixRecu == null) { Erreur = "Le joueur n'a pas encore choisi."; return false; }
             return ValiderEtape(new ChoixEtape { Carte = ChoixRecu.Carte });
         }
@@ -430,6 +441,8 @@ namespace LoupGarou.MJ
             if (e == null || Phase != Phase.Nuit) { Erreur = "Aucun rôle à réveiller."; return false; }
             if (InfoAMontrer != null) { Continuer(); return true; }
             choix ??= new ChoixEtape();
+            using var geste = Geste(TypeGeste.ValiderEtape, choix.Joueur1?.Id, choix.Joueur2?.Id, choix.Carte?.Id,
+                choix.Sauver, choix.Victime?.Id, choix.DevenirLoup, choix.Infecter);
 
             var type = SaisieCourante;
             bool premiereQuestion = AuFossoyeur && !SecondeQuestion;
@@ -516,6 +529,7 @@ namespace LoupGarou.MJ
         {
             var e = EtapeCourante;
             if (e == null) return;
+            using var geste = Geste(TypeGeste.PasserEtape);
             // Après la carte montrée à la Voyante, on passe à la suite : son choix est déjà retenu.
             if (InfoAMontrer != null) Suivre(e);
             else if (AuFossoyeur && !SecondeQuestion) Agir("Fossoyeur : ne prend aucun pouvoir", () => SecondeQuestion = true);
@@ -550,6 +564,7 @@ namespace LoupGarou.MJ
         public bool CalculerAube()
         {
             if (Phase != Phase.Nuit) return false;
+            using var geste = Geste(TypeGeste.CalculerAube);
             return Essayer(() =>
             {
                 AubeProposee = Nuit.CalculerAube();
@@ -565,6 +580,7 @@ namespace LoupGarou.MJ
         {
             if (Phase != Phase.Aube) return false;
             var liste = (pertes ?? AubeProposee.PerdentUneCarte).ToList();
+            using var geste = Geste(TypeGeste.ConfirmerAube, liste.Select(j => (object)j.Id).ToArray());
             return Agir("réveil du village", () =>
             {
                 var avant = Instantane();
@@ -716,7 +732,8 @@ namespace LoupGarou.MJ
         {
             var d = DecisionCourante;
             if (d == null || cible == null) { Erreur = "Choisis un joueur."; return false; }
-            return Agir(d.Type == TypeDecision.ChasseurDoitTirer ? $"tir du Chasseur sur {cible}" : $"carte Maire donnée à {cible}", () =>
+            using var geste = Geste(TypeGeste.SaisirDecision, cible.Id);
+            return Agir(d.Type == TypeDecision.ChasseurDoitTirer ? $"tir du Chasseur sur {cible}" : $"carte de Capitaine donnée à {cible}", () =>
             {
                 if (d.Type == TypeDecision.ChasseurDoitTirer)
                 {
@@ -729,8 +746,8 @@ namespace LoupGarou.MJ
                 else
                 {
                     Partie.TransmettreMaire(cible);
-                    var a = new Annonce("Carte Maire");
-                    a.Lignes.Add($"{d.Joueur} donne la carte Maire à {cible}.");
+                    var a = new Annonce("Carte de Capitaine");
+                    a.Lignes.Add($"{d.Joueur} donne la carte de Capitaine à {cible}.");
                     Publier(a);
                 }
                 VerifierVictoire();
@@ -751,7 +768,11 @@ namespace LoupGarou.MJ
         public bool VoteAnnonce
         {
             get => EstMomentDeVoter && (voteAnnonce == VotesTermines || UrneOuverte);
-            set => voteAnnonce = value ? VotesTermines : (int?)null;
+            set
+            {
+                using var geste = Geste(TypeGeste.AnnoncerVote, value);
+                voteAnnonce = value ? VotesTermines : (int?)null;
+            }
         }
 
         bool EstMomentDeVoter =>
@@ -783,6 +804,7 @@ namespace LoupGarou.MJ
         public bool OuvrirUrne()
         {
             if (!EstMomentDeVoter) { Erreur = "Aucun vote n'est prévu maintenant."; return false; }
+            using var geste = Geste(TypeGeste.OuvrirUrne);
             if (Urne == null && !Agir("ouverture du vote", () =>
                 {
                     if (EtapeDuJour == EtapeJour.ElectionMaire) Election = Partie.CommencerElectionMaire();
@@ -803,7 +825,11 @@ namespace LoupGarou.MJ
         }
 
         /// <summary>Le MJ clôt le vote : plus aucun bulletin n'arrive des téléphones.</summary>
-        public void CloreUrne() => ouverte = false;
+        public void CloreUrne()
+        {
+            using var geste = Geste(TypeGeste.CloreUrne);
+            ouverte = false;
+        }
 
         /// <summary>
         /// Bulletin envoyé par le téléphone de ce joueur (cible null = abstention). Un bulletin
@@ -818,19 +844,30 @@ namespace LoupGarou.MJ
                 else Urne.Voter(votant, cible);
             }
             catch (RegleException) { return false; }
+            // Noté une fois accepté : un téléphone qui insiste ne remplit pas la sauvegarde.
+            Geste(TypeGeste.RecevoirBulletin, votant.Id, numeroScrutin, cible?.Id).Dispose();
             bulletinsRecus[votant] = BulletinsRecus(votant) + 1;
             return true;
         }
 
         /// <summary>Le MJ saisit lui-même un bulletin (joueur sans téléphone) ; cible null = abstention.</summary>
-        public bool SaisirBulletin(Joueur votant, Joueur cible) => Urne != null && Essayer(() =>
+        public bool SaisirBulletin(Joueur votant, Joueur cible)
         {
-            if (cible == null) Urne.Abstenir(votant);
-            else Urne.Voter(votant, cible);
-        });
+            if (Urne == null) return false;
+            using var geste = Geste(TypeGeste.SaisirBulletin, votant.Id, cible?.Id);
+            return Essayer(() =>
+            {
+                if (cible == null) Urne.Abstenir(votant);
+                else Urne.Voter(votant, cible);
+            });
+        }
 
         /// <summary>Le MJ annule le bulletin d'un joueur.</summary>
-        public void RetirerBulletin(Joueur votant) => Urne?.Retirer(votant);
+        public void RetirerBulletin(Joueur votant)
+        {
+            using var geste = Geste(TypeGeste.RetirerBulletin, votant.Id);
+            Urne?.Retirer(votant);
+        }
 
         // --- Élection du maire
 
@@ -840,8 +877,9 @@ namespace LoupGarou.MJ
         /// <summary>Vote physique : le MJ saisit directement le joueur élu.</summary>
         public bool ElireMaire(Joueur elu)
         {
-            if (elu == null) { Erreur = "Choisis le maire élu."; return false; }
-            return Agir($"{elu} élu maire", () => Partie.ElireMaire(elu));
+            if (elu == null) { Erreur = "Choisis le Capitaine élu."; return false; }
+            using var geste = Geste(TypeGeste.ElireMaire, elu.Id);
+            return Agir($"{elu} élu Capitaine", () => Partie.ElireMaire(elu));
         }
 
         /// <summary>
@@ -851,6 +889,7 @@ namespace LoupGarou.MJ
         public bool ValiderElection()
         {
             if (Election == null) return false;
+            using var geste = Geste(TypeGeste.ValiderElection);
             Joueur elu = null;
             var resultat = new VoixDuVote(NumeroScrutin, Election);
             if (!Agir("résultat de l'élection", () =>
@@ -875,6 +914,7 @@ namespace LoupGarou.MJ
         {
             if (designe == null) { Erreur = "Choisis le joueur désigné par le village."; return false; }
             if (EtapeDuJour != EtapeJour.Vote) { Erreur = "Aucun vote n'est prévu maintenant."; return false; }
+            using var geste = Geste(TypeGeste.EliminerParVote, designe.Id);
             return Agir($"vote contre {designe}", () =>
             {
                 var avant = Instantane();
@@ -890,6 +930,7 @@ namespace LoupGarou.MJ
         public bool PersonneElimine()
         {
             if (EtapeDuJour != EtapeJour.Vote) { Erreur = "Aucun vote n'est prévu maintenant."; return false; }
+            using var geste = Geste(TypeGeste.PersonneElimine);
             return Agir("égalité au vote", () =>
             {
                 Partie.VoteSansElimination();
@@ -902,6 +943,7 @@ namespace LoupGarou.MJ
         public bool ValiderVote(Joueur choixDuMaire = null)
         {
             if (VoteEnCours == null) return false;
+            using var geste = Geste(TypeGeste.ValiderVote, choixDuMaire?.Id);
             return Agir("résultat du vote", () =>
             {
                 var avant = Instantane();
@@ -941,6 +983,7 @@ namespace LoupGarou.MJ
         public bool JugeBegueDemandeUnSecondVote()
         {
             if (Phase != Phase.Jour) return false;
+            using var geste = Geste(TypeGeste.SecondVote);
             return Agir("second vote du Juge bègue", () =>
             {
                 Partie.JugeBegueDemandeUnSecondVote();
@@ -953,15 +996,24 @@ namespace LoupGarou.MJ
         {
             if (Phase != Phase.Jour) return false;
             if (EtapeDuJour != EtapeJour.FinDeJour) { Erreur = "Il reste des choses à faire aujourd'hui."; return false; }
+            using var geste = Geste(TypeGeste.PasserALaNuit);
             return Agir("fin de la journée", () => CommencerNuit());
         }
 
         // ==================================================================
         // Corrections du MJ
 
-        public bool RetirerCarte(Joueur j) => Agir($"carte retirée à {j}", () => { Partie.RetirerCarteManuellement(j); VerifierVictoire(); });
+        public bool RetirerCarte(Joueur j)
+        {
+            using var geste = Geste(TypeGeste.RetirerCarte, j.Id);
+            return Agir($"carte retirée à {j}", () => { Partie.RetirerCarteManuellement(j); VerifierVictoire(); });
+        }
 
-        public bool RendreCarte(Joueur j) => Agir($"carte rendue à {j}", () => Partie.RendreCarteManuellement(j));
+        public bool RendreCarte(Joueur j)
+        {
+            using var geste = Geste(TypeGeste.RendreCarte, j.Id);
+            return Agir($"carte rendue à {j}", () => Partie.RendreCarteManuellement(j));
+        }
 
         // ==================================================================
         // Victoire
@@ -989,6 +1041,7 @@ namespace LoupGarou.MJ
         public void ContinuerMalgreLaVictoire()
         {
             if (Phase != Phase.Fin) return;
+            using var geste = Geste(TypeGeste.ContinuerMalgreLaVictoire);
             Agir("fin de la partie", () =>
             {
                 Phase = phaseAvantFin;
@@ -1005,6 +1058,7 @@ namespace LoupGarou.MJ
 
         public void RevelerLaFin()
         {
+            using var geste = Geste(TypeGeste.RevelerLaFin);
             if (Phase == Phase.Fin && !FinRevelee) Agir("fin montrée aux joueurs", () => FinRevelee = true);
         }
 

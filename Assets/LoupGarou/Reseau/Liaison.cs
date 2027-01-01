@@ -66,6 +66,15 @@ namespace LoupGarou.Reseau
             Reseau.OnClientDisconnectCallback += SurDeconnexion;
         }
 
+        /// <summary>Une salle rouverte porte le code d'origine dans cette propriété, que les joueurs recherchent.</summary>
+        protected const string CleCode = "CodeSalle";
+
+        protected static async Task Attendre(float secondes)
+        {
+            float fin = Time.realtimeSinceStartup + secondes;
+            while (Time.realtimeSinceStartup < fin) await Task.Yield();
+        }
+
         protected void Commencer()
         {
             EnCours = true;

@@ -35,7 +35,7 @@ public class PetiteFilleGrandMechantLoupNecromancienTests
     }
 
     /// <summary>Alice est le Grand méchant loup, Bruno un loup, Chloé la Petite fille et David le Nécromancien.</summary>
-    static Partie Cbea(DefinitionCarte? raceDeBruno = null, DefinitionCarte? raceDEmma = null) => new(Variante.CBEA, new OptionsPartie(), new[]
+    static Partie Cbea(DefinitionCarte? raceDeBruno = null, DefinitionCarte? raceDEmma = null) => new(Variante.CBEA, Aide.SansMaire, new[]
     {
         A("Alice", C.GrandMechantLoup, C.Corbeau), A("Bruno", raceDeBruno ?? C.LoupGarou, C.Voyante), A("Chloé", C.Villageois, C.PetiteFille),
         A("David", C.Villageois, C.Necromancien), A("Emma", raceDEmma ?? C.Villageois, C.Sorciere), A("Farid", C.Villageois, C.Gourgandine),

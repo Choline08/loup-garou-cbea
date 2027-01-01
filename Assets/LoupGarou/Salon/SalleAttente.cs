@@ -160,6 +160,18 @@ namespace LoupGarou.Salon
             joueur.RepriseAutorisee = true;
         }
 
+        /// <summary>
+        /// Remet les joueurs d'une salle sauvegardée, tous déconnectés. Leur téléphone a gardé son jeton : chacun
+        /// retrouve sa place tout seul.
+        /// </summary>
+        internal void Remettre(IEnumerable<(string jeton, string pseudo, bool reprise)> anciens, bool partieLancee)
+        {
+            joueurs.Clear();
+            foreach (var (jeton, pseudo, reprise) in anciens)
+                joueurs.Add(new JoueurSalon { Jeton = jeton, Pseudo = pseudo, RepriseAutorisee = reprise });
+            PartieLancee = partieLancee;
+        }
+
         // ------------------------------------------------------------------
         // Déroulé
 

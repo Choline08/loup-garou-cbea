@@ -63,7 +63,7 @@ public class EtatJoueurTests
     public void En_classique_l_etiquette_ne_dit_pas_si_la_carte_est_une_Race_ou_un_Pouvoir()
     {
         var cartes = new[] { C.LoupGarou, C.Voyante, C.Villageois, C.Villageois, C.Villageois, C.Villageois };
-        var p = new Partie(Variante.Classique, null, cartes.Select((c, i) => new AttributionJoueur("J" + i, c)));
+        var p = new Partie(Variante.Classique, Aide.SansMaire, cartes.Select((c, i) => new AttributionJoueur("J" + i, c)));
         var pil = new PiloteMJ(p);
         foreach (var j in p.Joueurs)
             Assert.That(EtatJoueur.Pour(pil, j.Pseudo).Cartes.Single().Etiquette, Is.EqualTo("Carte"));

@@ -7,7 +7,7 @@ namespace LoupGarou.MJ
 {
     /// <summary>
     /// Ce que le MJ règle avant de lancer la partie : variante, joueurs, cartes et options.
-    /// Aucune composition n'est proposée d'office : le MJ choisit lui-même ses cartes.
+    /// Aucune composition n'est choisie d'office ; des parties toutes prêtes sont dans <see cref="PartiePrete"/>.
     /// </summary>
     public sealed class PreparationPartie
     {
@@ -158,6 +158,21 @@ namespace LoupGarou.MJ
             if (prise) quantites[carte] = Quantite(carte) + 1;
         }
 
+        /// <summary>Les cartes choisies, en une ligne de texte, pour la sauvegarde : « carte=2 » ou « *carte » mise de côté.</summary>
+        public string EcrireCartes() => string.Join(";", quantites.Select(q => q.Key.Id + "=" + q.Value)
+            .Concat(misesDeCote.Select(m => (m.prise ? "*" : "+") + m.carte.Id)));
+
+        public void RelireCartes(string cartes)
+        {
+            ReinitialiserCartes();
+            foreach (var c in cartes.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                int egal = c.IndexOf('=');
+                if (egal > 0) quantites[CatalogueCartes.ParId(c.Substring(0, egal))] = int.Parse(c.Substring(egal + 1));
+                else misesDeCote.Add((CatalogueCartes.ParId(c.Substring(1)), c[0] == '*'));
+            }
+        }
+
         // ------------------------------------------------------------------
         // Vérifications
 
@@ -237,7 +252,6 @@ namespace LoupGarou.MJ
         OptionsPartie CopierOptions() => new OptionsPartie
         {
             ModeVote = Options.ModeVote,
-            ModeEgalite = Options.ModeEgalite,
             AbstentionPermise = Options.AbstentionPermise,
             VoixVisibles = Options.VoixVisibles,
         };

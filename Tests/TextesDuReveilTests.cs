@@ -20,7 +20,7 @@ public class TextesDuReveilTests
 
     static PiloteMJ Pilote(params AttributionJoueur[] joueurs)
     {
-        var p = new PiloteMJ(new Partie(Variante.CBEA, new OptionsPartie(), joueurs));
+        var p = new PiloteMJ(new Partie(Variante.CBEA, Aide.SansMaire, joueurs));
         p.TerminerDistribution();
         return p;
     }

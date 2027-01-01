@@ -19,6 +19,11 @@ namespace LoupGarou.Ecran
         string code = "", pseudo = "";
         float zoom = 1f;
         bool demanderFermeture, fermeture;
+
+        // La partie que le MJ a laissée sur cet appareil, et ce qu'il saisit pour la reprendre
+        Sauvegarde reprise;
+        string codeSalle = "", codeSecret = "", refusReprise;
+        float finConfirmationAbandon;
         readonly GlisserDuDoigt doigt = new GlisserDuDoigt();
         Vector2 defilement;
         GUIStyle titre, texte, principal, bouton, champ, erreur;
@@ -47,7 +52,7 @@ namespace LoupGarou.Ecran
         void Update()
         {
             PageWeb.Actualiser();
-            PageWeb.GarderAllume((entree != null && entree.Etat != null) || (ecranMJ != null && ecranMJ.SalleOuverte));
+            PageWeb.GarderAllume((entree != null && (entree.Etat != null || entree.RetourEnCours)) || (ecranMJ != null && ecranMJ.SalleOuverte));
             // Le MJ devient joueur : on attend que sa salle soit fermée avant de se connecter ailleurs.
             if (fermeture && ecranMJ.Abandonner())
             {
@@ -57,6 +62,7 @@ namespace LoupGarou.Ecran
                 entree = gameObject.AddComponent<EntreeJoueur>();
             }
             if (PageWeb.VientDEtreCachee()) affichage.ToutCacher();
+            affichage.CodeSalle = entree != null ? entree.CodeSalle : null;
             affichage.Actualiser(entree != null ? entree.MaPartie : null, Time.unscaledDeltaTime);
         }
 
@@ -81,17 +87,18 @@ namespace LoupGarou.Ecran
 
             // Le contenu est posé sur une feuille, comme les pages du recueil.
             float l = couche ? largeur * 0.58f - 16 : Mathf.Min(largeur - 32, 480);
-            float h = entree == null ? Mathf.Min(HauteurChoix, hauteur - haut - 16) : hauteur - haut - (couche ? 8 : 16);
+            float h = AuChoix ? Mathf.Min(HauteurChoix, hauteur - haut - 16) : hauteur - haut - (couche ? 8 : 16);
             var feuille = new Rect(couche ? largeur * 0.42f : (largeur - l) / 2, haut, l, h);
             float bord = couche ? 10 : 16;
-            if (couche && entree == null) feuille.y = Mathf.Max(8, (hauteur - h) / 2);
+            if (couche && AuChoix) feuille.y = Mathf.Max(8, (hauteur - h) / 2);
             DessinCarte.Fond(feuille, Theme.Noir);
             DessinCarte.Fond(new Rect(feuille.x + 3, feuille.y + 3, l - 6, h - 6), Theme.Creme);
             GUILayout.BeginArea(new Rect(feuille.x + bord, feuille.y + bord, l - 2 * bord, h - 2 * bord));
             defilement = GUILayout.BeginScrollView(defilement);
             PageWeb.DebutZone(largeur, hauteur, new Vector2(feuille.x + bord, feuille.y + bord), defilement);
 
-            if (entree == null) DessinerChoix();
+            if (reprise != null) DessinerReprise();
+            else if (entree == null) DessinerChoix();
             else if (entree.Etat != null) DessinerSalle(entree.Etat);
             else if (entree.EnCours) DessinerAttente();
             else DessinerEntree(couche);
@@ -118,6 +125,9 @@ namespace LoupGarou.Ecran
         /// <summary>Le MJ est revenu à l'accueil sans fermer sa partie ou sa salle.</summary>
         bool PartieEnAttente => ecranMJ != null && ecranMJ.EnCours;
 
+        /// <summary>L'écran « Joueur ou MJ ».</summary>
+        bool AuChoix => entree == null && reprise == null;
+
         /// <summary>Hauteur de la feuille sur l'écran « Joueur ou MJ ».</summary>
         float HauteurChoix => demanderFermeture || PartieEnAttente ? 268 : 184;
 
@@ -127,7 +137,7 @@ namespace LoupGarou.Ecran
         /// </summary>
         float DessinerEnseigne(float largeur, float hauteur, bool couche)
         {
-            bool accueil = entree == null;
+            bool accueil = AuChoix;
             var logo = accueil ? Theme.Image("logo") : null;
             if (logo != null)
             {
@@ -194,7 +204,54 @@ namespace LoupGarou.Ecran
             }
             if (attente) return;
             GUILayout.Space(12);
-            if (GUILayout.Button("Je suis le MJ", bouton)) OuvrirEcranMJ();
+            if (!GUILayout.Button("Je suis le MJ", bouton)) return;
+            reprise = EcranMJ.PartieGardee();
+            codeSalle = codeSecret = "";
+            refusReprise = null;
+            if (reprise == null) OuvrirEcranMJ();
+        }
+
+        /// <summary>La page du MJ s'est fermée en pleine partie : avec les deux codes, il revient exactement où il en était.</summary>
+        void DessinerReprise()
+        {
+            GUILayout.Label("Reprendre ta partie ?", titre);
+            int joueurs = reprise.Salle.Preparation.Pseudos.Count;
+            GUILayout.Label($"Une partie à {joueurs} joueur{(joueurs > 1 ? "s" : "")} est gardée sur cet appareil. Dernière action : {reprise.Date:HH'h'mm}.", texte);
+            if (refusReprise != null) GUILayout.Label(refusReprise, erreur);
+            if (reprise.Code.Length > 0)
+            {
+                GUILayout.Label("Code de la salle (les joueurs l'ont sur leur écran)", texte);
+                codeSalle = PageWeb.Champ("Code de la salle", codeSalle, 12, champ, majuscules: true).ToUpperInvariant();
+            }
+            GUILayout.Label("Ton code secret de MJ", texte);
+            codeSecret = PageWeb.Champ("Code secret", codeSecret, 8, champ);
+            GUILayout.Space(12);
+            if (GUILayout.Button("Reprendre la partie", principal))
+            {
+                refusReprise = reprise.Refus(codeSalle, codeSecret);
+                if (refusReprise != null) return;
+                var partie = reprise;
+                reprise = null;
+                OuvrirEcranMJ();
+                ecranMJ.Reprendre(partie);
+                return;
+            }
+            GUILayout.Space(12);
+            // Deux touches : la partie gardée est effacée pour de bon.
+            bool confirmer = Time.realtimeSinceStartup < finConfirmationAbandon;
+            if (GUILayout.Button(confirmer ? "Touche encore pour l'effacer" : "Commencer une autre partie", bouton))
+            {
+                finConfirmationAbandon = confirmer ? 0 : Time.realtimeSinceStartup + 3;
+                if (confirmer)
+                {
+                    reprise = null;
+                    EcranMJ.OublierLaPartie();
+                    OuvrirEcranMJ();
+                    return;
+                }
+            }
+            GUILayout.Space(12);
+            if (GUILayout.Button("Retour", bouton)) reprise = null;
         }
 
         void OuvrirEcranMJ()
@@ -236,8 +293,12 @@ namespace LoupGarou.Ecran
         void DessinerAttente()
         {
             GUILayout.Label(entree.RetourEnCours ? "Connexion perdue, je te reconnecte…" : "Connexion en cours…", titre);
-            GUILayout.Label(entree.Etape, texte);
-            if (entree.RetourEnCours) GUILayout.Label("Ta place est gardée.", texte);
+            if (entree.RetourEnCours)
+            {
+                GUILayout.Label("Ta place est gardée. Si c'est le MJ qui a perdu la connexion, laisse cette page ouverte : tu reviendras dans la partie tout seul.", texte);
+                GUILayout.Label($"Code de la salle, si le MJ te le demande : {entree.CodeSalle}", texte);
+            }
+            else GUILayout.Label(entree.Etape, texte);
             GUILayout.Space(20);
             if (GUILayout.Button("Annuler", bouton)) entree.Annuler();
         }
@@ -245,6 +306,7 @@ namespace LoupGarou.Ecran
         void DessinerSalle(EtatSalle etat)
         {
             GUILayout.Label($"Bienvenue {etat.TonPseudo}", titre);
+            GUILayout.Label($"Salle {entree.CodeSalle}", new GUIStyle(texte) { fontSize = 16 });
             GUILayout.Label(etat.PartieLancee
                 ? "La partie commence. Tes cartes arrivent…"
                 : "Tu es dans la salle. Le MJ va bientôt lancer la partie. Les cartes s'affichent à l'horizontale : tourne ton téléphone.", texte);

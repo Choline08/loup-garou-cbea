@@ -46,7 +46,7 @@ namespace LoupGarou.Salon
     public static class Messages
     {
         /// <summary>À augmenter à chaque changement de format.</summary>
-        public const byte Version = 8;
+        public const byte Version = 9;
 
         public const int TailleMax = 8192;
         const int ListeMax = 64;

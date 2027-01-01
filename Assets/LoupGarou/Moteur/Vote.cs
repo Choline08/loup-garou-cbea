@@ -62,9 +62,9 @@ namespace LoupGarou.Moteur
             else if (partie.Options.ModeEgalite == ModeEgalite.PersonneElimine) vise = null;
             else
             {
-                if (choixDuMaire == null) throw new RegleException("Égalité : le maire doit trancher.");
+                if (choixDuMaire == null) throw new RegleException("Égalité : le Capitaine doit trancher.");
                 if (!r.EnTete.Contains(choixDuMaire))
-                    throw new RegleException("Le maire doit choisir parmi les joueurs à égalité.");
+                    throw new RegleException("Le Capitaine doit choisir parmi les joueurs à égalité.");
                 vise = choixDuMaire;
             }
 

@@ -51,7 +51,7 @@ public class ViesTests
     public void Variante_classique_une_seule_vie()
     {
         var noms = new[] { "A", "B", "C", "D", "E" };
-        var p = new Partie(Variante.Classique, new OptionsPartie(), new[]
+        var p = new Partie(Variante.Classique, Aide.SansMaire, new[]
         {
             new AttributionJoueur("A", C.LoupGarou), new AttributionJoueur("B", C.Villageois),
             new AttributionJoueur("C", C.Villageois), new AttributionJoueur("D", C.Voyante),
@@ -66,8 +66,8 @@ public class ViesTests
     [Test]
     public void Il_faut_au_moins_4_joueurs_en_CBEA_et_6_en_classique()
     {
-        Partie Cbea(int n) => new Partie(Variante.CBEA, null, Enumerable.Range(0, n).Select(i => new AttributionJoueur("J" + i, C.Villageois, C.Voyante)));
-        Partie Classique(int n) => new Partie(Variante.Classique, null, Enumerable.Range(0, n).Select(i => new AttributionJoueur("J" + i, C.Villageois)));
+        Partie Cbea(int n) => new Partie(Variante.CBEA, Aide.SansMaire, Enumerable.Range(0, n).Select(i => new AttributionJoueur("J" + i, C.Villageois, C.Voyante)));
+        Partie Classique(int n) => new Partie(Variante.Classique, Aide.SansMaire, Enumerable.Range(0, n).Select(i => new AttributionJoueur("J" + i, C.Villageois)));
         Assert.Throws<RegleException>(() => Cbea(3));
         Assert.DoesNotThrow(() => Cbea(4));
         Assert.Throws<RegleException>(() => Classique(5));
@@ -79,7 +79,7 @@ public class ViesTests
     public void En_CBEA_chaque_joueur_a_une_Race_et_un_Pouvoir()
     {
         var mauvais = Enumerable.Range(0, 5).Select(i => new AttributionJoueur("J" + i, C.Villageois, C.LoupGarou));
-        Assert.Throws<RegleException>(() => new Partie(Variante.CBEA, new OptionsPartie(), mauvais));
+        Assert.Throws<RegleException>(() => new Partie(Variante.CBEA, Aide.SansMaire, mauvais));
     }
 }
 
@@ -226,14 +226,14 @@ public class NuitTests
 public class OrdreDeReveilTests
 {
     [Test]
-    public void Premiere_nuit_dans_l_ordre_du_PDF()
+    public void Premiere_nuit_dans_l_ordre_du_PDF_avec_le_Salvateur_avant_les_loups()
     {
         var a = new Aide();
         var ordre = a.Partie.CommencerNuit().EtapesDeReveil().Select(e => e.Role.Id);
         Assert.That(ordre, Is.EqualTo(new[]
         {
-            IdsCartes.EnfantSauvage, IdsCartes.Gourgandine, IdsCartes.Voyante, IdsCartes.LoupGarou,
-            IdsCartes.Salvateur, IdsCartes.Sorciere, IdsCartes.Corbeau, IdsCartes.Soeur, IdsCartes.MontreurOurs,
+            IdsCartes.EnfantSauvage, IdsCartes.Gourgandine, IdsCartes.Voyante, IdsCartes.Salvateur,
+            IdsCartes.LoupGarou, IdsCartes.Sorciere, IdsCartes.Corbeau, IdsCartes.Soeur, IdsCartes.MontreurOurs,
         }));
     }
 
@@ -245,7 +245,7 @@ public class OrdreDeReveilTests
         var ordre = a.Partie.CommencerNuit().EtapesDeReveil().Select(e => e.Role.Id);
         Assert.That(ordre, Is.EqualTo(new[]
         {
-            IdsCartes.Gourgandine, IdsCartes.Voyante, IdsCartes.LoupGarou, IdsCartes.Salvateur,
+            IdsCartes.Gourgandine, IdsCartes.Voyante, IdsCartes.Salvateur, IdsCartes.LoupGarou,
             IdsCartes.Sorciere, IdsCartes.Corbeau, IdsCartes.Soeur, IdsCartes.MontreurOurs,
         }));
     }
@@ -284,7 +284,7 @@ public class VoyanteTests
     [Test]
     public void En_classique_elle_voit_l_unique_carte()
     {
-        var p = new Partie(Variante.Classique, new OptionsPartie(), new[]
+        var p = new Partie(Variante.Classique, Aide.SansMaire, new[]
         {
             new AttributionJoueur("A", C.LoupGarou), new AttributionJoueur("B", C.Voyante),
             new AttributionJoueur("C", C.Villageois), new AttributionJoueur("D", C.Salvateur),
@@ -296,7 +296,7 @@ public class VoyanteTests
 
 public class VoleurTests
 {
-    static Partie PartieAvecVoleur() => new Partie(Variante.CBEA, new OptionsPartie(), new[]
+    static Partie PartieAvecVoleur() => new Partie(Variante.CBEA, Aide.SansMaire, new[]
     {
         new AttributionJoueur("Voleur", C.Villageois, C.Voleur),
         new AttributionJoueur("B", C.LoupGarou, C.Voyante),
@@ -325,7 +325,7 @@ public class VoleurTests
     [Test]
     public void En_classique_le_Voleur_prend_n_importe_quelle_carte_non_distribuee()
     {
-        var p = new Partie(Variante.Classique, new OptionsPartie(), new[]
+        var p = new Partie(Variante.Classique, Aide.SansMaire, new[]
         {
             new AttributionJoueur("Voleur", C.Voleur), new AttributionJoueur("B", C.LoupGarou),
             new AttributionJoueur("C", C.Villageois), new AttributionJoueur("D", C.Voyante),
@@ -350,7 +350,7 @@ public class AmoureuxTests
 {
     static (Partie p, Joueur cupidon, Joueur x, Joueur y) PartieAvecAmoureux()
     {
-        var p = new Partie(Variante.CBEA, new OptionsPartie(), new[]
+        var p = new Partie(Variante.CBEA, Aide.SansMaire, new[]
         {
             new AttributionJoueur("Loup", C.LoupGarou, C.Sorciere),
             new AttributionJoueur("Cupidon", C.Villageois, C.Cupidon),
@@ -614,7 +614,7 @@ public class VoteTests
     [Test]
     public void Le_Juge_begue_ne_demande_un_second_vote_qu_une_fois()
     {
-        var p = new Partie(Variante.CBEA, new OptionsPartie(), new[]
+        var p = new Partie(Variante.CBEA, Aide.SansMaire, new[]
         {
             new AttributionJoueur("Juge", C.Villageois, C.JugeBegue),
             new AttributionJoueur("B", C.LoupGarou, C.Salvateur),
@@ -636,7 +636,7 @@ public class DistributionTests
         var pseudos = new[] { "A", "B", "C", "D", "E" };
         var races = new[] { C.LoupGarou, C.Villageois, C.Villageois, C.Soeur, C.Soeur };
         var pouvoirs = new[] { C.Voyante, C.Sorciere, C.Salvateur, C.Corbeau, C.Chasseur, C.Voleur, C.Cupidon };
-        var p = Distribution.CreerPartieCBEA(pseudos, races, pouvoirs, new OptionsPartie(), new Random(42));
+        var p = Distribution.CreerPartieCBEA(pseudos, races, pouvoirs, Aide.SansMaire, new Random(42));
 
         Assert.That(p.Joueurs.All(j => j.Race != null && j.Pouvoir != null), Is.True);
         Assert.That(p.CartesHorsJeu, Is.Empty);
@@ -657,8 +657,8 @@ public class DistributionTests
         for (int graine = 0; graine < 300; graine++)
         {
             var p = variante == Variante.CBEA
-                ? Distribution.CreerPartieCBEA(pseudos, cartes, pouvoirs, new OptionsPartie(), new Random(graine))
-                : Distribution.CreerPartieClassique(pseudos, cartes, new OptionsPartie(), new Random(graine));
+                ? Distribution.CreerPartieCBEA(pseudos, cartes, pouvoirs, Aide.SansMaire, new Random(graine))
+                : Distribution.CreerPartieClassique(pseudos, cartes, Aide.SansMaire, new Random(graine));
             var main = p.Joueurs.SelectMany(j => j.Cartes).Select(c => c.Definition).ToList();
             Assert.That(main, Does.Contain(C.InfectePereDesLoups), $"graine {graine}");
             Assert.That(main.Count(c => c == C.Soeur), Is.Not.EqualTo(1), "jamais une sœur seule");

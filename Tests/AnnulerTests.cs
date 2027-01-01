@@ -15,10 +15,12 @@ public class AnnulerTests
     /// Décrit tous les champs de la partie et du pilote, même privés. Un champ ajouté plus tard et oublié
     /// dans Memoriser fait échouer la comparaison.
     /// </summary>
-    static string Photo(PiloteMJ pilote)
+    internal static string Photo(PiloteMJ pilote, bool tout = false)
     {
         // Ce qui ne revient volontairement pas en arrière (voir PiloteMJ.Memoriser).
-        var exclus = new HashSet<string> { "faites", "hasard", "Erreur", "NumeroScrutin", "NumeroAnnonce", "bulletinsRecus" };
+        var exclus = new HashSet<string> { "faites", "hasard", "Erreur", "NumeroScrutin", "NumeroAnnonce", "bulletinsRecus", "Enregistrement" };
+        // Une partie reprise, elle, retrouve tout (le hasard et l'historique sont vérifiés en la continuant).
+        if (tout) exclus = new HashSet<string> { "faites", "hasard", "Erreur" };
         var texte = new StringBuilder();
         var vus = new Dictionary<object, int>(ReferenceEqualityComparer.Instance);
         void Voir(object? o)
@@ -56,7 +58,7 @@ public class AnnulerTests
     static T Un<T>(Random r, IReadOnlyList<T> liste) => liste[r.Next(liste.Count)];
 
     /// <summary>Une action au hasard parmi celles que l'écran du MJ propose.</summary>
-    static void Agir(PiloteMJ p, Random r)
+    internal static void Agir(PiloteMJ p, Random r)
     {
         var enJeu = p.JoueursEnJeu;
         if (r.Next(12) == 0)
@@ -99,24 +101,29 @@ public class AnnulerTests
         }
     }
 
+    internal static PiloteMJ PartieAuHasard(int graine, out Random r)
+    {
+        r = new Random(graine);
+        var races = new[] { C.LoupGarou, C.LoupGarou, C.Villageois, C.Villageois, C.Soeur, C.Soeur, C.Ange, C.EnfantSauvage };
+        if (graine % 2 == 1) races = new[] { C.InfectePereDesLoups, C.ChienLoup, C.VillageoisVillageois, C.Villageois, C.Soeur, C.Soeur, C.Ange, C.EnfantSauvage };
+        if (graine % 4 == 2) races = new[] { C.LoupGarou, C.LoupGarou, C.LoupBlanc, C.Ancien, C.InfectePereDesLoups, C.Villageois, C.Villageois, C.EnfantSauvage };
+        if (graine % 4 == 0) races = new[] { C.GrandMechantLoup, C.LoupGarou, C.Ancien, C.Villageois, C.Soeur, C.Soeur, C.Ange, C.EnfantSauvage };
+        var pouvoirs = C.Toutes.Where(c => c.Type == TypeCarte.Pouvoir).ToList();
+        var partie = Distribution.CreerPartieCBEA(races.Select((_, i) => "J" + i).ToList(), races, pouvoirs, new OptionsPartie
+        {
+            ModeVote = ModeVote.DansApplication,
+            ModeEgalite = graine % 3 == 0 ? ModeEgalite.PersonneElimine : ModeEgalite.MaireTranche,
+        }, r);
+        return new PiloteMJ(partie, graine);
+    }
+
     [Test]
     public void Chaque_action_s_annule_entierement_dans_des_parties_au_hasard()
     {
         var libelles = new HashSet<string>();
         for (int graine = 0; graine < 150; graine++)
         {
-            var r = new Random(graine);
-            var races = new[] { C.LoupGarou, C.LoupGarou, C.Villageois, C.Villageois, C.Soeur, C.Soeur, C.Ange, C.EnfantSauvage };
-            if (graine % 2 == 1) races = new[] { C.InfectePereDesLoups, C.ChienLoup, C.VillageoisVillageois, C.Villageois, C.Soeur, C.Soeur, C.Ange, C.EnfantSauvage };
-            if (graine % 4 == 2) races = new[] { C.LoupGarou, C.LoupGarou, C.LoupBlanc, C.Ancien, C.InfectePereDesLoups, C.Villageois, C.Villageois, C.EnfantSauvage };
-            if (graine % 4 == 0) races = new[] { C.GrandMechantLoup, C.LoupGarou, C.Ancien, C.Villageois, C.Soeur, C.Soeur, C.Ange, C.EnfantSauvage };
-            var pouvoirs = C.Toutes.Where(c => c.Type == TypeCarte.Pouvoir).ToList();
-            var partie = Distribution.CreerPartieCBEA(races.Select((_, i) => "J" + i).ToList(), races, pouvoirs, new OptionsPartie
-            {
-                ModeVote = ModeVote.DansApplication,
-                ModeEgalite = graine % 3 == 0 ? ModeEgalite.PersonneElimine : ModeEgalite.MaireTranche,
-            }, r);
-            var p = new PiloteMJ(partie, r);
+            var p = PartieAuHasard(graine, out var r);
             for (int coup = 0; coup < 90; coup++)
             {
                 // Pendant un vote, les bulletins des téléphones arrivent en dehors des actions du MJ.
@@ -198,7 +205,7 @@ public class AnnulerTests
     [Test]
     public void Un_vote_valide_par_erreur_se_rouvre_avec_ses_bulletins()
     {
-        var a = new Aide(new OptionsPartie { ModeVote = ModeVote.DansApplication });
+        var a = new Aide(new OptionsPartie { ModeVote = ModeVote.DansApplication, ModeEgalite = ModeEgalite.PersonneElimine });
         var p = new PiloteMJ(a.Partie);
         p.TerminerDistribution();
         p.CalculerAube();
@@ -219,7 +226,7 @@ public class AnnulerTests
     [Test]
     public void Une_correction_annulee_pendant_le_vote_garde_les_bulletins_arrives_entre_temps()
     {
-        var a = new Aide(new OptionsPartie { ModeVote = ModeVote.DansApplication });
+        var a = new Aide(new OptionsPartie { ModeVote = ModeVote.DansApplication, ModeEgalite = ModeEgalite.PersonneElimine });
         var p = new PiloteMJ(a.Partie);
         p.TerminerDistribution();
         p.CalculerAube();
@@ -389,7 +396,7 @@ public class ChoixDu28DecembreTests
     {
         var pseudo = new string('é', SalleAttente.LongueurPseudoMax - 2);
         var cartes = C.Toutes.Where(c => c.Type == TypeCarte.Pouvoir).ToList();
-        var partie = new Partie(Variante.CBEA, new OptionsPartie(), Enumerable.Range(10, 18)
+        var partie = new Partie(Variante.CBEA, Aide.SansMaire, Enumerable.Range(10, 18)
             .Select(i => new AttributionJoueur(pseudo + i, i < 12 ? C.Ange : C.EnfantSauvage, cartes[i % cartes.Count])));
         var p = new PiloteMJ(partie);
         Matin(p);

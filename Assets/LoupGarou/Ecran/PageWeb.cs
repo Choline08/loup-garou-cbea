@@ -24,6 +24,8 @@ namespace LoupGarou.Ecran
         [DllImport("__Internal")] static extern int LG_CopierPlacer(string nom, string texte, float x, float y, float l, float h);
         [DllImport("__Internal")] static extern string LG_ChampLire(string nom);
         [DllImport("__Internal")] static extern void LG_ChampCacher(string nom);
+        [DllImport("__Internal")] static extern int LG_Garder(string cle, string valeur);
+        [DllImport("__Internal")] static extern string LG_Relire(string cle);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Demarrer()
@@ -43,6 +45,8 @@ namespace LoupGarou.Ecran
         static int LG_CopierPlacer(string nom, string texte, float x, float y, float l, float h) => 0;
         static string LG_ChampLire(string nom) => "";
         static void LG_ChampCacher(string nom) { }
+        static int LG_Garder(string cle, string valeur) => 0;
+        static string LG_Relire(string cle) => "";
 #endif
 
         static readonly Dictionary<string, int> champs = new Dictionary<string, int>();
@@ -74,6 +78,24 @@ namespace LoupGarou.Ecran
             if (oui == allume) return;
             allume = oui;
             LG_GarderAllume(oui ? 1 : 0);
+        }
+
+        /// <summary>
+        /// Garde un texte sur cet appareil (vide = l'effacer). Dans un navigateur, PlayerPrefs s'écrit avec retard : une
+        /// page fermée brusquement perdrait les derniers gestes. Le stockage de la page, lui, est immédiat.
+        /// </summary>
+        public static void Garder(string cle, string valeur)
+        {
+            if (LG_Garder(cle, valeur) == 1) return;
+            if (valeur.Length == 0) PlayerPrefs.DeleteKey(cle);
+            else PlayerPrefs.SetString(cle, valeur);
+            PlayerPrefs.Save();
+        }
+
+        public static string Relire(string cle)
+        {
+            var valeur = LG_Relire(cle);
+            return string.IsNullOrEmpty(valeur) ? PlayerPrefs.GetString(cle, "") : valeur;
         }
 
         /// <summary>Vrai une fois après que la page a été cachée (téléphone verrouillé, autre onglet).</summary>

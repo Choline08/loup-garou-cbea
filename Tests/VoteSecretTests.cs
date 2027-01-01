@@ -353,7 +353,7 @@ public class VoteSecretTests
         Envoyer(a.Bruno, a.Emma);
         p.ValiderElection();
         var premier = Vue(a.David).Resultat;
-        Assert.That(premier.Titre, Is.EqualTo("Élection du maire"));
+        Assert.That(premier.Titre, Is.EqualTo("Élection du Capitaine"));
         Assert.That(premier.Lignes, Is.EqualTo(new[] { "Chloé : 1 voix", "Emma : 1 voix" }));
         p.OuvrirUrne();
         Envoyer(a.Alice, a.Chloe);

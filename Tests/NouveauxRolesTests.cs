@@ -10,21 +10,21 @@ public class NouveauxRolesTests
     static AttributionJoueur A(string nom, params DefinitionCarte[] c) => new(nom, c);
 
     /// <summary>Alice est le Chevalier ; à sa gauche, Bruno (villageois) puis Chloé (loup) ; Farid est un loup plus loin.</summary>
-    static Partie AvecChevalier() => new(Variante.CBEA, new OptionsPartie(), new[]
+    static Partie AvecChevalier() => new(Variante.CBEA, Aide.SansMaire, new[]
     {
         A("Alice", C.Villageois, C.Chevalier), A("Bruno", C.Villageois, C.Salvateur), A("Chloé", C.LoupGarou, C.Cupidon),
         A("David", C.Villageois, C.Sorciere), A("Emma", C.Villageois, C.Gourgandine), A("Farid", C.LoupGarou, C.Corbeau),
     });
 
     /// <summary>Un seul loup, l'Infecte (Alice), sans carte Loup-garou dans la partie.</summary>
-    static Partie AvecInfecte(params DefinitionCarte[] raceDeChloe) => new(Variante.CBEA, new OptionsPartie(), new[]
+    static Partie AvecInfecte(params DefinitionCarte[] raceDeChloe) => new(Variante.CBEA, Aide.SansMaire, new[]
     {
         A("Alice", C.InfectePereDesLoups, C.Voyante), A("Bruno", C.Villageois, C.Salvateur),
         A("Chloé", raceDeChloe.FirstOrDefault() ?? C.Villageois, C.Corbeau),
         A("David", C.Villageois, C.Sorciere), A("Emma", C.Villageois, C.Cupidon), A("Farid", C.Villageois, C.MontreurOurs),
     });
 
-    static Partie AvecChienLoup() => new(Variante.CBEA, new OptionsPartie(), new[]
+    static Partie AvecChienLoup() => new(Variante.CBEA, Aide.SansMaire, new[]
     {
         A("Alice", C.ChienLoup, C.Voyante), A("Bruno", C.LoupGarou, C.Salvateur), A("Chloé", C.VillageoisVillageois, C.Corbeau),
         A("David", C.Villageois, C.Sorciere), A("Emma", C.Villageois, C.Cupidon),
@@ -137,7 +137,7 @@ public class NouveauxRolesTests
     [Test]
     public void En_classique_le_loup_blesse_meurt()
     {
-        var p = new Partie(Variante.Classique, new OptionsPartie(), new[]
+        var p = new Partie(Variante.Classique, Aide.SansMaire, new[]
         { A("Alice", C.Chevalier), A("Bruno", C.Villageois), A("Chloé", C.LoupGarou), A("David", C.LoupGarou), A("Emma", C.Villageois), A("Farid", C.Villageois) });
         Nuit(p, n => n.LoupsChoisissent(J(p, "Alice")));
         Nuit(p, n => n.LoupsChoisissent(J(p, "Bruno")));
@@ -210,7 +210,7 @@ public class NouveauxRolesTests
     [Test]
     public void La_Voyante_voit_Chien_loup_sans_le_choix()
     {
-        var classique = new Partie(Variante.Classique, new OptionsPartie(), new[]
+        var classique = new Partie(Variante.Classique, Aide.SansMaire, new[]
         { A("Alice", C.ChienLoup), A("Bruno", C.Voyante), A("Chloé", C.LoupGarou), A("David", C.Villageois), A("Emma", C.Villageois), A("Farid", C.Villageois) });
         var nuit = classique.CommencerNuit();
         nuit.ChienLoupChoisit(true);
