@@ -19,6 +19,8 @@ namespace LoupGarou.Reseau
         const string Canal = "LoupGarou";
         const float DelaiServices = 20f;
         const float DelaiSortie = 5f;
+        const int DelaiSilence = 12000;
+        const float DelaiSignal = 3f;
 
         protected NetworkManager Reseau { get; private set; }
         protected UnityTransport Transport { get; private set; }
@@ -58,6 +60,8 @@ namespace LoupGarou.Reseau
             // plateforme choisie est Web : les services Unity y préparent la même liaison.
             Transport.UseWebSockets = true;
 #endif
+            // Le relais oublie un appareil muet pendant 10 secondes : inutile d'attendre les 30 secondes habituelles.
+            Transport.DisconnectTimeoutMS = DelaiSilence;
             Reseau = objet.AddComponent<NetworkManager>();
             // Ni scène ni objet partagé : l'application n'échange que ses propres messages.
             Reseau.NetworkConfig = new NetworkConfig { NetworkTransport = Transport, EnableSceneManagement = false };
@@ -81,6 +85,7 @@ namespace LoupGarou.Reseau
             Annule = false;
             Erreur = null;
             Detail = null;
+            finSignal = 0;
             // Quand on clique dans une autre fenêtre du PC, l'application doit continuer de répondre.
             Application.runInBackground = true;
         }
@@ -127,6 +132,25 @@ namespace LoupGarou.Reseau
             return true;
         }
 
+        float finSignal;
+
+        /// <summary>
+        /// L'application revient au premier plan après une mise en veille. À chacun de vérifier sa connexion, ou de la
+        /// rétablir tout de suite.
+        /// </summary>
+        public abstract void AuRetour(float absence);
+
+        /// <summary>Un signal vient de partir : sans aucun message reçu d'ici 3 secondes, la connexion est morte.</summary>
+        protected void AttendreUnSignal() => finSignal = Time.realtimeSinceStartup + DelaiSignal;
+
+        /// <summary>Vrai une fois si personne n'a répondu au signal.</summary>
+        protected bool SansReponse()
+        {
+            if (finSignal == 0 || Time.realtimeSinceStartup < finSignal) return false;
+            finSignal = 0;
+            return true;
+        }
+
         void Ecouter() => Reseau.CustomMessagingManager.RegisterNamedMessageHandler(Canal, Recevoir);
 
         void Recevoir(ulong expediteur, FastBufferReader lecteur)
@@ -136,7 +160,15 @@ namespace LoupGarou.Reseau
             var octets = new byte[taille];
             lecteur.ReadBytesSafe(ref octets, taille);
             var message = Messages.Lire(octets);
-            if (message != null) SurMessage(expediteur, message);
+            if (message != null)
+            {
+                finSignal = 0;
+                if (message is Signal signal)
+                {
+                    if (!signal.EstReponse) Envoyer(expediteur, new Signal(true));
+                }
+                else SurMessage(expediteur, message);
+            }
             else Debug.LogWarning($"Message illisible reçu de la connexion {expediteur} (version différente de l'application ?).");
         }
 

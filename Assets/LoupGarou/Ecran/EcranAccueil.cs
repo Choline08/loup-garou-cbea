@@ -41,6 +41,46 @@ namespace LoupGarou.Ecran
             affichage.EnvoyerChoix = v => { if (entree != null) entree.ChoisirCarte(v); };
             zoom = PageWeb.Zoom();
             pseudo = PlayerPrefs.GetString(ClePseudo, "");
+            ReprendreApresRechargement();
+        }
+
+        /// <summary>Au-delà, une place gardée par l'onglet vient d'une autre partie.</summary>
+        static readonly System.TimeSpan DureeDeLaMarque = System.TimeSpan.FromHours(12);
+
+        /// <summary>
+        /// Safari recharge souvent une page laissée en arrière-plan. Dans le même onglet, chacun retrouve alors sa place
+        /// sans rien ressaisir ; les deux codes du MJ servent si l'onglet a été fermé.
+        /// </summary>
+        void ReprendreApresRechargement()
+        {
+            if (PageWeb.Marque == EcranMJ.MarqueMJ)
+            {
+                var partie = EcranMJ.PartieGardee();
+                if (partie == null) return;
+                OuvrirEcranMJ();
+                ecranMJ.Reprendre(partie);
+                return;
+            }
+            var place = PageWeb.Marque.Split('\n');
+            if (place.Length != 3 || !long.TryParse(place[2], out long date)
+                || System.DateTime.UtcNow.Ticks - date > DureeDeLaMarque.Ticks) return;
+            code = place[0];
+            pseudo = place[1];
+            entree = gameObject.AddComponent<EntreeJoueur>();
+            entree.RevenirApresRechargement(code, pseudo);
+        }
+
+        /// <summary>La place du joueur, tant qu'il ne quitte pas la salle.</summary>
+        void MarquerLOnglet()
+        {
+            if (entree == null || entree.CodeSalle == null)
+            {
+                PageWeb.Marque = "";
+                return;
+            }
+            var place = entree.CodeSalle + "\n" + entree.Pseudo + "\n";
+            if (!PageWeb.Marque.StartsWith(place, System.StringComparison.Ordinal))
+                PageWeb.Marque = place + System.DateTime.UtcNow.Ticks;
         }
 
         /// <summary>Le téléphone est verrouillé ou l'on change d'application : les cartes se recachent.</summary>
@@ -52,7 +92,11 @@ namespace LoupGarou.Ecran
         void Update()
         {
             PageWeb.Actualiser();
-            PageWeb.GarderAllume((entree != null && (entree.Etat != null || entree.RetourEnCours)) || (ecranMJ != null && ecranMJ.SalleOuverte));
+            PageWeb.GarderAllume(entree != null || PartieEnAttente);
+            float absence = PageWeb.Absence();
+            if (absence > 0 && entree != null) entree.AuRetour(absence);
+            if (ecranMJ != null) ecranMJ.AuRetour(absence);
+            if (!PartieEnAttente) MarquerLOnglet();
             // Le MJ devient joueur : on attend que sa salle soit fermée avant de se connecter ailleurs.
             if (fermeture && ecranMJ.Abandonner())
             {

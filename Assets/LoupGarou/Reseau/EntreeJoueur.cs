@@ -51,8 +51,14 @@ namespace LoupGarou.Reseau
         /// <summary>Le code de la salle où l'on est entré, à montrer pour que le MJ puisse le demander. Null avant d'entrer.</summary>
         public string CodeSalle => dejaEntre ? code : null;
 
+        public string Pseudo => pseudo;
+
         string code, pseudo, refus;
         bool dejaEntre;
+
+        /// <summary>Jusqu'à quand recommencer, et si le dernier retour s'est arrêté faute de temps.</summary>
+        float finDuRetour;
+        bool retourManque;
 
         public async void Rejoindre(string codeSaisi, string pseudoSaisi)
         {
@@ -69,6 +75,35 @@ namespace LoupGarou.Reseau
         public async void Revenir()
         {
             if (PeutRevenir) await Entrer(0);
+        }
+
+        /// <summary>La page a été rechargée par le navigateur : on reprend sa place sans rien ressaisir.</summary>
+        public async void RevenirApresRechargement(string codeDeSalle, string pseudoGarde)
+        {
+            if (EnCours) return;
+            code = codeDeSalle;
+            pseudo = pseudoGarde;
+            dejaEntre = true;
+            await Retourner();
+        }
+
+        public override async void AuRetour(float absence)
+        {
+            if (RetourEnCours) finDuRetour = Time.realtimeSinceStartup + DureeDuRetour;
+            else if (EnCours) return;
+            else if (Etat != null)
+            {
+                Envoyer(NetworkManager.ServerClientId, new Signal(false));
+                AttendreUnSignal();
+            }
+            else if (PeutRevenir && retourManque) await Retourner();
+        }
+
+        async Task Retourner()
+        {
+            Etat = null;
+            RetourEnCours = true;
+            await Entrer(DureeDuRetour);
         }
 
         /// <summary>Envoie le bulletin de vote au MJ, et à lui seul.</summary>
@@ -98,7 +133,8 @@ namespace LoupGarou.Reseau
         async Task Entrer(float insister)
         {
             Commencer();
-            float fin = Time.realtimeSinceStartup + insister;
+            retourManque = false;
+            finDuRetour = Time.realtimeSinceStartup + insister;
             try
             {
                 while (true)
@@ -125,7 +161,11 @@ namespace LoupGarou.Reseau
                         if (refus != null) dejaEntre = false;
                         if (refus != null || Annule) return;
                     }
-                    if (Time.realtimeSinceStartup >= fin) return;
+                    if (Time.realtimeSinceStartup >= finDuRetour)
+                    {
+                        retourManque = insister > 0;
+                        return;
+                    }
                     await Attendre(PauseEntreEssais);
                     if (this == null || Annule) return;
                 }
@@ -233,10 +273,8 @@ namespace LoupGarou.Reseau
 
         async void Update()
         {
-            if (EnCours || Etat == null || RelieAuMJ) return;
-            Etat = null;
-            RetourEnCours = true;
-            await Entrer(DureeDuRetour);
+            if (EnCours || Etat == null) return;
+            if (!RelieAuMJ || SansReponse()) await Retourner();
         }
     }
 }

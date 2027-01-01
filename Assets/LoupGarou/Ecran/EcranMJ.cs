@@ -102,7 +102,20 @@ namespace LoupGarou.Ecran
         /// <summary>La partie laissée sur cet appareil, ou null.</summary>
         public static Sauvegarde PartieGardee() => Sauvegarde.Lire(PageWeb.Relire(CleSauvegarde), System.DateTime.Now);
 
-        public static void OublierLaPartie() => PageWeb.Garder(CleSauvegarde, "");
+        public static void OublierLaPartie()
+        {
+            PageWeb.Garder(CleSauvegarde, "");
+            PageWeb.Marque = "";
+        }
+
+        /// <summary>Marque de l'onglet du MJ : si Safari recharge la page, la partie reprend sans redemander les codes.</summary>
+        public const string MarqueMJ = "MJ";
+
+        /// <summary>Le MJ revient après une absence de cette durée (0 = il n'est pas parti) : la salle vérifie sa connexion.</summary>
+        public void AuRetour(float absence)
+        {
+            if (absence > 0 && salleMJ != null) salleMJ.AuRetour(absence);
+        }
 
         /// <summary>Revient dans cette partie. Appliqué à l'image suivante, une fois cet écran prêt.</summary>
         public void Reprendre(Sauvegarde partie) => aReprendre = partie;
@@ -140,6 +153,7 @@ namespace LoupGarou.Ecran
             if (gestes == gestesSauves && reglages == reglagesSauves) return;
             gestesSauves = gestes;
             reglagesSauves = reglages;
+            PageWeb.Marque = MarqueMJ;
             PageWeb.Garder(CleSauvegarde, Sauvegarde.Ecrire(salleMJ.Code, codeSecret, salleMJ.Salle, pilote, System.DateTime.Now));
         }
 
@@ -178,7 +192,8 @@ namespace LoupGarou.Ecran
         void Update()
         {
             PageWeb.Actualiser();
-            PageWeb.GarderAllume(salleMJ.Ouverte || salleMJ.EnCours);
+            PageWeb.GarderAllume(true);
+            AuRetour(PageWeb.Absence());
             if (aReprendre != null) AppliquerLaReprise();
             Sauvegarder();
         }

@@ -242,4 +242,11 @@ public class MessagesTests
             Assert.DoesNotThrow(() => Messages.Lire(bruit));
         }
     }
+
+    [Test]
+    public void Le_signal_et_sa_reponse_circulent()
+    {
+        foreach (var reponse in new[] { false, true })
+            Assert.That(((Signal)Messages.Lire(Messages.Ecrire(new Signal(reponse)))).EstReponse, Is.EqualTo(reponse));
+    }
 }

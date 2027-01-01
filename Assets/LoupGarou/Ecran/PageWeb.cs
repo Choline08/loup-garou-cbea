@@ -24,8 +24,9 @@ namespace LoupGarou.Ecran
         [DllImport("__Internal")] static extern int LG_CopierPlacer(string nom, string texte, float x, float y, float l, float h);
         [DllImport("__Internal")] static extern string LG_ChampLire(string nom);
         [DllImport("__Internal")] static extern void LG_ChampCacher(string nom);
-        [DllImport("__Internal")] static extern int LG_Garder(string cle, string valeur);
-        [DllImport("__Internal")] static extern string LG_Relire(string cle);
+        [DllImport("__Internal")] static extern int LG_Garder(string cle, string valeur, int onglet);
+        [DllImport("__Internal")] static extern string LG_Relire(string cle, int onglet);
+        [DllImport("__Internal")] static extern float LG_Absence();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Demarrer()
@@ -45,8 +46,9 @@ namespace LoupGarou.Ecran
         static int LG_CopierPlacer(string nom, string texte, float x, float y, float l, float h) => 0;
         static string LG_ChampLire(string nom) => "";
         static void LG_ChampCacher(string nom) { }
-        static int LG_Garder(string cle, string valeur) => 0;
-        static string LG_Relire(string cle) => "";
+        static int LG_Garder(string cle, string valeur, int onglet) => 0;
+        static string LG_Relire(string cle, int onglet) => "";
+        static float LG_Absence() => 0f;
 #endif
 
         static readonly Dictionary<string, int> champs = new Dictionary<string, int>();
@@ -86,7 +88,7 @@ namespace LoupGarou.Ecran
         /// </summary>
         public static void Garder(string cle, string valeur)
         {
-            if (LG_Garder(cle, valeur) == 1) return;
+            if (LG_Garder(cle, valeur, 0) == 1) return;
             if (valeur.Length == 0) PlayerPrefs.DeleteKey(cle);
             else PlayerPrefs.SetString(cle, valeur);
             PlayerPrefs.Save();
@@ -94,9 +96,30 @@ namespace LoupGarou.Ecran
 
         public static string Relire(string cle)
         {
-            var valeur = LG_Relire(cle);
+            var valeur = LG_Relire(cle, 0);
             return string.IsNullOrEmpty(valeur) ? PlayerPrefs.GetString(cle, "") : valeur;
         }
+
+        const string CleOnglet = "LoupGarou.Onglet";
+        static string marque;
+
+        /// <summary>
+        /// Ce que cet onglet était en train de faire (vide = rien). Safari recharge souvent une page mise de côté : la
+        /// marque survit à ce rechargement, mais pas à la fermeture de l'onglet.
+        /// </summary>
+        public static string Marque
+        {
+            get => Active ? marque ??= LG_Relire(CleOnglet, 1) ?? "" : "";
+            set
+            {
+                if (!Active || value == Marque) return;
+                marque = value;
+                LG_Garder(CleOnglet, value, 1);
+            }
+        }
+
+        /// <summary>Le joueur ou le MJ revient sur la page : durée de son absence en secondes, une seule fois. Sinon 0.</summary>
+        public static float Absence() => LG_Absence();
 
         /// <summary>Vrai une fois après que la page a été cachée (téléphone verrouillé, autre onglet).</summary>
         public static bool VientDEtreCachee()

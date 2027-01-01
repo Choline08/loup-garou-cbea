@@ -186,3 +186,6 @@ Le Maire s'appelle « Capitaine » à l'écran (le code garde `Maire`), il est t
 l'ordre, ils redonnent exactement la même partie. Toute nouvelle action publique de `PiloteMJ` qui change la partie doit
 donc commencer par `Geste(...)` (vérifié dans `Tests/RepriseTests.cs`). `MJ/PartiePrete.cs` contient les sélections de
 cartes de 5 à 8 joueurs. Guide : [docs/etape-21-capitaine-reconnexion.md](docs/etape-21-capitaine-reconnexion.md).
+
+Au retour d'une mise en veille, `PageWeb.Absence` prévient `Liaison.AuRetour`, qui vérifie la connexion par un `Signal` et la
+rétablit. `PageWeb.Marque` garde la place de chacun dans l'onglet, pour survivre à un rechargement de la page par Safari.

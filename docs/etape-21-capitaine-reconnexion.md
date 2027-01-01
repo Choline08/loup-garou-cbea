@@ -11,17 +11,24 @@ Demandes de Coline du 1er janvier 2027.
 - **Parties prêtes** : en Version Double Cartes, de 5 à 8 joueurs, l'onglet **Cartes** propose trois sélections. Une touche
   choisit les cartes, et tu peux ensuite les changer.
 
-## Si le MJ perd la connexion
+## Mise en veille et connexion perdue
 
-- **Sa page est restée ouverte** : rien à faire. La salle se rouvre toute seule, avec le même code, et les joueurs reviennent.
-- **Sa page s'est fermée ou rechargée** : il rouvre l'application **sur le même appareil et dans le même navigateur**,
-  touche **Je suis le MJ**, puis saisit le code de la salle (en petit sur l'écran des joueurs) et son **code secret**.
+- **L'écran reste allumé** dès que l'on rejoint une partie ou que l'on ouvre l'écran du MJ, à partir du premier toucher.
+  Unity Play affiche le jeu dans un cadre qui n'a pas le droit de le demander : une vidéo noire et silencieuse prend alors
+  le relais. Le bouton de verrouillage et le changement d'application mettent toujours la page en pause.
+- **Au retour sur la page**, l'application vérifie la connexion en 3 secondes et la rétablit si besoin. Rien à ressaisir :
+  le joueur retrouve ses cartes, et la salle du MJ se rouvre avec le même code.
+- **Si Safari a rechargé la page** pendant l'absence, le joueur et le MJ reviennent aussi sans rien ressaisir, tant que
+  l'onglet n'a pas été fermé.
+- **Si le MJ a fermé l'onglet**, il rouvre l'application **sur le même appareil et dans le même navigateur**, touche
+  **Je suis le MJ**, puis saisit le code de la salle (en petit sur l'écran des joueurs) et son **code secret**.
 
-Le code secret n'apparaît que sur l'écran du MJ, avant et pendant la distribution : il faut le noter. Sans lui, la partie
-ne peut pas être reprise. La partie est gardée 24 heures sur l'appareil du MJ seulement, car les cartes ne sont jamais
-envoyées aux joueurs. On ne peut donc pas la reprendre depuis un autre téléphone, ni après avoir effacé les données de Safari.
+Le code secret n'apparaît que sur l'écran du MJ, avant et pendant la distribution : il faut le noter. Sans lui, une partie
+dont l'onglet a été fermé ne peut pas être reprise. Elle est gardée 24 heures sur l'appareil du MJ seulement, car les cartes
+ne sont jamais envoyées aux joueurs. On ne peut donc pas la reprendre depuis un autre téléphone, ni après avoir effacé les
+données de Safari.
 
-Les joueurs laissent leur page ouverte : leur téléphone cherche la salle pendant 15 minutes.
+Les téléphones des joueurs cherchent la salle pendant 15 minutes, et recommencent à chaque retour sur la page.
 
 ## Les parties prêtes
 
@@ -50,6 +57,8 @@ estimation, à ajuster après de vraies parties. Elles sont dans `Assets/LoupGar
 2. Attends la fin de l'importation, puis publie une nouvelle version Web. Le MJ et les joueurs doivent tous recharger la
    page : une ancienne version ne peut pas entrer dans la nouvelle.
 3. Ouvre une salle, note les deux codes, fais entrer un téléphone, puis distribue.
-4. Joue quelques réveils, puis recharge la page du MJ. Reprends la partie avec les deux codes : tu dois retrouver le même
-   réveil, et le téléphone du joueur doit revenir seul.
-5. Coupe le Wi-Fi du MJ une minute sans fermer la page, puis remets-le : la salle doit se rouvrir toute seule.
+4. Laisse le téléphone du joueur une minute et demie sans y toucher, avec le verrouillage automatique à 30 secondes :
+   l'écran doit rester allumé.
+5. Verrouille le téléphone du joueur une minute, puis reviens : ses cartes doivent réapparaître seules. Fais pareil avec le MJ.
+6. Recharge la page du MJ : la partie doit revenir sans code, au même réveil.
+7. Ferme l'onglet du MJ, rouvre le jeu et touche **Je suis le MJ** : les deux codes te sont demandés.

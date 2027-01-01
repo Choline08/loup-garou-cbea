@@ -70,7 +70,12 @@ namespace LoupGarou.Reseau
 
         public bool RelaisInjoignable => Ouverte && Time.realtimeSinceStartup > ouvertureA + DelaiRelais && !RelaisJoint;
 
-        float ouvertureA;
+        /// <summary>Au-delà, le relais a sûrement oublié la salle.</summary>
+        const float AbsenceLongue = 10f;
+        const float DelaiRelaisPerdu = 5f;
+
+        float ouvertureA, finDuRetour, relaisVuA;
+        bool retourManque, attendaitQuelquUn;
         string derniereDiffusion;
 
         const float PauseEntreEnvois = 0.2f;
@@ -87,15 +92,50 @@ namespace LoupGarou.Reseau
         {
             if (EnCours || Ouverte) return;
             Code = code;
+            await Rouvrir();
+        }
+
+        public override async void AuRetour(float absence)
+        {
+            if (RetourEnCours) finDuRetour = Time.realtimeSinceStartup + DureeDuRetour;
+            else if (EnCours) return;
+            else if (Ouverte)
+            {
+                // Une seule réponse suffit : la salle est toujours joignable.
+                attendaitQuelquUn = absence > AbsenceLongue;
+                foreach (var j in Salle.Joueurs)
+                {
+                    if (!j.EstConnecte) continue;
+                    attendaitQuelquUn = true;
+                    Envoyer(j.Connexion.Value, new Signal(false));
+                }
+                AttendreUnSignal();
+            }
+            else if (retourManque) await Rouvrir();
+        }
+
+        async Task Rouvrir()
+        {
+            Oublier();
             RetourEnCours = true;
             await OuvrirSalle(DureeDuRetour);
+        }
+
+        /// <summary>La salle était joignable et ne l'est plus, sans que Unity s'en rende compte.</summary>
+        bool RelaisPerdu()
+        {
+            float maintenant = Time.realtimeSinceStartup;
+            if (RelaisJoint) relaisVuA = maintenant;
+            return relaisVuA > 0 && maintenant > relaisVuA + DelaiRelaisPerdu;
         }
 
         /// <summary>Essaie d'ouvrir la salle, puis recommence pendant cette durée (0 = un seul essai).</summary>
         async Task OuvrirSalle(float insister)
         {
             Commencer();
-            float fin = Time.realtimeSinceStartup + insister;
+            retourManque = false;
+            relaisVuA = 0;
+            finDuRetour = Time.realtimeSinceStartup + insister;
             try
             {
                 while (true)
@@ -120,7 +160,12 @@ namespace LoupGarou.Reseau
                         Signaler(e);
                         await Couper();
                     }
-                    if (Annule || Time.realtimeSinceStartup >= fin) return;
+                    if (Annule) return;
+                    if (Time.realtimeSinceStartup >= finDuRetour)
+                    {
+                        retourManque = insister > 0;
+                        return;
+                    }
                     await Attendre(PauseEntreEssais);
                     if (this == null || Annule) return;
                 }
@@ -198,11 +243,9 @@ namespace LoupGarou.Reseau
         {
             if (!Ouverte) return;
 
-            if (!EnCours && !Reseau.IsListening)
+            if (!EnCours && (!Reseau.IsListening || RelaisPerdu() || (SansReponse() && attendaitQuelquUn)))
             {
-                Oublier();
-                RetourEnCours = true;
-                await OuvrirSalle(DureeDuRetour);
+                await Rouvrir();
                 return;
             }
 
