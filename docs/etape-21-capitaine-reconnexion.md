@@ -34,20 +34,20 @@ Les téléphones des joueurs cherchent la salle pendant 15 minutes, et recommenc
 
 | Joueurs | Partie | Races | Pouvoirs |
 | --- | --- | --- | --- |
-| 5 | Simple | Loup-garou, Enfant sauvage, 3 Villageois | Voyante, Sorcière, Chasseur, Corbeau, Petite fille |
-| 5 | Enquête | Loup-garou, Chien-loup, 2 Sœurs, Villageois | Renard, Montreur d'ours, Chevalier, Petite fille, Gourgandine |
-| 5 | Surprises | Loup-garou, Chien-loup, Ange, 2 Villageois | Cupidon, Sorcière, Voyante, Chasseur, Juge bègue |
-| 6 | Simple | Loup-garou, Chien-loup, 2 Sœurs, 2 Villageois | Voyante, Sorcière, Chasseur, Salvateur, Corbeau, Idiot du village |
-| 6 | Enquête | Grand méchant loup, Enfant sauvage, Ancien, Villageois-villageois, 2 Villageois | Renard, Montreur d'ours, Chevalier, Petite fille, Gourgandine, Fossoyeur |
-| 6 | Surprises | Loup-garou, Chien-loup, Ange, 3 Villageois | Cupidon, Sorcière, Voyante, Chasseur, Juge bègue, Voleur (de côté : Salvateur, Idiot du village) |
-| 7 | Simple | Loup-garou, Chien-loup, Enfant sauvage, 2 Sœurs, 2 Villageois | Voyante, Sorcière, Chasseur, Salvateur, Corbeau, Idiot du village, Cupidon |
-| 7 | Enquête | Grand méchant loup, Chien-loup, Enfant sauvage, Ancien, Villageois-villageois, 2 Villageois | Renard, Montreur d'ours, Chevalier, Petite fille, Gourgandine, Fossoyeur, Voyante |
-| 7 | Surprises | Infecte père des loups, Ange, 2 Sœurs, 3 Villageois | Voyante, Sorcière, Chasseur, Salvateur, Juge bègue, Corbeau, Renard |
-| 8 | Simple | 2 Loups-garous, Enfant sauvage, 2 Sœurs, 3 Villageois | Voyante, Sorcière, Chasseur, Salvateur, Corbeau, Idiot du village, Cupidon, Petite fille |
-| 8 | Enquête | Grand méchant loup, Chien-loup, Enfant sauvage, Ancien, Villageois-villageois, 3 Villageois | Renard, Montreur d'ours, Chevalier, Petite fille, Gourgandine, Fossoyeur, Sorcière, Voyante |
-| 8 | Surprises | Infecte père des loups, Ange, Ancien, 2 Sœurs, 3 Villageois | Voyante, Sorcière, Chasseur, Salvateur, Juge bègue, Corbeau, Renard, Cupidon |
+| 5 | Simple | Loup-garou, Enfant sauvage, 3 Villageois | Voyante, Sorcière, Chasseur, Petite fille, Salvateur |
+| 5 | Enquête | Loup-garou, Chien-loup, 2 Sœurs, Villageois | Voyante, Voleur, Chasseur, Corbeau, Gourgandine (de côté : Montreur d'ours, Renard) |
+| 5 | Challenge | Loup-garou, Enfant sauvage, Ange, Ancien, Villageois | Cupidon, Gourgandine, Juge bègue, Corbeau, Idiot du village |
+| 6 | Simple | Loup-garou, Enfant sauvage, 4 Villageois | Voyante, Sorcière, Chasseur, Petite fille, Salvateur, Cupidon |
+| 6 | Enquête | Grand méchant loup, Enfant sauvage, 2 Sœurs, 2 Villageois | Voyante, Voleur, Chasseur, Corbeau, Gourgandine, Petite fille (de côté : Montreur d'ours, Renard) |
+| 6 | Challenge | Loup-garou, Enfant sauvage, Ange, Ancien, 2 Villageois | Cupidon, Gourgandine, Juge bègue, Corbeau, Idiot du village, Voleur (de côté : Sorcière, Salvateur) |
+| 7 | Simple | 2 Loups-garous, 5 Villageois | Voyante, Sorcière, Chasseur, Petite fille, Salvateur, Cupidon, Montreur d'ours |
+| 7 | Enquête | Grand méchant loup, Chien-loup, 2 Sœurs, 3 Villageois | Voyante, Voleur, Chasseur, Corbeau, Gourgandine, Petite fille, Sorcière (de côté : Montreur d'ours, Renard) |
+| 7 | Challenge | Grand méchant loup, Ange, Ancien, 4 Villageois | Cupidon, Gourgandine, Juge bègue, Corbeau, Idiot du village, Voleur, Fossoyeur (de côté : Sorcière, Salvateur) |
+| 8 | Simple | 2 Loups-garous, Enfant sauvage, 5 Villageois | Voyante, Sorcière, Chasseur, Petite fille, Salvateur, Cupidon, Montreur d'ours, Chevalier |
+| 8 | Enquête | Loup-garou, Grand méchant loup, 2 Sœurs, Villageois-villageois, 3 Villageois | Voyante, Voleur, Chasseur, Corbeau, Gourgandine, Petite fille, Sorcière, Fossoyeur (de côté : Montreur d'ours, Renard) |
+| 8 | Challenge | Infecte père des loups, Ange, Ancien, 5 Villageois | Cupidon, Gourgandine, Juge bègue, Corbeau, Idiot du village, Voleur, Fossoyeur, Chevalier (de côté : Sorcière, Salvateur) |
 
-Elles ont été comparées avec un simulateur simplifié, où le comportement des joueurs est inventé. L'équilibre est donc une
+Listes validées par Coline. Elles ont été comparées avec un simulateur simplifié, où le comportement des joueurs est inventé. L'équilibre est donc une
 estimation, à ajuster après de vraies parties. Elles sont dans `Assets/LoupGarou/MJ/PartiePrete.cs`.
 
 ## Essai

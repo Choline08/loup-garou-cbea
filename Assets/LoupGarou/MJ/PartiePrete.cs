@@ -7,7 +7,7 @@ namespace LoupGarou.MJ
 {
     /// <summary>
     /// Une sélection de cartes toute prête, en Version Double Cartes : une Race et un Pouvoir par joueur, sans carte en
-    /// trop. Équilibrées avec un simulateur simplifié : loups et village gagnent à peu près aussi souvent.
+    /// trop. Équilibrées avec un simulateur simplifié : l'équilibre est estimé, à ajuster après de vraies parties.
     /// </summary>
     public sealed class PartiePrete
     {
@@ -26,73 +26,74 @@ namespace LoupGarou.MJ
             DeCote = deCote;
         }
 
-        const string Simple = "Simple", Enquete = "Enquête", Surprises = "Surprises";
-        const string TexteSimple = "Les rôles les plus connus, pour une première partie.";
-        const string TexteEnquete = "Beaucoup d'indices à recouper sur la place des loups.";
-        const string TexteSurprises = "L'Ange s'en mêle : attention au premier vote.";
+        const string Simple = "Simple", Enquete = "Enquête", Challenge = "Challenge";
+        const string TexteSimple = "Les rôles les plus connus et les plus faciles à jouer.";
+        const string TexteEnquete = "Quelques indices à recouper : le Voleur peut devenir Montreur d'ours ou Renard.";
+        const string TexteChallenge = "Des rôles plus difficiles à jouer, et l'Ange à surveiller dès le premier vote.";
 
+        /// <summary>Listes validées par Coline le 1er janvier 2027.</summary>
         public static IReadOnlyList<PartiePrete> Toutes { get; } = new[]
         {
             new PartiePrete(5, Simple, TexteSimple, new[]
             {
                 C.LoupGarou, C.EnfantSauvage, C.Villageois, C.Villageois, C.Villageois,
-                C.Voyante, C.Sorciere, C.Chasseur, C.Corbeau, C.PetiteFille,
+                C.Voyante, C.Sorciere, C.Chasseur, C.PetiteFille, C.Salvateur,
             }),
             new PartiePrete(5, Enquete, TexteEnquete, new[]
             {
                 C.LoupGarou, C.ChienLoup, C.Soeur, C.Soeur, C.Villageois,
-                C.Renard, C.MontreurOurs, C.Chevalier, C.PetiteFille, C.Gourgandine,
-            }),
-            new PartiePrete(5, Surprises, TexteSurprises, new[]
+                C.Voyante, C.Voleur, C.Chasseur, C.Corbeau, C.Gourgandine,
+            }, C.MontreurOurs, C.Renard),
+            new PartiePrete(5, Challenge, TexteChallenge, new[]
             {
-                C.LoupGarou, C.ChienLoup, C.Ange, C.Villageois, C.Villageois,
-                C.Cupidon, C.Sorciere, C.Voyante, C.Chasseur, C.JugeBegue,
+                C.LoupGarou, C.EnfantSauvage, C.Ange, C.Ancien, C.Villageois,
+                C.Cupidon, C.Gourgandine, C.JugeBegue, C.Corbeau, C.IdiotDuVillage,
             }),
             new PartiePrete(6, Simple, TexteSimple, new[]
             {
-                C.LoupGarou, C.ChienLoup, C.Soeur, C.Soeur, C.Villageois, C.Villageois,
-                C.Voyante, C.Sorciere, C.Chasseur, C.Salvateur, C.Corbeau, C.IdiotDuVillage,
+                C.LoupGarou, C.EnfantSauvage, C.Villageois, C.Villageois, C.Villageois, C.Villageois,
+                C.Voyante, C.Sorciere, C.Chasseur, C.PetiteFille, C.Salvateur, C.Cupidon,
             }),
             new PartiePrete(6, Enquete, TexteEnquete, new[]
             {
-                C.GrandMechantLoup, C.EnfantSauvage, C.Ancien, C.VillageoisVillageois, C.Villageois, C.Villageois,
-                C.Renard, C.MontreurOurs, C.Chevalier, C.PetiteFille, C.Gourgandine, C.Fossoyeur,
-            }),
-            new PartiePrete(6, Surprises, TexteSurprises, new[]
+                C.GrandMechantLoup, C.EnfantSauvage, C.Soeur, C.Soeur, C.Villageois, C.Villageois,
+                C.Voyante, C.Voleur, C.Chasseur, C.Corbeau, C.Gourgandine, C.PetiteFille,
+            }, C.MontreurOurs, C.Renard),
+            new PartiePrete(6, Challenge, TexteChallenge, new[]
             {
-                C.LoupGarou, C.ChienLoup, C.Ange, C.Villageois, C.Villageois, C.Villageois,
-                C.Cupidon, C.Sorciere, C.Voyante, C.Chasseur, C.JugeBegue, C.Voleur,
-            }, C.Salvateur, C.IdiotDuVillage),
+                C.LoupGarou, C.EnfantSauvage, C.Ange, C.Ancien, C.Villageois, C.Villageois,
+                C.Cupidon, C.Gourgandine, C.JugeBegue, C.Corbeau, C.IdiotDuVillage, C.Voleur,
+            }, C.Sorciere, C.Salvateur),
             new PartiePrete(7, Simple, TexteSimple, new[]
             {
-                C.LoupGarou, C.ChienLoup, C.EnfantSauvage, C.Soeur, C.Soeur, C.Villageois, C.Villageois,
-                C.Voyante, C.Sorciere, C.Chasseur, C.Salvateur, C.Corbeau, C.IdiotDuVillage, C.Cupidon,
+                C.LoupGarou, C.LoupGarou, C.Villageois, C.Villageois, C.Villageois, C.Villageois, C.Villageois,
+                C.Voyante, C.Sorciere, C.Chasseur, C.PetiteFille, C.Salvateur, C.Cupidon, C.MontreurOurs,
             }),
             new PartiePrete(7, Enquete, TexteEnquete, new[]
             {
-                C.GrandMechantLoup, C.ChienLoup, C.EnfantSauvage, C.Ancien, C.VillageoisVillageois, C.Villageois, C.Villageois,
-                C.Renard, C.MontreurOurs, C.Chevalier, C.PetiteFille, C.Gourgandine, C.Fossoyeur, C.Voyante,
-            }),
-            new PartiePrete(7, Surprises, TexteSurprises, new[]
+                C.GrandMechantLoup, C.ChienLoup, C.Soeur, C.Soeur, C.Villageois, C.Villageois, C.Villageois,
+                C.Voyante, C.Voleur, C.Chasseur, C.Corbeau, C.Gourgandine, C.PetiteFille, C.Sorciere,
+            }, C.MontreurOurs, C.Renard),
+            new PartiePrete(7, Challenge, TexteChallenge, new[]
             {
-                C.InfectePereDesLoups, C.Ange, C.Soeur, C.Soeur, C.Villageois, C.Villageois, C.Villageois,
-                C.Voyante, C.Sorciere, C.Chasseur, C.Salvateur, C.JugeBegue, C.Corbeau, C.Renard,
-            }),
+                C.GrandMechantLoup, C.Ange, C.Ancien, C.Villageois, C.Villageois, C.Villageois, C.Villageois,
+                C.Cupidon, C.Gourgandine, C.JugeBegue, C.Corbeau, C.IdiotDuVillage, C.Voleur, C.Fossoyeur,
+            }, C.Sorciere, C.Salvateur),
             new PartiePrete(8, Simple, TexteSimple, new[]
             {
-                C.LoupGarou, C.LoupGarou, C.EnfantSauvage, C.Soeur, C.Soeur, C.Villageois, C.Villageois, C.Villageois,
-                C.Voyante, C.Sorciere, C.Chasseur, C.Salvateur, C.Corbeau, C.IdiotDuVillage, C.Cupidon, C.PetiteFille,
+                C.LoupGarou, C.LoupGarou, C.EnfantSauvage, C.Villageois, C.Villageois, C.Villageois, C.Villageois, C.Villageois,
+                C.Voyante, C.Sorciere, C.Chasseur, C.PetiteFille, C.Salvateur, C.Cupidon, C.MontreurOurs, C.Chevalier,
             }),
             new PartiePrete(8, Enquete, TexteEnquete, new[]
             {
-                C.GrandMechantLoup, C.ChienLoup, C.EnfantSauvage, C.Ancien, C.VillageoisVillageois, C.Villageois, C.Villageois, C.Villageois,
-                C.Renard, C.MontreurOurs, C.Chevalier, C.PetiteFille, C.Gourgandine, C.Fossoyeur, C.Sorciere, C.Voyante,
-            }),
-            new PartiePrete(8, Surprises, TexteSurprises, new[]
+                C.LoupGarou, C.GrandMechantLoup, C.Soeur, C.Soeur, C.VillageoisVillageois, C.Villageois, C.Villageois, C.Villageois,
+                C.Voyante, C.Voleur, C.Chasseur, C.Corbeau, C.Gourgandine, C.PetiteFille, C.Sorciere, C.Fossoyeur,
+            }, C.MontreurOurs, C.Renard),
+            new PartiePrete(8, Challenge, TexteChallenge, new[]
             {
-                C.InfectePereDesLoups, C.Ange, C.Ancien, C.Soeur, C.Soeur, C.Villageois, C.Villageois, C.Villageois,
-                C.Voyante, C.Sorciere, C.Chasseur, C.Salvateur, C.JugeBegue, C.Corbeau, C.Renard, C.Cupidon,
-            }),
+                C.InfectePereDesLoups, C.Ange, C.Ancien, C.Villageois, C.Villageois, C.Villageois, C.Villageois, C.Villageois,
+                C.Cupidon, C.Gourgandine, C.JugeBegue, C.Corbeau, C.IdiotDuVillage, C.Voleur, C.Fossoyeur, C.Chevalier,
+            }, C.Sorciere, C.Salvateur),
         };
 
         public static int JoueursMin => Toutes.Min(p => p.Joueurs);
