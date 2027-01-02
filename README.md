@@ -26,11 +26,11 @@ Le dossier `Tests/` vérifie chaque règle et chaque cas de la FAQ du PDF.
 | --- | --- |
 | `Assets/LoupGarou/Moteur/Cartes.cs` | Les cartes (nom, Race ou Pouvoir, camp, ordre de réveil, texte) |
 | `Assets/LoupGarou/Moteur/Joueur.cs` | Un joueur, ses cartes et ses vies |
-| `Assets/LoupGarou/Moteur/Partie.cs` | L'état de la partie : pertes de cartes, amoureux, Chasseur, maire, vote, journal, corrections du MJ |
+| `Assets/LoupGarou/Moteur/Partie.cs` | L'état de la partie : pertes de cartes, amoureux, Chasseur, Capitaine, vote, journal, corrections du MJ |
 | `Assets/LoupGarou/Moteur/Nuit.cs` | Une nuit : ordre de réveil, choix de chaque rôle, résolution de l'aube |
 | `Assets/LoupGarou/Moteur/Urne.cs` | Les bulletins secrets et l'abstention, communs au vote et à l'élection |
 | `Assets/LoupGarou/Moteur/Vote.cs` | Le vote dans l'application (Corbeau, égalité) |
-| `Assets/LoupGarou/Moteur/ElectionMaire.cs` | L'élection du maire (revote, tirage au sort) |
+| `Assets/LoupGarou/Moteur/ElectionMaire.cs` | L'élection du Capitaine (revote, tirage au sort) |
 | `Assets/LoupGarou/Moteur/Victoire.cs` | Les conditions de victoire |
 | `Assets/LoupGarou/Moteur/Distribution.cs` | La distribution aléatoire des cartes |
 
@@ -52,7 +52,7 @@ récentes que celles de Unity. Le moteur, lui, reste en C# 9, compatible avec Un
 
 `PiloteMJ` (dans `Assets/LoupGarou/MJ/`) guide le MJ : préparation de la partie, ordre de
 réveil de chaque nuit, saisie des choix, vérification de l'aube, décisions du Chasseur et du
-maire, élection du maire, votes (physique ou saisis bulletin par bulletin), Juge bègue,
+Capitaine, élection du Capitaine, votes (physique ou saisis bulletin par bulletin), Juge bègue,
 victoire et corrections à la main. Il est testé dans `Tests/PiloteMJTests.cs`.
 
 `EcranMJ` (dans `Assets/LoupGarou/Ecran/`) affiche ce pilote avec l'interface immédiate de Unity
@@ -172,3 +172,20 @@ Trois rôles de plus, et le MJ touche désormais le joueur choisi par la Gourgan
 Le Fossoyeur est réveillé une fois par nuit, avec deux questions (`MJ/Fossoyeur.cs`). Les cartes en trop sont écartées au
 hasard, avec toujours au moins un loup (`Moteur/Distribution.cs`). Guide :
 [docs/etape-19-ajustements.md](docs/etape-19-ajustements.md).
+
+## Étape 20 : ce que le MJ dit, ce qu'il fait sans le dire
+
+`MJ/TextesDuReveil.cs` donne, pour chaque réveil, les lignes à lire à voix haute (en normal) et les gestes silencieux (en
+italique). L'Infecte père des loups est appelé chaque nuit. Tests : `Tests/TextesDuReveilTests.cs`. Guide :
+[docs/etape-20-textes-du-mj.md](docs/etape-20-textes-du-mj.md).
+
+## Étape 21 : Capitaine, retour du MJ, ordre des joueurs et parties prêtes
+
+Le Maire s'appelle « Capitaine » à l'écran (le code garde `Maire`), il est toujours élu et départage les égalités.
+`MJ/EnregistrementPartie.cs` note chaque geste du MJ et `Salon/Sauvegarde.cs` les garde sur son appareil : rejoués dans
+l'ordre, ils redonnent exactement la même partie. Toute nouvelle action publique de `PiloteMJ` qui change la partie doit
+donc commencer par `Geste(...)` (vérifié dans `Tests/RepriseTests.cs`). `MJ/PartiePrete.cs` contient les sélections de
+cartes de 5 à 8 joueurs. Guide : [docs/etape-21-capitaine-reconnexion.md](docs/etape-21-capitaine-reconnexion.md).
+
+Au retour d'une mise en veille, `PageWeb.Absence` prévient `Liaison.AuRetour`, qui vérifie la connexion par un `Signal` et la
+rétablit. `PageWeb.Marque` garde la place de chacun dans l'onglet, pour survivre à un rechargement de la page par Safari.

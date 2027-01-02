@@ -35,7 +35,7 @@ public class PetiteFilleGrandMechantLoupNecromancienTests
     }
 
     /// <summary>Alice est le Grand méchant loup, Bruno un loup, Chloé la Petite fille et David le Nécromancien.</summary>
-    static Partie Cbea(DefinitionCarte? raceDeBruno = null, DefinitionCarte? raceDEmma = null) => new(Variante.CBEA, new OptionsPartie(), new[]
+    static Partie Cbea(DefinitionCarte? raceDeBruno = null, DefinitionCarte? raceDEmma = null) => new(Variante.CBEA, Aide.SansMaire, new[]
     {
         A("Alice", C.GrandMechantLoup, C.Corbeau), A("Bruno", raceDeBruno ?? C.LoupGarou, C.Voyante), A("Chloé", C.Villageois, C.PetiteFille),
         A("David", C.Villageois, C.Necromancien), A("Emma", raceDEmma ?? C.Villageois, C.Sorciere), A("Farid", C.Villageois, C.Gourgandine),
@@ -189,7 +189,7 @@ public class PetiteFilleGrandMechantLoupNecromancienTests
         p.PasserALaNuit();
         Jusqua(p, IdsCartes.Necromancien);
         Assert.That(p.EtapesRestantes, Has.Count.EqualTo(1), "en dernier");
-        Assert.That(p.Consigne(p.EtapeCourante), Does.Contain("gestes : Hugo."));
+        Assert.That(Textes(p, p.EtapeCourante), Does.Contain("gestes : Hugo."));
         Assert.That(PiloteMJ.Saisie(p.EtapeCourante), Is.EqualTo(TypeSaisie.Aucune));
     }
 
@@ -205,16 +205,16 @@ public class PetiteFilleGrandMechantLoupNecromancienTests
             p.TerminerDistribution();
             Assert.That(p.EtapesRestantes.Select(e => e.Role), Has.No.Member(C.PetiteFille));
             Jusqua(p, IdsCartes.Gourgandine);
-            Assert.That(p.Consigne(p.EtapeCourante), Does.Contain("Touche l'épaule du joueur choisi"));
+            Assert.That(Textes(p, p.EtapeCourante), Does.Contain("Touche l'épaule du joueur choisi"));
             p.ValiderEtape(new ChoixEtape { Joueur1 = J(partie, bloquee ? "Chloé" : "Hugo") });
             Jusqua(p, IdsCartes.LoupGarou);
-            Assert.That(p.Consigne(p.EtapeCourante), Does.Contain(bloquee ? "(Chloé) ne peut pas espionner" : "(Chloé) peut entrouvrir les yeux"));
+            Assert.That(Textes(p, p.EtapeCourante), Does.Contain(bloquee ? "(Chloé) ne peut pas espionner" : "(Chloé) peut entrouvrir les yeux"));
             Matin(p);
             p.RetirerCarte(J(partie, "Chloé"));
             p.EliminerParVote(J(partie, "Hugo"));
             p.PasserALaNuit();
             Jusqua(p, IdsCartes.LoupGarou);
-            Assert.That(p.Consigne(p.EtapeCourante), Does.Not.Contain("Petite fille"), "elle a perdu sa carte");
+            Assert.That(Textes(p, p.EtapeCourante), Does.Not.Contain("Petite fille"), "elle a perdu sa carte");
         }
     }
 }

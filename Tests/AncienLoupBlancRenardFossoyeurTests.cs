@@ -33,14 +33,14 @@ public class AncienLoupBlancRenardFossoyeurTests
     // ================================================================== Ancien
 
     /// <summary>Alice est l'Ancien.</summary>
-    static Partie AvecAncien(DefinitionCarte? pouvoirDAlice = null, DefinitionCarte? raceDeBruno = null) => new(Variante.CBEA, new OptionsPartie(), new[]
+    static Partie AvecAncien(DefinitionCarte? pouvoirDAlice = null, DefinitionCarte? raceDeBruno = null) => new(Variante.CBEA, Aide.SansMaire, new[]
     {
         A("Alice", C.Ancien, pouvoirDAlice ?? C.Corbeau), A("Bruno", raceDeBruno ?? C.LoupGarou, C.Voyante), A("Chloé", C.Villageois, C.Salvateur),
         A("David", C.Villageois, C.Sorciere), A("Emma", C.Villageois, C.Chasseur), A("Farid", C.Villageois, C.Cupidon),
         A("Gaëlle", C.Villageois, C.IdiotDuVillage), A("Hugo", C.Villageois, C.MontreurOurs),
     });
 
-    static Partie AncienClassique() => new(Variante.Classique, new OptionsPartie(), new[]
+    static Partie AncienClassique() => new(Variante.Classique, Aide.SansMaire, new[]
     {
         A("Alice", C.Ancien), A("Bruno", C.LoupGarou), A("Chloé", C.Voyante), A("David", C.Sorciere), A("Emma", C.Chasseur), A("Farid", C.Villageois),
     });
@@ -130,7 +130,7 @@ public class AncienLoupBlancRenardFossoyeurTests
         p.EliminerParVote(J(p, "Alice"));
         Assert.That(J(p, "Farid").EstEnJeu, Is.False);
 
-        p = new Partie(Variante.CBEA, new OptionsPartie(), new[]
+        p = new Partie(Variante.CBEA, Aide.SansMaire, new[]
         {
             A("Alice", C.Ancien, C.Chasseur), A("Bruno", C.LoupGarou, C.Voyante), A("Chloé", C.Villageois, C.Salvateur), A("David", C.Villageois, C.IdiotDuVillage),
         });
@@ -231,7 +231,7 @@ public class AncienLoupBlancRenardFossoyeurTests
         p.EliminerParVote(J(p, "Alice"));
 
         var nuit = p.CommencerNuit();
-        Assert.That(nuit.EtapesDeReveil().Select(e => e.Role), Is.EqualTo(new[] { C.Voyante, C.LoupGarou, C.Salvateur, C.Sorciere, C.MontreurOurs }));
+        Assert.That(nuit.EtapesDeReveil().Select(e => e.Role), Is.EqualTo(new[] { C.Voyante, C.Salvateur, C.LoupGarou, C.Sorciere, C.MontreurOurs }));
         Assert.Throws<RegleException>(() => nuit.SorciereUtilisePotionDeMort(J(p, "Bruno")));
         nuit.LoupsChoisissent(J(p, "Emma"));
         var r = nuit.ConfirmerAube();
@@ -301,7 +301,7 @@ public class AncienLoupBlancRenardFossoyeurTests
         p.EliminerParVote(J(partie, "Alice"));
         p.PasserALaNuit();
         Jusqua(p, IdsCartes.Sorciere);
-        Assert.That(p.Consigne(p.EtapeCourante), Does.Contain("pour la forme"));
+        Assert.That(Textes(p, p.EtapeCourante), Does.Contain("pour la forme"));
         Assert.That(PiloteMJ.Saisie(p.EtapeCourante), Is.EqualTo(TypeSaisie.Aucune));
         Matin(p);
         Assert.That(p.AnnoncesDuJour.Single().Lignes.Any(l => l.StartsWith("L'ours")), Is.True);
@@ -310,7 +310,7 @@ public class AncienLoupBlancRenardFossoyeurTests
     // ================================================================== Loup blanc
 
     /// <summary>Alice est le Loup blanc, Bruno et Chloé des loups.</summary>
-    static Partie AvecLoupBlanc() => new(Variante.CBEA, new OptionsPartie(), new[]
+    static Partie AvecLoupBlanc() => new(Variante.CBEA, Aide.SansMaire, new[]
     {
         A("Alice", C.LoupBlanc, C.Corbeau), A("Bruno", C.LoupGarou, C.Voyante), A("Chloé", C.LoupGarou, C.Chevalier),
         A("David", C.Villageois, C.Sorciere), A("Emma", C.Villageois, C.Salvateur), A("Farid", C.Villageois, C.Cupidon),
@@ -425,7 +425,7 @@ public class AncienLoupBlancRenardFossoyeurTests
         Eliminer(p, "Hugo", "Inès");
         Assert.That(Nuit(p).OursGrogne, Is.True);
 
-        p = new Partie(Variante.CBEA, new OptionsPartie(), new[]
+        p = new Partie(Variante.CBEA, Aide.SansMaire, new[]
         {
             A("Alice", C.Villageois, C.Chevalier), A("Bruno", C.LoupBlanc, C.Voyante), A("Chloé", C.LoupGarou, C.Corbeau),
             A("David", C.Villageois, C.Sorciere), A("Emma", C.Villageois, C.Cupidon),
@@ -481,7 +481,7 @@ public class AncienLoupBlancRenardFossoyeurTests
         Assert.That(p.Candidats(p.EtapeCourante).Select(j => j.Pseudo), Is.EqualTo(new[] { "Bruno", "Chloé" }));
         p.ValiderEtape(new ChoixEtape { Joueur1 = J(partie, "Bruno") });
         Jusqua(p, IdsCartes.Sorciere);
-        Assert.That(p.Consigne(p.EtapeCourante), Does.Contain("Hugo et Bruno"));
+        Assert.That(Textes(p, p.EtapeCourante), Does.Contain("Hugo et Bruno"));
         Assert.That(p.ValiderEtape(new ChoixEtape { Sauver = true, Victime = J(partie, "Bruno") }), Is.True, p.Erreur);
         Matin(p);
         Assert.That(Vies(partie, "Bruno"), Is.EqualTo(2));
@@ -491,7 +491,7 @@ public class AncienLoupBlancRenardFossoyeurTests
     [Test]
     public void Loup_blanc_en_classique()
     {
-        var p = new Partie(Variante.Classique, new OptionsPartie(), new[]
+        var p = new Partie(Variante.Classique, Aide.SansMaire, new[]
         {
             A("Alice", C.LoupBlanc), A("Bruno", C.LoupGarou), A("Chloé", C.LoupGarou), A("David", C.Villageois), A("Emma", C.Villageois), A("Farid", C.Villageois),
         });
@@ -503,7 +503,7 @@ public class AncienLoupBlancRenardFossoyeurTests
     // ================================================================== Renard
 
     /// <summary>Loups : Bruno et Farid (Chien-loup). Alice est le Renard.</summary>
-    static Partie AvecRenard(DefinitionCarte? raceDAlice = null) => new(Variante.CBEA, new OptionsPartie(), new[]
+    static Partie AvecRenard(DefinitionCarte? raceDAlice = null) => new(Variante.CBEA, Aide.SansMaire, new[]
     {
         A("Alice", raceDAlice ?? C.Villageois, C.Renard), A("Bruno", C.LoupGarou, C.Voyante), A("Chloé", C.Villageois, C.Gourgandine),
         A("David", C.Villageois, C.Sorciere), A("Emma", C.Villageois, C.Salvateur), A("Farid", C.ChienLoup, C.Cupidon), A("Gaëlle", C.Villageois, C.Corbeau),
@@ -565,7 +565,7 @@ public class AncienLoupBlancRenardFossoyeurTests
         var p = new PiloteMJ(partie);
         p.TerminerDistribution();
         Jusqua(p, IdsCartes.Renard);
-        Assert.That(p.EtapesRestantes[1].Role, Is.EqualTo(C.LoupGarou), "juste avant les loups");
+        Assert.That(p.EtapesRestantes[1].Role, Is.EqualTo(C.Salvateur), "avant le Salvateur, puis les loups");
         p.ValiderEtape(new ChoixEtape { Joueur1 = J(partie, "Emma") });
         Assert.That(p.InfoAMontrer, Does.Contain("NON"));
         Assert.That(p.EtapeCourante.PourLaForme, Is.False, "on lui répond encore cette nuit");
@@ -577,13 +577,13 @@ public class AncienLoupBlancRenardFossoyeurTests
         p.PasserALaNuit();
         Jusqua(p, IdsCartes.Renard);
         Assert.That(PiloteMJ.Saisie(p.EtapeCourante), Is.EqualTo(TypeSaisie.Aucune));
-        Assert.That(p.Consigne(p.EtapeCourante), Does.Contain("pour la forme"));
+        Assert.That(Textes(p, p.EtapeCourante), Does.Contain("pour la forme"));
     }
 
     // ================================================================== Fossoyeur
 
     /// <summary>Alice est le Fossoyeur ; le pouvoir de Bruno (loup) change selon le test.</summary>
-    static Partie AvecFossoyeur(DefinitionCarte pouvoirDeBruno) => new(Variante.CBEA, new OptionsPartie(), new[]
+    static Partie AvecFossoyeur(DefinitionCarte pouvoirDeBruno) => new(Variante.CBEA, Aide.SansMaire, new[]
     {
         A("Alice", C.Villageois, C.Fossoyeur), A("Bruno", C.LoupGarou, pouvoirDeBruno), A("Chloé", C.Villageois, C.Cupidon),
         A("David", C.Villageois, C.Voleur), A("Emma", C.Villageois, C.Gourgandine), A("Farid", C.Villageois, C.Corbeau),
@@ -717,7 +717,7 @@ public class AncienLoupBlancRenardFossoyeurTests
     [Test]
     public void L_Ancien_eteint_aussi_le_Pouvoir_deterre()
     {
-        var p = new Partie(Variante.CBEA, new OptionsPartie(), new[]
+        var p = new Partie(Variante.CBEA, Aide.SansMaire, new[]
         {
             A("Alice", C.Villageois, C.Fossoyeur), A("Bruno", C.LoupGarou, C.Voyante), A("Chloé", C.Ancien, C.Corbeau),
             A("David", C.Villageois, C.Sorciere), A("Emma", C.Villageois, C.Salvateur),
@@ -839,7 +839,7 @@ public class AncienLoupBlancRenardFossoyeurTests
     [Test]
     public void Fossoyeur_en_classique()
     {
-        var p = new Partie(Variante.Classique, new OptionsPartie(), new[]
+        var p = new Partie(Variante.Classique, Aide.SansMaire, new[]
         {
             A("Alice", C.Fossoyeur), A("Bruno", C.Voyante), A("Chloé", C.LoupGarou), A("David", C.Villageois), A("Emma", C.Villageois), A("Farid", C.Villageois),
         });

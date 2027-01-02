@@ -16,7 +16,7 @@ public class VoleurSurTelephoneTests
 
     void Commencer(params DefinitionCarte[] horsJeu)
     {
-        p = new PiloteMJ(new Partie(Variante.CBEA, new OptionsPartie(), new[]
+        p = new PiloteMJ(new Partie(Variante.CBEA, Aide.SansMaire, new[]
         {
             new AttributionJoueur("Alice", C.LoupGarou, C.Voleur), new AttributionJoueur("Bruno", C.Villageois, C.Voyante),
             new AttributionJoueur("Chloé", C.Villageois, C.Salvateur), new AttributionJoueur("David", C.Villageois, C.Corbeau),
@@ -118,7 +118,7 @@ public class VoleurSurTelephoneTests
     [Test]
     public void En_classique_le_Voleur_voit_aussi_les_Races_sans_que_l_etiquette_le_dise()
     {
-        p = new PiloteMJ(new Partie(Variante.Classique, null, new[] { C.Voleur, C.LoupGarou, C.Voyante, C.Villageois, C.Villageois, C.Villageois }
+        p = new PiloteMJ(new Partie(Variante.Classique, Aide.SansMaire, new[] { C.Voleur, C.LoupGarou, C.Voyante, C.Villageois, C.Villageois, C.Villageois }
             .Select((c, i) => new AttributionJoueur("J" + i, c)), new[] { C.LoupGarou, C.Chasseur }));
         p.TerminerDistribution();
         p.FaireChoisirSurTelephone();

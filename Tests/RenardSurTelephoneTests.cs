@@ -12,7 +12,7 @@ public class RenardSurTelephoneTests
     /// <summary>Seul loup : Bruno, entre Alice et Chloé.</summary>
     void Partie(DefinitionCarte pouvoirDAlice, DefinitionCarte pouvoirDeBruno)
     {
-        p = new PiloteMJ(new Partie(Variante.CBEA, new OptionsPartie(), new[]
+        p = new PiloteMJ(new Partie(Variante.CBEA, Aide.SansMaire, new[]
         {
             new AttributionJoueur("Alice", C.Villageois, pouvoirDAlice), new AttributionJoueur("Bruno", C.LoupGarou, pouvoirDeBruno),
             new AttributionJoueur("Chloé", C.Villageois, C.Corbeau), new AttributionJoueur("David", C.Villageois, C.Cupidon),

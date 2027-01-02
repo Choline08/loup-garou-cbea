@@ -39,6 +39,13 @@ namespace LoupGarou.Salon
         public RefusEntree(string raison) { Raison = raison ?? ""; }
     }
 
+    /// <summary>« Tu m'entends ? » et sa réponse : après une mise en veille, une connexion morte peut sembler encore ouverte.</summary>
+    public sealed class Signal
+    {
+        public bool EstReponse { get; }
+        public Signal(bool estReponse) { EstReponse = estReponse; }
+    }
+
     /// <summary>
     /// Transforme les messages en octets et inversement. Un message abîmé ou venant d'une autre
     /// version de l'application donne null, jamais une erreur.
@@ -46,14 +53,14 @@ namespace LoupGarou.Salon
     public static class Messages
     {
         /// <summary>À augmenter à chaque changement de format.</summary>
-        public const byte Version = 8;
+        public const byte Version = 10;
 
         public const int TailleMax = 8192;
         const int ListeMax = 64;
         const byte DrapeauMaire = 1, DrapeauNeVotePlus = 2, DrapeauScrutin = 4, DrapeauResultat = 8, DrapeauOffre = 16, DrapeauFin = 32, DrapeauReponse = 64;
         const byte DrapeauElection = 1, DrapeauAVote = 2, DrapeauAbstention = 4;
 
-        enum Genre : byte { Demande = 1, Etat = 2, Refus = 3, Joueur = 4, Bulletin = 5, ChoixCarte = 6 }
+        enum Genre : byte { Demande = 1, Etat = 2, Refus = 3, Joueur = 4, Bulletin = 5, ChoixCarte = 6, Signal = 7 }
 
         public static byte[] Ecrire(object message)
         {
@@ -139,6 +146,10 @@ namespace LoupGarou.Salon
                     sortie.Write((byte)Genre.ChoixCarte);
                     sortie.Write(v.Carte);
                     break;
+                case Signal s:
+                    sortie.Write((byte)Genre.Signal);
+                    sortie.Write(s.EstReponse);
+                    break;
                 default:
                     throw new ArgumentException("Message inconnu.", nameof(message));
             }
@@ -197,6 +208,8 @@ namespace LoupGarou.Salon
                         return new BulletinJoueur(entree.ReadInt32(), entree.ReadString());
                     case Genre.ChoixCarte:
                         return new ChoixCarteJoueur(entree.ReadString());
+                    case Genre.Signal:
+                        return new Signal(entree.ReadBoolean());
                     default:
                         return null;
                 }

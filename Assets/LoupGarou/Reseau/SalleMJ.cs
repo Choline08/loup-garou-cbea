@@ -13,8 +13,8 @@ namespace LoupGarou.Reseau
 {
     /// <summary>
     /// Côté MJ : ouvre une salle, donne le code, et fait entrer les joueurs.
-    /// L'appareil du MJ est l'hôte. Si la connexion tombe, la partie reste en mémoire :
-    /// le MJ rouvre une salle (nouveau code) et chacun retrouve sa place.
+    /// L'appareil du MJ est l'hôte. Si la connexion tombe, la partie reste en mémoire : la salle se rouvre toute seule,
+    /// avec le même code, et chacun retrouve sa place. Si la page du MJ s'est fermée, voir Salon/Sauvegarde.cs.
     /// </summary>
     public sealed class SalleMJ : Liaison
     {
@@ -23,6 +23,8 @@ namespace LoupGarou.Reseau
         const int PlacesSession = 25;
         const float DelaiCreation = 40f;
         const float DelaiRelais = 15f;
+        const float DureeDuRetour = 5 * 60f;
+        const float PauseEntreEssais = 4f;
 
         public SalleAttente Salle { get; set; }
 
@@ -38,8 +40,19 @@ namespace LoupGarou.Reseau
         /// <summary>Appelé quand le téléphone du Voleur envoie la carte choisie.</summary>
         public Action<JoueurSalon, ChoixCarteJoueur> SurChoixCarte { get; set; }
 
+        /// <summary>
+        /// Le code donné aux joueurs, null avant la première ouverture. Il ne change plus ensuite, même si la salle est
+        /// fermée puis rouverte.
+        /// </summary>
         public string Code { get; private set; }
-        public bool Ouverte => Code != null;
+        public bool Ouverte { get; private set; }
+
+        /// <summary>La connexion a été perdue et la salle se rouvre.</summary>
+        public bool RetourEnCours { get; private set; }
+
+        public override string Etape => RetourEnCours
+            ? "Connexion perdue : je rouvre la salle avec le même code. La partie est gardée, les joueurs reviendront tout seuls."
+            : base.Etape;
 
         /// <summary>
         /// Avoir un code ne suffit pas : cet appareil doit aussi joindre le relais de Unity, par où
@@ -57,7 +70,12 @@ namespace LoupGarou.Reseau
 
         public bool RelaisInjoignable => Ouverte && Time.realtimeSinceStartup > ouvertureA + DelaiRelais && !RelaisJoint;
 
-        float ouvertureA;
+        /// <summary>Au-delà, le relais a sûrement oublié la salle.</summary>
+        const float AbsenceLongue = 10f;
+        const float DelaiRelaisPerdu = 5f;
+
+        float ouvertureA, finDuRetour, relaisVuA;
+        bool retourManque, attendaitQuelquUn;
         string derniereDiffusion;
 
         const float PauseEntreEnvois = 0.2f;
@@ -66,26 +84,109 @@ namespace LoupGarou.Reseau
 
         public async void Ouvrir()
         {
+            if (!EnCours && !Ouverte) await OuvrirSalle(0);
+        }
+
+        /// <summary>Le MJ revient après avoir perdu sa page : la salle se rouvre avec le code que les joueurs connaissent.</summary>
+        public async void Reprendre(string code)
+        {
             if (EnCours || Ouverte) return;
+            Code = code;
+            await Rouvrir();
+        }
+
+        public override async void AuRetour(float absence)
+        {
+            if (RetourEnCours) finDuRetour = Time.realtimeSinceStartup + DureeDuRetour;
+            else if (EnCours) return;
+            else if (Ouverte)
+            {
+                // Une seule réponse suffit : la salle est toujours joignable.
+                attendaitQuelquUn = absence > AbsenceLongue;
+                foreach (var j in Salle.Joueurs)
+                {
+                    if (!j.EstConnecte) continue;
+                    attendaitQuelquUn = true;
+                    Envoyer(j.Connexion.Value, new Signal(false));
+                }
+                AttendreUnSignal();
+            }
+            else if (retourManque) await Rouvrir();
+        }
+
+        async Task Rouvrir()
+        {
+            Oublier();
+            RetourEnCours = true;
+            await OuvrirSalle(DureeDuRetour);
+        }
+
+        /// <summary>La salle était joignable et ne l'est plus, sans que Unity s'en rende compte.</summary>
+        bool RelaisPerdu()
+        {
+            float maintenant = Time.realtimeSinceStartup;
+            if (RelaisJoint) relaisVuA = maintenant;
+            return relaisVuA > 0 && maintenant > relaisVuA + DelaiRelaisPerdu;
+        }
+
+        /// <summary>Essaie d'ouvrir la salle, puis recommence pendant cette durée (0 = un seul essai).</summary>
+        async Task OuvrirSalle(float insister)
+        {
             Commencer();
+            retourManque = false;
+            relaisVuA = 0;
+            finDuRetour = Time.realtimeSinceStartup + insister;
             try
             {
-                await Couper();
-                await Preparer();
-                var options = new SessionOptions { MaxPlayers = PlacesSession, IsPrivate = true }.WithRelayNetwork();
-                await Limiter(async arret => Session = await MultiplayerService.Instance.CreateSessionAsync(options, arret),
-                    DelaiCreation, () => "La salle ne s'ouvre pas. Vérifie la connexion Internet, puis réessaie.");
-                if (this == null) { await Couper(); return; }
-                Code = Session.Code;
-                ouvertureA = Time.realtimeSinceStartup;
-                Screen.sleepTimeout = SleepTimeout.NeverSleep;
+                while (true)
+                {
+                    try
+                    {
+                        Erreur = null;
+                        await Couper();
+                        await Preparer();
+                        await Limiter(async arret => Session = await MultiplayerService.Instance.CreateSessionAsync(Options(), arret),
+                            DelaiCreation, () => "La salle ne s'ouvre pas. Vérifie la connexion Internet, puis réessaie.");
+                        if (this == null) { await Couper(); return; }
+                        Code ??= Session.Code;
+                        Ouverte = true;
+                        ouvertureA = Time.realtimeSinceStartup;
+                        Screen.sleepTimeout = SleepTimeout.NeverSleep;
+                        return;
+                    }
+                    catch (Exception e)
+                    {
+                        if (this == null) return;
+                        Signaler(e);
+                        await Couper();
+                    }
+                    if (Annule) return;
+                    if (Time.realtimeSinceStartup >= finDuRetour)
+                    {
+                        retourManque = insister > 0;
+                        return;
+                    }
+                    await Attendre(PauseEntreEssais);
+                    if (this == null || Annule) return;
+                }
             }
-            catch (Exception e)
+            finally
             {
-                Signaler(e);
-                await Couper();
+                EnCours = false;
+                RetourEnCours = false;
             }
-            finally { EnCours = false; }
+        }
+
+        /// <summary>
+        /// Unity donne un nouveau code à chaque session. Une salle rouverte est donc publique et porte le code d'origine :
+        /// c'est par lui que les téléphones la retrouvent (voir EntreeJoueur.ChercherSalleRouverte).
+        /// </summary>
+        SessionOptions Options()
+        {
+            var options = new SessionOptions { MaxPlayers = PlacesSession, IsPrivate = Code == null };
+            if (Code != null)
+                options.SessionProperties[CleCode] = new SessionProperty(Code, VisibilityPropertyOptions.Public, PropertyIndex.String1);
+            return options.WithRelayNetwork();
         }
 
         public async void Fermer()
@@ -138,14 +239,13 @@ namespace LoupGarou.Reseau
             dernierEtat.Remove(connexion);
         }
 
-        void Update()
+        async void Update()
         {
             if (!Ouverte) return;
 
-            if (!EnCours && !Reseau.IsListening)
+            if (!EnCours && (!Reseau.IsListening || RelaisPerdu() || (SansReponse() && attendaitQuelquUn)))
             {
-                Oublier();
-                Erreur = "La connexion est coupée. La partie est gardée : rouvre une salle et donne le nouveau code aux joueurs.";
+                await Rouvrir();
                 return;
             }
 
@@ -184,7 +284,7 @@ namespace LoupGarou.Reseau
 
         void Oublier()
         {
-            Code = null;
+            Ouverte = false;
             derniereDiffusion = null;
             dernierEtat.Clear();
             Salle?.ToutDeconnecter();

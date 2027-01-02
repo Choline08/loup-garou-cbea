@@ -18,6 +18,9 @@ namespace LoupGarou.Moteur.Tests;
 public sealed class Aide
 {
     public Partie Partie { get; }
+
+    /// <summary>Égalité = personne n'est éliminé : les tests qui ne parlent pas du Capitaine n'ont pas à l'élire.</summary>
+    public static OptionsPartie SansMaire => new() { ModeEgalite = ModeEgalite.PersonneElimine };
     public Joueur Alice => Partie.Joueurs[0];
     public Joueur Bruno => Partie.Joueurs[1];
     public Joueur Chloe => Partie.Joueurs[2];

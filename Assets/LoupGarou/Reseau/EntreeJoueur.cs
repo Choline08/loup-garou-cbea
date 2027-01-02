@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using LoupGarou.Salon;
@@ -16,8 +17,11 @@ namespace LoupGarou.Reseau
     {
         const float DelaiSession = 35f;
         const float DelaiReponse = 15f;
-        const int EssaisDeRetour = 3;
+        const float DelaiSessionAuRetour = 20f;
         const float PauseEntreEssais = 3f;
+
+        /// <summary>Le temps que le MJ rouvre sa page et reprenne la partie, même s'il doit chercher son code secret.</summary>
+        const float DureeDuRetour = 15 * 60f;
 
         /// <summary>Dernier état reçu du MJ, ou null si le joueur n'est pas dans la salle.</summary>
         public EtatSalle Etat { get; private set; }
@@ -44,8 +48,17 @@ namespace LoupGarou.Reseau
         /// </summary>
         bool RelieAuMJ => Reseau != null && Reseau.IsConnectedClient && !Reseau.IsServer;
 
+        /// <summary>Le code de la salle où l'on est entré, à montrer pour que le MJ puisse le demander. Null avant d'entrer.</summary>
+        public string CodeSalle => dejaEntre ? code : null;
+
+        public string Pseudo => pseudo;
+
         string code, pseudo, refus;
         bool dejaEntre;
+
+        /// <summary>Jusqu'à quand recommencer, et si le dernier retour s'est arrêté faute de temps.</summary>
+        float finDuRetour;
+        bool retourManque;
 
         public async void Rejoindre(string codeSaisi, string pseudoSaisi)
         {
@@ -56,12 +69,41 @@ namespace LoupGarou.Reseau
                    : pseudo.Length == 0 ? "Choisis un pseudo." : null;
             if (Erreur != null) return;
             dejaEntre = false;
-            await Entrer(1);
+            await Entrer(0);
         }
 
         public async void Revenir()
         {
-            if (PeutRevenir) await Entrer(1);
+            if (PeutRevenir) await Entrer(0);
+        }
+
+        /// <summary>La page a été rechargée par le navigateur : on reprend sa place sans rien ressaisir.</summary>
+        public async void RevenirApresRechargement(string codeDeSalle, string pseudoGarde)
+        {
+            if (EnCours) return;
+            code = codeDeSalle;
+            pseudo = pseudoGarde;
+            dejaEntre = true;
+            await Retourner();
+        }
+
+        public override async void AuRetour(float absence)
+        {
+            if (RetourEnCours) finDuRetour = Time.realtimeSinceStartup + DureeDuRetour;
+            else if (EnCours) return;
+            else if (Etat != null)
+            {
+                Envoyer(NetworkManager.ServerClientId, new Signal(false));
+                AttendreUnSignal();
+            }
+            else if (PeutRevenir && retourManque) await Retourner();
+        }
+
+        async Task Retourner()
+        {
+            Etat = null;
+            RetourEnCours = true;
+            await Entrer(DureeDuRetour);
         }
 
         /// <summary>Envoie le bulletin de vote au MJ, et à lui seul.</summary>
@@ -87,12 +129,15 @@ namespace LoupGarou.Reseau
             EnCours = false;
         }
 
-        async Task Entrer(int essais)
+        /// <summary>Essaie d'entrer, puis recommence pendant cette durée (0 = un seul essai).</summary>
+        async Task Entrer(float insister)
         {
             Commencer();
+            retourManque = false;
+            finDuRetour = Time.realtimeSinceStartup + insister;
             try
             {
-                for (int essai = 1; essai <= essais; essai++)
+                while (true)
                 {
                     Erreur = null;
                     refus = null;
@@ -100,7 +145,7 @@ namespace LoupGarou.Reseau
                     {
                         await Couper();
                         await Preparer();
-                        await Limiter(async arret => Session = await OuvrirSession(arret), DelaiSession, ExpliquerDelai);
+                        await Limiter(async arret => Session = await OuvrirSession(arret), RetourEnCours ? DelaiSessionAuRetour : DelaiSession, ExpliquerDelai);
                         if (this == null) { await Couper(); return; }
                         await AttendreReponse();
                         dejaEntre = true;
@@ -116,8 +161,13 @@ namespace LoupGarou.Reseau
                         if (refus != null) dejaEntre = false;
                         if (refus != null || Annule) return;
                     }
-                    if (essai < essais) await Attendre(PauseEntreEssais);
-                    if (this == null) return;
+                    if (Time.realtimeSinceStartup >= finDuRetour)
+                    {
+                        retourManque = insister > 0;
+                        return;
+                    }
+                    await Attendre(PauseEntreEssais);
+                    if (this == null || Annule) return;
                 }
             }
             finally
@@ -134,17 +184,42 @@ namespace LoupGarou.Reseau
         async Task<ISession> OuvrirSession(CancellationToken arret)
         {
             var service = MultiplayerService.Instance;
-            try { return await service.JoinSessionByCodeAsync(code, new JoinSessionOptions(), arret); }
+            // Si le MJ a dû rouvrir sa salle, Unity lui a donné un autre code : on la retrouve grâce au code d'origine.
+            string rouverte = await ChercherSalleRouverte(service, arret);
+            Task<ISession> Joindre() => rouverte != null
+                ? service.JoinSessionByIdAsync(rouverte, new JoinSessionOptions(), arret)
+                : service.JoinSessionByCodeAsync(code, new JoinSessionOptions(), arret);
+            try { return await Joindre(); }
             catch (SessionException e) when (e.Error == SessionError.LobbyAlreadyExists || e.Error == SessionError.SessionConflict)
             {
                 // Après une coupure, Unity peut nous croire encore dans la session : on la reprend.
                 foreach (var id in await service.GetJoinedSessionIdsAsync())
                 {
                     var session = await service.ReconnectToSessionAsync(id, new ReconnectSessionOptions(), arret);
-                    if (session.Code == code) return session;
+                    if (rouverte != null ? session.Id == rouverte : session.Code == code) return session;
                     await session.LeaveAsync();
                 }
-                return await service.JoinSessionByCodeAsync(code, new JoinSessionOptions(), arret);
+                return await Joindre();
+            }
+        }
+
+        /// <summary>L'identifiant de la dernière salle rouverte avec ce code, ou null : on entre alors par le code.</summary>
+        async Task<string> ChercherSalleRouverte(IMultiplayerService service, CancellationToken arret)
+        {
+            try
+            {
+                var resultat = await service.QuerySessionsAsync(new QuerySessionsOptions
+                {
+                    Count = 1,
+                    FilterOptions = new List<FilterOption> { new FilterOption(FilterField.StringIndex1, code, FilterOperation.Equal) },
+                    SortOptions = new List<SortOption> { new SortOption(SortOrder.Descending, SortField.CreationTime) },
+                }, arret);
+                return resultat.Sessions.Count > 0 ? resultat.Sessions[0].Id : null;
+            }
+            catch (SessionException e)
+            {
+                Debug.LogWarning("Recherche d'une salle rouverte : " + e.Message);
+                return null;
             }
         }
 
@@ -167,12 +242,6 @@ namespace LoupGarou.Reseau
                 }
                 await Task.Yield();
             }
-        }
-
-        static async Task Attendre(float secondes)
-        {
-            float fin = Time.realtimeSinceStartup + secondes;
-            while (Time.realtimeSinceStartup < fin) await Task.Yield();
         }
 
         protected override void SurMessage(ulong expediteur, object message)
@@ -204,10 +273,8 @@ namespace LoupGarou.Reseau
 
         async void Update()
         {
-            if (EnCours || Etat == null || RelieAuMJ) return;
-            Etat = null;
-            RetourEnCours = true;
-            await Entrer(EssaisDeRetour);
+            if (EnCours || Etat == null) return;
+            if (!RelieAuMJ || SansReponse()) await Retourner();
         }
     }
 }

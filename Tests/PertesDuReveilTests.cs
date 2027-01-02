@@ -1,5 +1,6 @@
 using LoupGarou.MJ;
 using LoupGarou.Moteur;
+using LoupGarou.Moteur.Tests;
 using C = LoupGarou.Moteur.CatalogueCartes;
 
 namespace LoupGarou.Tests;
@@ -10,7 +11,7 @@ public class PertesDuReveilTests
     {
         bool cbea = variante == Variante.CBEA;
         var pouvoirs = new[] { C.Cupidon, C.Sorciere, C.Salvateur, C.Voyante, C.Corbeau, C.Chasseur };
-        var p = new Partie(variante, new OptionsPartie(), pouvoirs.Select((c, i) =>
+        var p = new Partie(variante, Aide.SansMaire, pouvoirs.Select((c, i) =>
             cbea ? new AttributionJoueur("J" + i, i == 1 ? C.LoupGarou : C.Villageois, c)
                  : new AttributionJoueur("J" + i, i == 1 ? C.LoupGarou : c)));
         var nuit = p.CommencerNuit();

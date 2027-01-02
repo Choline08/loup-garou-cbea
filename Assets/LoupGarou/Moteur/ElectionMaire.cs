@@ -49,7 +49,7 @@ namespace LoupGarou.Moteur
         public Joueur Valider(Random hasard)
         {
             var tete = EnTete();
-            if (tete.Count == 0) throw new RegleException("Aucun joueur n'a de voix : il faut voter pour élire le maire.");
+            if (tete.Count == 0) throw new RegleException("Aucun joueur n'a de voix : il faut voter pour élire le Capitaine.");
             Joueur elu;
             if (tete.Count == 1) elu = tete[0];
             else if (Tour == 1)
@@ -57,13 +57,13 @@ namespace LoupGarou.Moteur
                 Tour = 2;
                 exAequo = tete.ToList();
                 Vider();
-                partie.Noter("Égalité à l'élection du maire : on revote entre " + string.Join(", ", tete) + ".");
+                partie.Noter("Égalité à l'élection du Capitaine : on revote entre " + string.Join(", ", tete) + ".");
                 return null;
             }
             else
             {
                 elu = tete[hasard.Next(tete.Count)];
-                partie.Noter("Égalité persistante : le MJ tire au sort le maire.");
+                partie.Noter("Égalité persistante : le MJ tire au sort le Capitaine.");
             }
             partie.ElireMaire(elu);
             return elu;

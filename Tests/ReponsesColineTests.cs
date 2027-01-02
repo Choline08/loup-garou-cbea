@@ -9,7 +9,7 @@ public class ReponsesColineTests
 {
     static Partie PartieCupidon(out Joueur cupidon, out Joueur lea, out Joueur tom)
     {
-        var p = new Partie(Variante.CBEA, new OptionsPartie(), new[]
+        var p = new Partie(Variante.CBEA, Aide.SansMaire, new[]
         {
             new AttributionJoueur("Loup", C.LoupGarou, C.Sorciere),
             new AttributionJoueur("Cupidon", C.Villageois, C.Cupidon),
@@ -96,7 +96,7 @@ public class ReponsesColineTests
     [Test]
     public void Q10_le_Chasseur_qui_perd_ses_deux_cartes_d_un_coup_tire_une_seule_fois()
     {
-        var p = new Partie(Variante.CBEA, new OptionsPartie(), new[]
+        var p = new Partie(Variante.CBEA, Aide.SansMaire, new[]
         {
             new AttributionJoueur("Loup", C.LoupGarou, C.Sorciere),
             new AttributionJoueur("Cupidon", C.Villageois, C.Cupidon),
@@ -198,7 +198,7 @@ public class VictoireTests
     [Test]
     public void Des_amoureux_de_camps_differents_bloquent_les_autres_victoires_puis_gagnent_seuls()
     {
-        var p = new Partie(Variante.CBEA, new OptionsPartie(), new[]
+        var p = new Partie(Variante.CBEA, Aide.SansMaire, new[]
         {
             new AttributionJoueur("Loup", C.LoupGarou, C.Sorciere),
             new AttributionJoueur("Cupidon", C.Villageois, C.Cupidon),

@@ -74,7 +74,7 @@ namespace LoupGarou.Salon
             if (r == null || !pilote.Partie.Options.VoixVisibles) return null;
             var lignes = r.Voix.Select(kv => $"{kv.Key} : {kv.Value} voix").ToList();
             if (r.Abstentions > 0) lignes.Add($"Abstentions : {r.Abstentions}");
-            return new ResultatJoueur(r.Numero, r.EstElection ? "Élection du maire" : "Vote du village", lignes);
+            return new ResultatJoueur(r.Numero, r.EstElection ? "Élection du Capitaine" : "Vote du village", lignes);
         }
     }
 

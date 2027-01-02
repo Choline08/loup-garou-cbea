@@ -49,6 +49,9 @@ namespace LoupGarou.Ecran
         /// <summary>Appelé quand le Voleur ou le Fossoyeur confirme son choix : à envoyer au MJ.</summary>
         public Action<ChoixCarteJoueur> EnvoyerChoix { get; set; }
 
+        /// <summary>Le code de la salle, en petit sur tous les écrans : le MJ peut le demander pour revenir après une coupure.</summary>
+        public string CodeSalle { get; set; }
+
         public AffichageJoueur() => animations = new AnimationsJoueur(main);
 
         public bool EnPartie => main.Etat != null;
@@ -127,6 +130,8 @@ namespace LoupGarou.Ecran
             else quitter = DessinerJour(main.Etat, largeur, hauteur);
             if (voile) DessinCarte.Fond(new Rect(0, 0, largeur, hauteur), new Color(0, 0, 0, Voile));
             if (animations.Nuit > 0) DessinerNuit(largeur, hauteur, DessinCarte.Doux(animations.Nuit));
+            if (nuit && !string.IsNullOrEmpty(CodeSalle))
+                DessinCarte.Texte(new Rect(largeur - 200 - Marge, hauteur - 26 - Marge, 200, 26), "Salle " + CodeSalle, 16, new Color(0.62f, 0.59f, 0.5f, 0.8f));
             return quitter;
         }
 
@@ -268,6 +273,9 @@ namespace LoupGarou.Ecran
             DessinCarte.Titre(new Rect(x, y, large, 72), TexteDuMoment(etat), 30,
                 etat.Moment == MomentPartie.Vote ? Theme.Rouge : Theme.Noir);
             y += 72 + ecart;
+            if (!string.IsNullOrEmpty(CodeSalle))
+                DessinCarte.Texte(new Rect(x, y - ecart - 4, large, 18), "Salle " + CodeSalle, 13, Theme.Noir, true);
+            y += 8;
             var bandeau = new Rect(x, y, large, 54);
             DessinCarte.Fond(bandeau, Theme.Rouge);
             DessinCarte.Texte(new Rect(x + 4, y, large - 8, 54), TexteDesVies(etat), 20, Theme.Creme, true);
@@ -365,7 +373,7 @@ namespace LoupGarou.Ecran
             var scrutin = bulletin.Scrutin;
             var droite = new Rect(zone.xMax - Colonne, zone.y, Colonne, zone.height);
             DessinCarte.Titre(new Rect(droite.x, droite.y, Colonne, 96),
-                scrutin.EstElection ? "Qui sera maire ?" : "Qui veux-tu éliminer ?", 38, Theme.Noir);
+                scrutin.EstElection ? "Qui sera Capitaine ?" : "Qui veux-tu éliminer ?", 38, Theme.Noir);
             DessinCarte.Texte(new Rect(droite.x, droite.y + 100, Colonne, 60), "Cache ton écran, puis touche un nom.", 22, Theme.Noir);
             zone.width -= Colonne + Ecart;
 

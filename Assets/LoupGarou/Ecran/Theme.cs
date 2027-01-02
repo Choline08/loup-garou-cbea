@@ -34,6 +34,7 @@ namespace LoupGarou.Ecran
         public static Font PoliceTitre { get; private set; }
         public static Font PoliceTexte { get; private set; }
         public static Font PoliceGrasse { get; private set; }
+        public static Font PoliceItalique { get; private set; }
 
         /// <summary>Le bouton de l'action attendue, en orange.</summary>
         public static GUIStyle Principal { get { Preparer(); return principal; } }
@@ -265,6 +266,7 @@ namespace LoupGarou.Ecran
             PoliceTitre = Resources.Load<Font>("LoupGarou/Polices/Titre");
             PoliceTexte = Resources.Load<Font>("LoupGarou/Polices/Texte");
             PoliceGrasse = Resources.Load<Font>("LoupGarou/Polices/TexteGras");
+            PoliceItalique = Resources.Load<Font>("LoupGarou/Polices/TexteItalique");
 
             GUI.skin = null; // repart de l'apparence d'origine de Unity
             peau = Object.Instantiate(GUI.skin);
